@@ -2,17 +2,39 @@
 <html>
 <head><meta charset="utf-8"><title>OpenFill Test Application v2 — Operations Manager (fiction)</title>
 <style>
-  body { font: 14px/1.5 -apple-system,'Segoe UI',Roboto,sans-serif; max-width: 760px; margin: 40px auto; padding: 0 16px; color: #1f2937 }
-  h1 { font-size: 18px } h2 { font-size: 15px; margin: 24px 0 8px } .hint { color:#6b7280; font-size: 12.5px }
-  form { display: grid; gap: 14px } label { display: block; font-size: 12.5px; color:#374151; margin-bottom: 2px }
-  input, select, textarea { width: 100%; box-sizing: border-box; padding: 7px 9px; border: 1px solid #d1d5db; border-radius: 6px; font: inherit }
-  fieldset { border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px } legend { font-size: 12px; color: #6b7280 }
-  button { padding: 10px 18px; border: 0; border-radius: 8px; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer }
-  .row { display: flex; gap: 10px } .row > div { flex: 1 }
+  :root { --line:#d1d5db; --ink:#1f2937; --muted:#6b7280 }
+  body { font: 14px/1.5 -apple-system,'Segoe UI',Roboto,sans-serif; max-width: 760px; margin: 32px auto 80px; padding: 0 16px; color: var(--ink); background: #f9fafb }
+  h1 { font-size: 18px; margin: 0 0 6px }
+  .notice { background:#fef3c7; border:1px solid #f59e0b; color:#92400e; padding:8px 12px; border-radius:8px; font-size:13px; margin-bottom:14px }
+  .hint { color: var(--muted); font-size: 12.5px; margin-bottom: 18px }
+  form { display: grid; gap: 16px }
+  fieldset { border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 16px; background: #fff; display: grid; gap: 12px }
+  legend { font-size: 12px; color: var(--muted); padding: 0 6px; text-transform: uppercase; letter-spacing: .6px }
+  label { display: block; font-size: 12.5px; color: #374151; margin-bottom: 3px }
+  input:not([type=radio]):not([type=checkbox]):not([type=file]),
+  select, textarea {
+    width: 100%; box-sizing: border-box; padding: 7px 9px;
+    border: 1px solid var(--line); border-radius: 6px; font: inherit; background: #fff; color: inherit;
+  }
+  input:focus, select:focus, textarea:focus { outline: 2px solid #93c5fd; outline-offset: 0; border-color: #3b82f6 }
+  input[type=file] { font-size: 13px; color: #374151 }
+  button { padding: 10px 22px; border: 0; border-radius: 8px; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; justify-self: start }
+  button:hover { background: #1d4ed8 }
+
+  .row { display: flex; gap: 10px }
+  .row > div { flex: 1; min-width: 0 }
+
+  /* Question + vertical option list: dot always left of its own label line */
+  .q { font-size: 13.5px; font-weight: 600; color: #111827 }
+  .opts { display: flex; flex-direction: column; gap: 5px; margin: 6px 0 0 10px }
+  .opts label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 500; color: #374151; cursor: pointer }
+  .opts input[type=radio], .opts input[type=checkbox] { width: auto; margin: 0; accent-color: #2563eb; flex: none }
+  .opts small { color: var(--muted); font-weight: 400 }
 </style></head>
 <body>
 <h1>Operations Manager — Acme Retail India Pvt Ltd (fictional, do not submit)</h1>
-<p class="hint">Application form v2 — mirrors what a real India-market ATS asks, including the trap fields. Nothing is sent anywhere.</p>
+<div class="notice">🧪 Testing sandbox — this is a fake company. Filling fields is the whole point; <b>never submit</b> real applications with fake data. Submit here is blocked anyway.</div>
+<p class="hint">Application form v2 — mirrors what a real India-market ATS asks, including the trap fields. Charts the matcher, not you: rows marked <b>?</b> in the OpenFill panel report are fields with no profile value (they stay blank by design).</p>
 <form onsubmit="event.preventDefault(); alert('Nothing was sent. This is a local test form.');">
 
   <fieldset><legend>1 · Personal</legend>
@@ -33,7 +55,10 @@
           <option value="+971">+971 (UAE)</option>
         </select></div>
     </div>
-    <div><label for="date_of_birth">Date of Birth*</label><input id="date_of_birth" name="date_of_birth" type="date"></div>
+    <div class="row">
+      <div><label for="date_of_birth">Date of Birth*</label><input id="date_of_birth" name="date_of_birth" type="date"></div>
+      <div><label for="preferred_name">Preferred Name</label><input id="preferred_name" name="preferred_name"></div>
+    </div>
   </fieldset>
 
   <fieldset><legend>2 · Address</legend>
@@ -56,83 +81,111 @@
 
   <fieldset><legend>3 · Profile Links</legend>
     <div><label for="linkedin_profile">LinkedIn Profile*</label><input id="linkedin_profile" name="linkedin_profile" type="url"></div>
-    <div><label for="github_page">GitHub URL</label><input id="github_page" name="github_page" type="url"></div>
-    <div><label for="portfolio_site">Portfolio / Personal Website</label><input id="portfolio_site" name="portfolio_site" type="url"></div>
+    <div class="row">
+      <div><label for="github_page">GitHub URL</label><input id="github_page" name="github_page" type="url"></div>
+      <div><label for="portfolio_site">Portfolio / Personal Website</label><input id="portfolio_site" name="portfolio_site" type="url"></div>
+    </div>
   </fieldset>
 
   <fieldset><legend>4 · Education</legend>
     <div><label for="university">School / University*</label><input id="university" name="university" required></div>
-    <div><label for="level_of_education">Highest Degree</label>
-      <select id="level_of_education" name="level_of_education"><option value="">Select…</option>
-        <option>Bachelor's Degree</option><option>Master's Degree</option><option>PhD</option><option>Diploma</option>
-      </select></div>
     <div class="row">
+      <div><label for="level_of_education">Highest Degree</label>
+        <select id="level_of_education" name="level_of_education"><option value="">Select…</option>
+          <option>Bachelor's Degree</option><option>Master's Degree</option><option>PhD</option><option>Diploma</option>
+        </select></div>
       <div><label for="field_of_study">Major / Field of Study</label><input id="field_of_study" name="field_of_study"></div>
+    </div>
+    <div class="row">
       <div><label for="passing_year">Graduation Year</label><input id="passing_year" name="passing_year"></div>
+      <div><label for="grad_month">Graduation Month</label><input id="grad_month" name="grad_month"></div>
       <div><label for="cgpa">GPA</label><input id="cgpa" name="cgpa"></div>
     </div>
   </fieldset>
 
   <fieldset><legend>5 · Experience</legend>
-    <div><label for="employer_now">Current Company*</label><input id="employer_now" name="employer_now" required></div>
-    <div><label for="job_title">Current Title*</label><input id="job_title" name="job_title" required></div>
-    <div><label for="total_experience">Total Years of Experience*</label><input id="total_experience" name="total_experience"></div>
-    <div><label for="core_skills">Skills (comma separated)*</label><input id="core_skills" name="core_skills"></div>
-    <div><label for="notice_period">Notice Period*</label>
-      <select id="notice_period" name="notice_period" required><option value="">Select…</option>
-        <option>Immediate</option><option>15 days</option><option>30 days</option><option>60 days</option><option>90 days</option>
-      </select></div>
-    <div><label for="expected_ctc">Expected CTC (INR per annum)*</label><input id="expected_ctc" name="expected_ctc" type="number"></div>
+    <div class="row">
+      <div><label for="employer_now">Current Company*</label><input id="employer_now" name="employer_now" required></div>
+      <div><label for="job_title">Current Title*</label><input id="job_title" name="job_title" required></div>
+    </div>
+    <div class="row">
+      <div><label for="total_experience">Total Years of Experience*</label><input id="total_experience" name="total_experience"></div>
+      <div><label for="core_skills">Skills (comma separated)*</label><input id="core_skills" name="core_skills"></div>
+    </div>
+    <div class="row">
+      <div><label for="notice_period">Notice Period*</label>
+        <select id="notice_period" name="notice_period" required><option value="">Select…</option>
+          <option>Immediate</option><option>15 days</option><option>30 days</option><option>60 days</option><option>90 days</option>
+        </select></div>
+      <div><label for="expected_ctc">Expected CTC (INR per annum)*</label><input id="expected_ctc" name="expected_ctc" type="number"></div>
+    </div>
   </fieldset>
 
   <fieldset><legend>6 · Work Authorization (the trap fields)</legend>
-    <div>Are you legally authorized to work in <b>India</b>?*
-      <div>
-        <input type="radio" id="wa_in_yes" name="wa_india" value="yes"><label for="wa_in_yes">Yes, I am legally authorized to work in India</label>
-        <input type="radio" id="wa_in_no" name="wa_india" value="no"><label for="wa_in_no">No, I would require visa sponsorship for India</label>
-      </div></div>
-    <div>Are you legally authorized to work in the <b>United States</b>?*
-      <div>
-        <input type="radio" id="wa_us_yes" name="wa_usa" value="yes"><label for="wa_us_yes">Yes, I am legally authorized to work in the United States</label>
-        <input type="radio" id="wa_us_no" name="wa_usa" value="no"><label for="wa_us_no">No, I would require visa sponsorship for the United States</label>
-      </div></div>
-    <div>Do you require sponsorship to work in <b>Singapore</b>?*
-      <div>
-        <input type="radio" id="sp_sg_yes" name="sp_singapore" value="yes"><label for="sp_sg_yes">Yes, I would require sponsorship</label>
-        <input type="radio" id="sp_sg_no" name="sp_singapore" value="no"><label for="sp_sg_yes">No, I am authorized to work in Singapore</label>
-      </div></div>
+    <div>
+      <div class="q">Are you legally authorized to work in <b>India</b>?*</div>
+      <div class="opts">
+        <label for="wa_in_yes"><input type="radio" id="wa_in_yes" name="wa_india" value="yes"> Yes, I am legally authorized to work in India</label>
+        <label for="wa_in_no"><input type="radio" id="wa_in_no" name="wa_india" value="no"> No, I would require visa sponsorship for India</label>
+      </div>
+    </div>
+    <div>
+      <div class="q">Are you legally authorized to work in the <b>United States</b>?*</div>
+      <div class="opts">
+        <label for="wa_us_yes"><input type="radio" id="wa_us_yes" name="wa_usa" value="yes"> Yes, I am legally authorized to work in the United States</label>
+        <label for="wa_us_no"><input type="radio" id="wa_us_no" name="wa_usa" value="no"> No, I would require visa sponsorship for the United States</label>
+      </div>
+    </div>
+    <div>
+      <div class="q">Do you require sponsorship to work in <b>Singapore</b>?*</div>
+      <div class="opts">
+        <label for="sp_sg_yes"><input type="radio" id="sp_sg_yes" name="sp_singapore" value="yes"> Yes, I would require sponsorship</label>
+        <label for="sp_sg_no"><input type="radio" id="sp_sg_no" name="sp_singapore" value="no"> No, I am authorized to work in Singapore</label>
+      </div>
+    </div>
   </fieldset>
 
-  <fieldset><legend>7 · Demographic (voluntary, India-specific statutory)</legend>
-    <div><label for="gender_dropdown">Gender</label>
-      <select id="gender_dropdown" name="gender"><option value="">Select…</option>
-        <option>Male</option><option>Female</option><option>Other</option><option>Prefer not to say</option>
-      </select></div>
-    <div>Are you a <b>protected veteran</b>?
-      <div>
-        <input type="radio" id="vet_yes" name="veteran_status" value="yes"><label for="vet_yes">I am a protected veteran</label>
-        <input type="radio" id="vet_no" name="veteran_status" value="no"><label for="vet_no">I am not a protected veteran</label>
-      </div></div>
-    <div>Do you have a disability?
-      <div>
-        <input type="radio" id="dis_yes" name="disability_status" value="yes"><label for="dis_yes">Yes, I have a disability</label>
-        <input type="radio" id="dis_no" name="disability_status" value="no"><label for="dis_no">No, I do not have a disability</label>
-      </div></div>
+  <fieldset><legend>7 · Demographic (voluntary, statutory)</legend>
+    <div class="row">
+      <div><label for="gender_dropdown">Gender</label>
+        <select id="gender_dropdown" name="gender"><option value="">Select…</option>
+          <option>Male</option><option>Female</option><option>Other</option><option>Prefer not to say</option>
+        </select></div>
+      <div><label for="ethnicity_field">Ethnicity</label><input id="ethnicity_field" name="ethnicity"></div>
+    </div>
+    <div>
+      <div class="q">Are you a <b>protected veteran</b>?</div>
+      <div class="opts">
+        <label for="vet_yes"><input type="radio" id="vet_yes" name="veteran_status" value="yes"> I am a protected veteran</label>
+        <label for="vet_no"><input type="radio" id="vet_no" name="veteran_status" value="no"> I am not a protected veteran</label>
+      </div>
+    </div>
+    <div>
+      <div class="q">Do you have a <b>disability</b>?</div>
+      <div class="opts">
+        <label for="dis_yes"><input type="radio" id="dis_yes" name="disability_status" value="yes"> Yes, I have a disability</label>
+        <label for="dis_no"><input type="radio" id="dis_no" name="disability_status" value="no"> No, I do not have a disability</label>
+      </div>
+    </div>
   </fieldset>
 
-  <fieldset><legend>8 · Logistics &amp; Source (mostly LLM-mappable)</legend>
-    <div><label for="relocate_q">Willing to relocate to Sample City?*</label>
-      <select id="relocate_q" name="relocate"><option value="">Select…</option><option>Yes</option><option>No</option><option>Case by case</option></select></div>
-    <div><label for="hear_about">How did you hear about us?*</label>
-      <select id="hear_about" name="source"><option value="">Select…</option>
-        <option>LinkedIn</option><option>Job board</option><option>Referral</option><option>Company website</option><option>News</option>
-      </select></div>
-    <div><label for="join_date">Earliest Start Date</label><input id="join_date" name="start_date" type="date"></div>
-    <div><label for="ref_name">Reference Full Name</label><input id="ref_name" name="reference_name"></div>
-    <div><label for="ref_phone">Reference Phone</label><input id="ref_phone" name="reference_phone"></div>
+  <fieldset><legend>8 · Logistics &amp; Source</legend>
+    <div class="row">
+      <div><label for="relocate_q">Willing to relocate to Sample City?*</label>
+        <select id="relocate_q" name="relocate"><option value="">Select…</option><option>Yes</option><option>No</option><option>Case by case</option></select></div>
+      <div><label for="hear_about">How did you hear about us?*</label>
+        <select id="hear_about" name="source"><option value="">Select…</option>
+          <option>LinkedIn</option><option>Job board</option><option>Referral</option><option>Company website</option><option>News</option>
+        </select></div>
+    </div>
+    <div class="row">
+      <div><label for="join_date">Earliest Start Date</label><input id="join_date" name="start_date" type="date"></div>
+      <div><label for="ref_name">Reference Full Name</label><input id="ref_name" name="reference_name"></div>
+      <div><label for="ref_phone">Reference Phone</label><input id="ref_phone" name="reference_phone"></div>
+    </div>
   </fieldset>
 
-  <fieldset><legend>9 · Documents</legend>
+  <fieldset><legend>9 · Documents &amp; Free response</legend>
     <div><label for="resume_upload">Upload Resume (PDF/DOC)*</label><input id="resume_upload" name="resume" type="file" accept=".pdf,.doc,.docx"></div>
     <div><label for="why_us">Why do you want to join Acme Retail?*</label>
       <textarea id="why_us" name="why_us" rows="6"></textarea></div>
