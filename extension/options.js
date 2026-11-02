@@ -126,93 +126,174 @@ $("importProfile").onchange = async (e) => {
   }
 };
 
+/* ---------- 3b. Multiple resumes + cover letters → ONE master text ---------- */
+/* Upload every resume/cover letter at once. Each file is extracted locally,
+ * stored for auto-attach, then MERGED deterministically: unique lines across
+ * all files, first occurrence wins — instant, no AI in the dedupe loop, and it
+ * can't hallucinate. Fill time stays flat: downstream AI always reads the ONE
+ * merged master text, never the whole file pile. */
 $("resumeFile").onchange = async (e) => {
-  const f = e.target.files[0];
-  if (!f) return;
   const st = $("resumeState");
-  const buf = await f.arrayBuffer();
-  const bytes = new Uint8Array(buf);
-
-  // 1) store the file itself — used to auto-attach on application file inputs
-  try {
-    let bin = "";
-    const chunk = 0x8000;
-    for (let i = 0; i < bytes.length; i += chunk) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
-    chrome.runtime.sendMessage({ type: "saveResumeFile", name: f.name, type: f.type, data: btoa(bin) }, () => void chrome.runtime.lastError); // attach state is reported below after extraction
-  } catch {}
-
-  // 2) extract resume text in-page (docx zip/deflate, legacy .doc scan, txt)
+  const files = Array.from(e.target.files || []).slice(0, 8);
+  if (!files.length) return;
   const zl = window.__OF && window.__OF.ziplite;
-  if (!zl) { st.textContent = "Extractor not loaded — resume file stored, text paste required."; return; }
-  const ex = zl.extract(f.name, bytes);
-  if (!ex.ok) { st.textContent = "File stored for attaching. " + (ex.msg || "Text extraction unavailable."); return; }
-  const text = (ex.text || "").trim();
-  if (text.length < 40) { st.textContent = "Extracted too little text (" + text.length + " chars) — paste resume text manually."; return; }
-  $("resumeText").value = text;
-  st.textContent = "Extracted via " + ex.how + " · " + text.length + " chars — asking AI where the values go…";
+  if (!zl) { st.textContent = "Extractor not loaded — chrome://extensions ↻ reload, then pick files again."; return; }
 
-  // 3) THE AI DECIDES WHERE EXTRACTED DATA LANDS — suggests updates for the
-  //    empty/conflicting profile inputs. Nothing writes to storage here: you
-  //    review the changed inputs and click "Save profile" yourself.
+  // 1) extract every file locally (+ store each for auto-attach)
+  const got = [];
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    st.textContent = "Reading " + (i + 1) + "/" + files.length + " — " + f.name + "…";
+    try {
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      let bin = "";
+      const chunk = 0x8000;
+      for (let j = 0; j < bytes.length; j += chunk) bin += String.fromCharCode.apply(null, bytes.subarray(j, j + chunk));
+      chrome.runtime.sendMessage({ type: "saveResumeFile", name: f.name, type: f.type, data: btoa(bin) }, () => void chrome.runtime.lastError);
+      const ex = zl.extract(f.name, bytes);
+      const cover = /\bcover\b/i.test(f.name);
+      got.push(ex.ok ? { name: f.name, cover, text: (ex.text || "").trim() } : { name: f.name, cover, err: ex.msg || "extraction unavailable" });
+    } catch (err) {
+      got.push({ name: f.name, err: String(err && err.message ? err.message : err).slice(0, 110) });
+    }
+  }
+
+  // 2) deterministic merge → ONE master text (duplicate lines deleted, first-seen kept)
+  const lineKey = (s) => s.replace(/\s+/g, " ").trim().toLowerCase();
+  const seen = new Set();
+  const lines = [];
+  const okNames = [], badNames = [];
+  for (const g of got) {
+    if (g.err || !g.text || g.text.length < 40) badNames.push("⚠ " + g.name + (g.err ? " (" + g.err.slice(0, 80) + ")" : ""));
+    else okNames.push(g.name + (g.cover ? " [cover letter]" : " [resume]"));
+    for (const raw of (g.text || "").split(/\r?\n/)) {
+      const k = lineKey(raw);
+      if (!k) continue;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      lines.push(raw.trimEnd());
+    }
+  }
+  let master = lines.join("\n").trim();
+  if (master.length < 60) {
+    $("resumeText").value = "";
+    st.textContent = "No readable text extracted from: " + badNames.join(" · ") + " — PDFs can't be text-extracted here; pick .docx/.doc/.txt files or paste the text below.";
+    return;
+  }
+  $("resumeText").value = master;
+  st.textContent = okNames.join(" · ") + (badNames.length ? " · " + badNames.join(" · ") : "") + " → merged & deduped into ONE text, " + master.length + " chars. Cleaning up with AI…";
+
+  // 3) optional AI cleanup — may ONLY flag whole lines to delete (verbatim
+  //    junk/artifacts), never rewrite, so nothing can be truncated away.
+  //    Non-blocking: failure keeps the deterministic master as-is.
+  try {
+    const r = await chrome.runtime.sendMessage({
+      type: "llmChat",
+      messages: [
+        { role: "system", content: "You find junk lines in a merged resume text (page artifacts, repeated headers/footers, leftover file names). Return ONLY compact JSON: {\"remove\":[\"<exact text of one whole line>\"]}. At most 25 lines. NEVER remove a line that contains a name, title, employer, school, date, number, email/phone/URL, or skill. If nothing qualifies, return {\"remove\":[]}." },
+        { role: "user", content: master.slice(0, 9000) },
+      ],
+      temperature: 0,
+      maxTokens: 500,
+    });
+    const j = parseJsonLoose(r && r.ok ? r.content : "");
+    const kill = new Set(((j && j.remove) || []).slice(0, 25).map((x) => lineKey(String(x))));
+    if (kill.size) master = master.split("\n").filter((l) => !kill.has(lineKey(l))).join("\n");
+  } catch {}
+  $("resumeText").value = master;
+
+  // 4) THE AI DECIDES WHERE THE DATA LANDS — chunked mapping + model fallback.
+  //    The "empty response content" gateway error happens when a reasoning
+  //    model burns max_tokens on hidden reasoning. Small chunks per call keep
+  //    reasoning short; if the saved model still returns empty, each call can
+  //    override the model and retry on alternate :free models.
   const keys = PROFILE_FIELDS_JSON.filter(([k]) => k !== "resumeText");
+  const allowed = new Set(keys.map(([k]) => k));
   const current = {};
   for (const [k] of keys) { const v = $("pf_" + k).value.trim(); if (v) current[k] = v; }
+
+  const savedModel = ($("model").value || "").trim();
+  let alternates = [];
   try {
-    // Free reasoning models sometimes burn the whole output budget on hidden
-    // reasoning and return nothing (gateway error: "empty response content").
-    // Retry ladder: tighter resume input, larger output allowance.
-    const attempts = [
-      { maxTokens: 1500, chars: 3500 },
-      { maxTokens: 2400, chars: 2400 },
-    ];
-    let content = null, lastErr = "";
-    for (const a of attempts) {
-      const resp = await chrome.runtime.sendMessage({
+    const lm = await chrome.runtime.sendMessage({ type: "llmModels" });
+    if (lm && lm.ok && Array.isArray(lm.free)) alternates = lm.free.filter((id) => id && id !== savedModel).slice(0, 2);
+  } catch {}
+
+  // small line-aligned chunks, ≤12k chars total mapped
+  const pieces = [];
+  {
+    const CHUNK = 2000, MAX = 6;
+    let i = 0;
+    while (i < master.length && pieces.length < MAX) {
+      let end = Math.min(i + CHUNK, master.length);
+      if (end < master.length) { const nl = master.lastIndexOf("\n", end); if (nl > i + CHUNK * 0.5) end = nl; }
+      pieces.push(master.slice(i, end));
+      i = end;
+    }
+  }
+
+  const SYSTEM =
+    "You place resume facts into job-application profile fields. Return ONLY compact JSON, no prose: {\"updates\":[{\"key\":\"<field key>\",\"value\":\"<short plain string>\"}]}. " +
+    "Field keys and meanings: " + keys.map(([k, label]) => k + " = " + label).join("; ") + ". " +
+    "Rules: use ONLY facts stated in the text; omit keys the text does not clearly support; keep an existing value unless the text contradicts it; split names correctly (first/middle/last); " +
+    "never invent employers, degrees, dates, numbers or certifications. At most 10 updates; each value under 120 chars.";
+
+  const updates = [];
+  let workedModel = null;
+  let lastErr = "no response from model";
+  for (let pi = 0; pi < pieces.length; pi++) {
+    st.textContent = "AI mapping part " + (pi + 1) + "/" + pieces.length + " of the merged text… (" + updates.length + " field suggestion(s) so far)";
+    if (pieces[pi].length < 200) continue; // skip tiny leftover tails
+    // ladder: the model that worked last goes first, then the saved model,
+    // then up to two alternate :free models
+    const order = [];
+    if (workedModel) order.push(workedModel);
+    for (const m of [savedModel, ...alternates]) if (m && !order.includes(m)) order.push(m);
+    for (const m of order) {
+      const override = m !== savedModel;
+      const r = await chrome.runtime.sendMessage({
         type: "llmChat",
+        model: override ? m : undefined,
         messages: [
-          {
-            role: "system",
-            content:
-              "You place resume facts into job-application profile fields. Return ONLY compact JSON, no prose: {\"updates\":[{\"key\":\"<field key>\",\"value\":\"<short plain string>\"}]}. " +
-              "Field keys and meanings: " + keys.map(([k, label]) => k + " = " + label).join("; ") + ". " +
-              "Rules: use ONLY facts stated in the resume; omit keys the resume does not clearly support; " +
-              "keep an existing value unless the resume contradicts it; split names correctly (first/middle/last); " +
-              "never invent employers, degrees, dates, numbers or certifications. At most 12 updates; each value under 120 chars.",
-          },
-          {
-            role: "user",
-            content:
-              "Current profile values (JSON): " + JSON.stringify(current) +
-              "\n\nRESUME TEXT:\n" + text.slice(0, a.chars),
-          },
+          { role: "system", content: SYSTEM },
+          { role: "user", content: "Current profile values (JSON): " + JSON.stringify(current) + "\n\nMERGED DOCUMENT — PART " + (pi + 1) + "/" + pieces.length + ":\n" + pieces[pi] },
         ],
         temperature: 0,
-        maxTokens: a.maxTokens,
+        maxTokens: override ? 1400 : 1200,
       });
-      if (resp && resp.ok && resp.content) { content = resp.content; break; }
-      lastErr = (resp && resp.error) || "no response from model";
-      if (!/empty response|no response/i.test(lastErr)) break;
+      if (!(r && r.ok && r.content)) { lastErr = (r && r.error) || "no response from model"; continue; }
+      const j = parseJsonLoose(r.content);
+      if (j && Array.isArray(j.updates) && j.updates.length) {
+        updates.push(...j.updates);
+        workedModel = m;
+        break;
+      }
+      lastErr = "model answered without mapping JSON";
     }
-    if (!content) throw new Error(lastErr);
-    const j = parseJsonLoose(content);
-    const updates = (j && j.updates) || [];
-    let applied = 0;
-    const allowed = new Set(keys.map(([k]) => k));
-    for (const u of updates) {
-      if (!u || !allowed.has(u.key) || u.value == null) continue;
-      const el = $("pf_" + u.key);
-      if (!el) continue;
-      const val = String(u.value).slice(0, 600).trim();
-      if (!val) continue;
-      const before = el.value;
-      el.value = val;
-      applied++;
-    }
-    st.textContent = applied
-      ? "AI extracted " + text.length + " chars and filled " + applied + " field(s) from the resume — review the changed inputs, then click Save profile."
-      : "Text extracted (" + text.length + " chars). AI suggested no field changes — review and Save profile.";
-  } catch (err) {
-    st.textContent = "Text extracted (" + text.length + " chars). AI mapping failed: " + (err && err.message ? err.message : String(err)).slice(0, 140);
+  }
+
+  let applied = 0;
+  for (const u of updates) {
+    if (!u || !allowed.has(u.key) || u.value == null) continue;
+    const el = $("pf_" + u.key);
+    if (!el) continue;
+    const val = String(u.value).slice(0, 600).trim();
+    if (!val) continue;
+    el.value = val;
+    applied++;
+  }
+  const mergedNote = "All duplicate lines across files were deleted; the merged master (" + master.length + " chars) is saved below.";
+  if (workedModel || applied) {
+    st.textContent =
+      "✓ " + okNames.length + " file(s) merged, duplicates removed → " + master.length + " chars master text" +
+      " · mapped via " + (workedModel || savedModel) +
+      (applied ? " · AI pre-filled " + applied + " field(s) — review the changed inputs, then click Save profile." : " · no field changes suggested — review and Save profile.") +
+      (updates.length > applied ? " (a few suggestions skipped: unknown/empty)" : "");
+  } else {
+    st.textContent =
+      mergedNote +
+      " — but AI mapping failed on " + savedModel + (alternates.length ? " and fallbacks [" + alternates.join(", ") + "]" : "") + ": " + lastErr +
+      ". You can still Save profile and Fill-with-AI on real forms (answers are grounded in this text) — or retry; empty responses are often transient.";
   }
 };
 

@@ -76,6 +76,11 @@
 
       const values = {};
       for (const f of window.__OF.config.PROFILE_FIELDS) if (profile[f.key] != null) values[f.key] = profile[f.key];
+      // newest stored resume file → auto-attach to the form's upload input
+      try {
+        const pick = await new Promise((res) => chrome.runtime.sendMessage({ type: "pickResumeFile" }, (r) => res(r)));
+        if (pick && pick.ok && pick.id) values.__resume = { id: pick.id, name: pick.name, type: pick.type };
+      } catch {}
       const report = await window.__OF.filler.fillFields(fields, values, {
         humanType: true,
         categories: fillCategories || {},

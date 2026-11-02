@@ -42,7 +42,7 @@ async function callLLM(messages, opts = {}) {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + c.apiKey },
       body: JSON.stringify({
-        model: c.model,
+        model: opts.model || c.model,
         messages,
         temperature: opts.temperature ?? 0.2,
         max_tokens: opts.maxTokens ?? 900,
@@ -127,14 +127,26 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         sendResponse({ ok: true, data: f.data, name: f.name, type: f.type });
         return true;
       }
+      case "pickResumeFile": {
+        // Newest stored file, preferring resumes over cover letters — this is
+        // the ONE file auto-attached to application upload inputs.
+        const got = await new Promise((r) => chrome.storage.local.get(["resumeFiles"], (v) => r(v || {})));
+        const list = Object.entries(got.resumeFiles || {})
+          .map(([id, f]) => ({ id, name: f.name, type: f.type, savedAt: f.savedAt }))
+          .sort((a, b) => (b.savedAt || "").localeCompare(a.savedAt || ""));
+        const pick = list.find((f) => !/\bcover\b/i.test(f.name || "")) || list[0];
+        if (!pick) return sendResponse({ ok: false });
+        sendResponse({ ok: true, id: pick.id, name: pick.name, type: pick.type });
+        return true;
+      }
       case "saveResumeFile": {
         const got = await new Promise((r) => chrome.storage.local.get(["resumeFiles"], (v) => r(v || {})));
         const files = got.resumeFiles || {};
         const id = "r_" + Date.now();
         files[id] = { name: msg.name, type: msg.type, data: msg.data, savedAt: new Date().toISOString() };
-        // keep only newest 3
+        // keep the newest 10 — cover letters and older resumes stay attachable
         const ids = Object.keys(files).sort((a, b) => (files[b].savedAt || "").localeCompare(files[a].savedAt || ""));
-        const keep = new Set(ids.slice(0, 3));
+        const keep = new Set(ids.slice(0, 10));
         for (const k of Object.keys(files)) if (!keep.has(k)) delete files[k];
         await new Promise((r) => chrome.storage.local.set({ resumeFiles: files }, r));
         sendResponse({ ok: true, id });
