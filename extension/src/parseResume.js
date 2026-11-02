@@ -530,9 +530,15 @@
   }
 
   function dateParts(text) {
+    const fix = (s) => {
+      if (/present|current|now/i.test(s)) return "Present";
+      const v = cleanLine(s);
+      // Repair dates that lost their space ("Dec2025" → "Dec 2025").
+      const m = v.match(/^([A-Za-z]{3,9})\.?\s*(\d{4})$/);
+      return m && MONTH_CANON[m[1].slice(0, 3).toLowerCase()] ? m[1] + " " + m[2] : v;
+    };
     const parts = String(text || "").split(/\s*[–—-]\s*/);
-    if (parts.length < 2) return { start: "", end: /present|current|now/i.test(text) ? "Present" : cleanLine(text) };
-    const fix = (s) => (/present|current|now/i.test(s) ? "Present" : cleanLine(s));
+    if (parts.length < 2) return { start: "", end: fix(text) };
     return { start: fix(parts[0]), end: fix(parts.slice(1).join(" – ")) };
   }
 

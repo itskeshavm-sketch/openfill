@@ -107,7 +107,7 @@
   function monthYear(raw) {
     const s = String(raw || "").trim();
     if (!s || /present|current|now|ongoing/i.test(s)) return null;
-    let m = s.match(/([A-Za-z]{3,9})\.?\s+(\d{4})/);
+    let m = s.match(/([A-Za-z]{3,9})\.?\s*(\d{4})/);
     if (m) {
       const mon = MONTHS[m[1].slice(0, 3).toLowerCase()];
       if (mon) return { year: Number(m[2]), month: mon };

@@ -41,7 +41,7 @@ const workHistory = [
   {
     company: "McCain Foods",
     title: "Director – SCM Projects (APAC & South Africa)",
-    start: "Feb 2023", end: "Dec 2025",
+    start: "Feb 2023", end: "Dec2025",
     summary: "Delivered India's first ASRS-automated warehouse and cold-chain visibility.",
   },
   {
