@@ -29,6 +29,13 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
   deterministic parser fills the highest degree and core profile fields even when
   every AI model is down. The full master text is kept as context for free-text
   answers, so resume details without a profile field are not lost.
+- 🗂️ **Work and education history**: two job forms and two education forms by
+  default, each capturing company, role, dates and what you did (or school,
+  degree, major, years and GPA). Add more rows with one click, or let **AI fill
+  work + education history** do it. AI rows are grounded against the resume:
+  invented employers/schools/degrees are dropped and unstated dates, GPAs or
+  summaries are left blank. Re-imports only fill blank fields and append new
+  rows, never overwrite what you edited.
 - 📌 **Local application tracker**: detects submissions ("thank you" screens),
   records company/role/URL/provider, dashboard + CSV/JSON export.
 - 🔒 **Privacy**: everything lives in `chrome.storage.local`. The only network
@@ -62,6 +69,7 @@ so any other OpenAI-compatible endpoint can be used with its own base URL/key.
 ```bash
 node tools/test-providers.js      # provider registry + Cline/Mercury isolation
 node tools/test-parse-resume.js   # deterministic parser, glued-PDF + PDF fixtures
+node tools/test-history.js        # AI history grounding: no invented rows/dates
 node tools/test-pdf.js            # PDF text extraction
 node tools/test-ziplite.js        # DOCX/ZIP extraction
 node tools/sim-mapping.js         # live mapping: A skip, B blank profile, C offline
@@ -91,6 +99,7 @@ extension/
     llm.js             — content-side client (HTTP happens in the SW)
     parser.js          — form parsing + label discovery
     parseResume.js     — layout repair + deterministic resume → profile parser
+    history.js         — work/education history grounding, keys and sanitizers
     mapCore.js         — shared AI mapping pipeline (options page + Node sim)
     zipLite.js         — local PDF/DOCX/ZIP text extraction
     matcher.js         — deterministic + LLM field mapping

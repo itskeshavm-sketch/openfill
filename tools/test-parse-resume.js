@@ -63,8 +63,18 @@ for (const fixture of ["resume-sample-tester-glued.txt", "resume-sample-tester-c
     [label + ": current title", /Director/i.test(a.currentTitle || "") && /Supply Chain/i.test(a.currentTitle || "")],
     [label + ": current company", /Consumer|F&B/i.test(a.currentCompany || "")],
     [label + ": years", a.yearsExperience === "24"],
+    [label + ": work history extracted", (a.workHistory || []).length >= 2],
+    [label + ": work history contributions", (a.workHistory || []).some((w) => /ASRS|control tower|sourcing/i.test(w.summary || ""))],
+    [label + ": education history", (a.educationHistory || []).length === 2 && a.educationHistory.some((e) => e.degree === "M.S.") && a.educationHistory.some((e) => e.degree === "B.E.")],
     [label + ": no invented EEO", !("gender" in a) && !("veteran" in a) && !("disability" in a)],
   ];
+  if (/clean/.test(fixture)) {
+    const companies = (a.workHistory || []).map((w) => w.company.toLowerCase()).join(" | ");
+    samChecks.push(
+      [label + ": all five companies", ["mccain", "welspun", "dyson", "accenture"].every((c) => companies.includes(c))],
+      [label + ": role dates", (a.workHistory || []).some((w) => w.start === "Aug 2017" && w.end === "Dec 2021")]
+    );
+  }
   for (const [name, ok] of samChecks) {
     if (!ok) fail++;
     console.log((ok ? "PASS" : "FAIL") + "  " + name + (ok ? "" : "  (got: " + JSON.stringify(a) + ")"));

@@ -26,6 +26,12 @@
     td, th { padding: 4px 6px; border-bottom:1px solid #16203a; text-align:left }
     th { color:#94a3b8; font-weight:600 }
     .answers input { margin-bottom:6px }
+    .hist-title { font-size:13px; font-weight:600; color:#cbd5e1; margin:18px 0 2px }
+    .hist-row { border:1px solid #16203a; border-radius:10px; padding:10px 12px; margin-top:10px; background:#0b1322 }
+    .hist-head { display:flex; justify-content:space-between; align-items:center; font-size:12px; color:#93c5fd; margin-bottom:2px }
+    .hist-head button { padding:3px 9px; font-size:11.5px }
+    .hist-row textarea { min-height:60px }
+    .hist-empty { color:#64748b; font-size:12px; margin-top:8px }
   </style>
 </head>
 <body>
@@ -63,7 +69,22 @@
 
   <h2>2 · Profile</h2>
   <div class="card"><div id="profileGrid" class="grid"></div>
-    <div class="row" style="margin-top:12px">
+
+    <div class="hist-title">Work history — one row per company (newest first)</div>
+    <div class="hint">The first row feeds Current Company / Current Role. "What you did / contributed" is kept verbatim and used as context for role-description answers.</div>
+    <div id="workHistory"></div>
+    <div class="row" style="margin-top:8px"><button id="addWork" class="alt" type="button">+ Add another company</button><span id="workStatus" class="hint"></span></div>
+
+    <div class="hist-title">Education history — every degree, diploma or certification program</div>
+    <div class="hint">Graduation, post-graduation, etc. Each row keeps its own school and dates; the highest degree still fills School / Highest Degree / Major / Graduation Year above.</div>
+    <div id="educationHistory"></div>
+    <div class="row" style="margin-top:8px">
+      <button id="addEducation" class="alt" type="button">+ Add another degree</button>
+      <button id="aiHistory" class="alt" type="button">AI fill work + education history</button>
+      <span id="eduStatus" class="hint"></span>
+    </div>
+
+    <div class="row" style="margin-top:14px">
       <button id="saveProfile" class="alt">Save profile</button>
       <button id="exportProfile" class="alt">Export JSON</button>
       <label class="alt" style="background:#1e293b;color:#cbd5e1;border-radius:8px;padding:8px 14px;cursor:pointer;font-size:13px">Import JSON <input id="importProfile" type="file" accept=".json" style="display:none" /></label>
@@ -102,6 +123,7 @@
   <script src="src/zipLite.js"></script>
   <script src="src/parseResume.js"></script>
   <script src="src/providers.js"></script>
+  <script src="src/history.js"></script>
   <script src="src/mapCore.js"></script>
   <script src="options.js"></script>
 </body>

@@ -147,6 +147,9 @@ async function waitFor(fn, ms, label) {
       keyLen: document.getElementById('apiKey').value.length,
       modelOptions: [...document.getElementById('modelOptions').options].map(o => o.value),
       status: document.getElementById('connStatus').textContent,
+      workRows: document.querySelectorAll('#workHistory .hist-row').length,
+      eduRows: document.querySelectorAll('#educationHistory .hist-row').length,
+      aiHistory: !!document.getElementById('aiHistory'),
     }))()`);
     check("default provider is Mercury", initial.provider === "mercury", initial);
     check("Mercury base URL", initial.baseUrl === "https://api.inceptionlabs.ai/v1", initial);
@@ -154,6 +157,9 @@ async function waitFor(fn, ms, label) {
     check("Mercury key present", initial.keyLen > 20, initial);
     check("Cline selectable", initial.providers.includes("cline"), initial);
     check("model list includes mercury-3", initial.modelOptions.includes("mercury-3"), initial);
+    check("two job forms by default", initial.workRows === 2, initial.workRows);
+    check("two education forms by default", initial.eduRows === 2, initial.eduRows);
+    check("AI-fill history button present", initial.aiHistory, initial);
 
     // ---- switch to Cline and back: each provider keeps its own credentials ----
     const mercuryKeyLen = initial.keyLen;
@@ -219,6 +225,15 @@ async function waitFor(fn, ms, label) {
         veteran: document.getElementById('pf_veteran').value,
         disability: document.getElementById('pf_disability').value,
         master: document.getElementById('resumeText').value,
+        workRows: document.querySelectorAll('#workHistory .hist-row').length,
+        eduRows: document.querySelectorAll('#educationHistory .hist-row').length,
+        workCompanies: [...document.querySelectorAll('#workHistory [data-f="company"]')].map((i) => i.value).filter(Boolean),
+        workTitles: [...document.querySelectorAll('#workHistory [data-f="title"]')].map((i) => i.value).filter(Boolean),
+        workStarts: [...document.querySelectorAll('#workHistory [data-f="start"]')].map((i) => i.value).filter(Boolean),
+        workEnds: [...document.querySelectorAll('#workHistory [data-f="end"]')].map((i) => i.value).filter(Boolean),
+        workSummaries: [...document.querySelectorAll('#workHistory [data-f="summary"]')].map((i) => i.value).filter(Boolean),
+        eduDegrees: [...document.querySelectorAll('#educationHistory [data-f="degree"]')].map((i) => i.value).filter(Boolean),
+        eduSchools: [...document.querySelectorAll('#educationHistory [data-f="school"]')].map((i) => i.value).filter(Boolean),
       };
     })()`, 90000, "resume import + mapping");
 
@@ -241,6 +256,15 @@ async function waitFor(fn, ms, label) {
     check("master keeps non-profile detail (Kinaxis)", /Kinaxis/i.test(imported.master), null);
     check("master keeps certifications (Oliver Wight)", /Oliver Wight/i.test(imported.master), null);
     check("master keeps detailed achievements", /ASRS|detention|demurrage/i.test(imported.master), null);
+    check("work history rows include all five companies", imported.workRows >= 5 &&
+      ["McCain", "Welspun", "Dyson", "Accenture"].every((c) => imported.workCompanies.some((v) => v.toLowerCase().includes(c.toLowerCase()))), imported.workCompanies);
+    check("work history keeps role + duration", imported.workTitles.length >= 5 &&
+      imported.workStarts.length >= 4 && imported.workEnds.length >= 4 &&
+      imported.workEnds.includes("Present"), { titles: imported.workTitles.length, starts: imported.workStarts, ends: imported.workEnds });
+    check("work history keeps contributions", imported.workSummaries.some((s) => /ASRS|control tower|sourcing/i.test(s)), imported.workSummaries.map((s) => s.slice(0, 40)));
+    check("education history rows include M.S. and B.E.", imported.eduRows >= 2 &&
+      imported.eduDegrees.some((d) => d === "M.S.") && imported.eduDegrees.some((d) => /B\.E\./.test(d)), imported.eduDegrees);
+    check("education history keeps schools", imported.eduSchools.some((s) => /Sample Institute/i.test(s)) && imported.eduSchools.some((s) => /Sample|Gauhati/i.test(s)), imported.eduSchools);
     console.log("  import status: " + imported.state.replace(/\s+/g, " ").slice(0, 240));
     console.log("  master chars: " + imported.master.length + " | degree=" + imported.degree + " | school=" + imported.school);
 
@@ -253,6 +277,10 @@ async function waitFor(fn, ms, label) {
         hasKinaxis: /Kinaxis/i.test(p.resumeText),
         hasOliver: /Oliver Wight/i.test(p.resumeText),
         degree: p.degree, veteran: p.veteran, disability: p.disability,
+        workCount: Array.isArray(p.workHistory) ? p.workHistory.length : -1,
+        workOk: Array.isArray(p.workHistory) && p.workHistory.some((w) => /McCain/i.test(w.company || "") && /ASRS/i.test(w.summary || "")),
+        eduCount: Array.isArray(p.educationHistory) ? p.educationHistory.length : -1,
+        eduOk: Array.isArray(p.educationHistory) && p.educationHistory.some((e) => /Sample Institute/i.test(e.school || "")) && p.educationHistory.some((e) => /Sample|Gauhati/i.test(e.school || "")),
         provider: s.provider,
         mercuryKeyLen: ((s.providerConfigs||{}).mercury||{}).apiKey ? s.providerConfigs.mercury.apiKey.length : 0,
         clineKeyLen: ((s.providerConfigs||{}).cline||{}).apiKey ? s.providerConfigs.cline.apiKey.length : 0,
@@ -261,6 +289,33 @@ async function waitFor(fn, ms, label) {
     check("saved master is the full text", saved.resumeLen > 1000 && saved.hasKinaxis && saved.hasOliver, saved);
     check("saved degree is M.S.", saved.degree === "M.S.", saved);
     check("saved EEO blank", !saved.veteran && !saved.disability, saved);
+    check("saved work history", saved.workCount >= 5 && saved.workOk, { count: saved.workCount, ok: saved.workOk });
+    check("saved education history", saved.eduCount >= 2 && saved.eduOk, { count: saved.eduCount, ok: saved.eduOk });
+
+    // ---- add-another-company button appends and saves a form ----
+    await evaluate(`(() => {
+      document.getElementById('addWork').click();
+      const rows = [...document.querySelectorAll('#workHistory .hist-row')];
+      const row = rows[rows.length - 1];
+      row.querySelector('[data-f="company"]').value = 'Manual Test Co';
+      row.querySelector('[data-f="title"]').value = 'Test Role';
+      row.querySelector('[data-f="start"]').value = '2020';
+      row.querySelector('[data-f="end"]').value = '2021';
+      row.querySelector('[data-f="summary"]').value = 'Manual contribution';
+      return true;
+    })()`);
+    await evaluate(`document.getElementById('saveProfile').click()`);
+    const manual = await waitEval(`new Promise(r => chrome.storage.local.get(['profile'], v => {
+      const w = (v.profile && v.profile.workHistory) || [];
+      const hit = w.find((x) => x.company === 'Manual Test Co');
+      r(hit ? { count: w.length, title: hit.title, summary: hit.summary } : false);
+    }))`, 15000, "manual work row save");
+    check("add-another-company form appends + saves", manual.count >= 6 && manual.title === "Test Role" && manual.summary === "Manual contribution", manual);
+
+    await send("Page.reload", { ignoreCache: true });
+    await waitEval("document.readyState==='complete' && document.querySelectorAll('#workHistory .hist-row').length>=6", 20000, "options reload after manual row");
+    const manualShown = await evaluate(`[...document.querySelectorAll('#workHistory [data-f="company"]')].map((i) => i.value).includes('Manual Test Co')`);
+    check("added company persists after reload", manualShown, manualShown);
     check("saved active provider is Mercury", saved.provider === "mercury", saved);
     check("both provider keys persisted", saved.mercuryKeyLen > 20 && saved.clineKeyLen > 20, saved);
 

@@ -10,6 +10,7 @@ const $ = (id) => document.getElementById(id);
 const PR = window.__OF && window.__OF.providers;
 const PROVIDERS = (PR && PR.PROVIDERS) || {};
 const DEFAULT_PROVIDER = (PR && PR.DEFAULT_PROVIDER) || "mercury";
+const HIST = window.__OF && window.__OF.history;
 let SETTINGS = { provider: DEFAULT_PROVIDER, providerConfigs: {} };
 
 function providerMeta(id) {
@@ -213,6 +214,203 @@ const PROFILE_FIELDS_JSON = [
   ["gender", "Gender"], ["ethnicity", "Ethnicity"], ["veteran", "Veteran status (yes/no)"], ["disability", "Disability status (yes/no)"],
 ];
 
+/* ---------- 2a. Structured work + education history ---------------------- */
+const HISTORY_DEFS = {
+  work: {
+    box: "workHistory",
+    unit: "Company",
+    fields: [
+      ["company", "Company", "text"],
+      ["title", "Role / title", "text"],
+      ["start", "Start (e.g. Feb 2023)", "text"],
+      ["end", "End (e.g. Present)", "text"],
+      ["summary", "What you did / contributed (verbatim from the resume)", "textarea"],
+    ],
+  },
+  education: {
+    box: "educationHistory",
+    unit: "Degree",
+    fields: [
+      ["school", "School / university", "text"],
+      ["degree", "Degree (B.E., M.S., MBA…)", "text"],
+      ["major", "Major / field", "text"],
+      ["startYear", "Start year", "text"],
+      ["endYear", "Graduation year", "text"],
+      ["gpa", "GPA", "text"],
+    ],
+  },
+};
+
+function renumberHistory(kind) {
+  const box = $(HISTORY_DEFS[kind].box);
+  const unit = HISTORY_DEFS[kind].unit;
+  Array.from(box.children).forEach((row, i) => {
+    const n = row.querySelector(".hist-num");
+    if (n) n.textContent = unit + " " + (i + 1);
+  });
+}
+
+function addHistoryRow(kind, data = {}) {
+  const def = HISTORY_DEFS[kind];
+  const box = $(def.box);
+  const row = document.createElement("div");
+  row.className = "hist-row";
+  row.dataset.kind = kind;
+
+  const head = document.createElement("div");
+  head.className = "hist-head";
+  const num = document.createElement("span");
+  num.className = "hist-num";
+  const rm = document.createElement("button");
+  rm.type = "button";
+  rm.className = "alt hist-remove";
+  rm.textContent = "Remove";
+  head.append(num, rm);
+
+  const grid = document.createElement("div");
+  grid.className = "grid";
+  for (const [field, label, type] of def.fields) {
+    const cell = document.createElement("div");
+    if (type === "textarea") cell.style.gridColumn = "1 / -1";
+    const lab = document.createElement("label");
+    lab.textContent = label;
+    const input = type === "textarea" ? document.createElement("textarea") : document.createElement("input");
+    if (type !== "textarea") input.type = "text";
+    input.dataset.f = field;
+    input.value = data[field] || "";
+    cell.append(lab, input);
+    grid.append(cell);
+  }
+
+  row.append(head, grid);
+  box.append(row);
+  renumberHistory(kind);
+  return row;
+}
+
+function renderHistory(kind, list) {
+  const box = $(HISTORY_DEFS[kind].box);
+  box.innerHTML = "";
+  const rows = (Array.isArray(list) ? list : []).filter((r) => r && Object.values(r).some((v) => String(v || "").trim()));
+  // Two blank forms by default (and at least one spare row after an import
+  // that found fewer) so the page always looks like a form, not an empty box.
+  while (rows.length < 2) rows.push({});
+  rows.forEach((r) => addHistoryRow(kind, r));
+}
+
+function readHistory(kind) {
+  const box = $(HISTORY_DEFS[kind].box);
+  return Array.from(box.querySelectorAll(".hist-row"))
+    .map((row) => {
+      const out = {};
+      row.querySelectorAll("[data-f]").forEach((el) => { out[el.dataset.f] = el.value.trim(); });
+      return out;
+    })
+    .filter((r) => Object.values(r).some((v) => v));
+}
+
+const EDU_RANK = [
+  [/\bph\.?\s?d\b|doctorate|doctor of philosophy/i, 6],
+  [/\bmba\b|master of business/i, 5],
+  [/\bm\.?\s?tech\b|master of technology/i, 5],
+  [/\bm\.?\s?s\.?\b|\bm\.?\s?sc\.?\b|master of science/i, 5],
+  [/\bm\.?\s?e\.?\b|master of engineering/i, 5],
+  [/\bm\.?\s?a\.?\b|master of arts/i, 5],
+  [/\bpgdm\b|\bpgp\b|post.?graduate diploma/i, 5],
+  [/\bb\.?\s?tech\b|bachelor of technology/i, 4],
+  [/\bb\.?\s?e\.?\b|bachelor of engineering/i, 4],
+  [/\bb\.?\s?s\.?\b|\bb\.?\s?sc\.?\b|bachelor of science/i, 4],
+  [/\bb\.?\s?a\.?\b|bachelor of arts/i, 4],
+  [/\bbba\b|bachelor of business/i, 4],
+  [/\bmaster/i, 3],
+  [/\bbachelor/i, 2],
+];
+
+function eduRank(s) {
+  const v = String(s || "");
+  for (const [re, rank] of EDU_RANK) if (re.test(v)) return rank;
+  return 0;
+}
+
+function highestEducation(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter((e) => e && (e.school || e.degree))
+    .slice()
+    .sort((a, b) => eduRank(b.degree) - eduRank(a.degree))[0] || null;
+}
+
+// Import/AI must not wipe rows the user already curated: fill only BLANK
+// fields of a matching row, otherwise append a new row. Returns counts so the
+// caller can report what happened.
+function mergeHistory(kind, list) {
+  const existing = readHistory(kind);
+  const byKey = new Map();
+  const byLoose = new Map();
+  for (const r of existing) {
+    byKey.set(HIST.historyKey(kind, r), r);
+    const lk = HIST.historyLooseKey(kind, r);
+    if (lk.replace(/\|/g, "").trim() && !byLoose.has(lk)) byLoose.set(lk, r);
+  }
+  const added = [];
+  let filled = 0;
+  for (const item of Array.isArray(list) ? list : []) {
+    if (!item) continue;
+    const key = HIST.historyKey(kind, item);
+    const lk = HIST.historyLooseKey(kind, item);
+    if (!key.replace(/\|/g, "").trim()) continue;
+    const match = byKey.get(key) || (lk.replace(/\|/g, "").trim() ? byLoose.get(lk) : null);
+    if (match) {
+      for (const f of Object.keys(item)) {
+        if (!String(match[f] || "").trim() && String(item[f] || "").trim()) {
+          match[f] = String(item[f]).trim();
+          filled++;
+        }
+      }
+      continue;
+    }
+    if (byKey.has(key)) continue;
+    byKey.set(key, item);
+    if (lk.replace(/\|/g, "").trim()) byLoose.set(lk, item);
+    added.push(item);
+  }
+  if (added.length || filled) renderHistory(kind, existing.concat(added));
+  return { added: added.length, filled };
+}
+
+/* ---------- 2b. AI history extraction (grounded against the master text) -- */
+async function aiExtractHistory(master) {
+  const r = await chrome.runtime.sendMessage({
+    type: "llmChat",
+    provider: currentProvider(),
+    baseUrl: $("baseUrl").value.trim(),
+    apiKey: $("apiKey").value.trim(),
+    model: $("model").value.trim() || undefined,
+    messages: [
+      {
+        role: "system",
+        content:
+          "You extract employment and education history from a resume. Return ONLY JSON: " +
+          '{"workHistory":[{"company":"","title":"","start":"","end":"","summary":""}],' +
+          '"educationHistory":[{"school":"","degree":"","major":"","startYear":"","endYear":"","gpa":""}]}. ' +
+          "Copy facts stated in the text; omit fields that are not stated. Never invent employers, titles, schools, degrees, dates, GPAs or achievements. " +
+          'Use "Present" for a current role. summary = 1-3 sentences taken from that role\'s own bullets (max 400 chars). ' +
+          "Newest first, at most 10 roles and 6 degrees.",
+      },
+      { role: "user", content: master.slice(0, 9000) },
+    ],
+    temperature: 0,
+    maxTokens: 1600,
+    timeoutMs: 60000,
+  });
+  if (!r || r.ok === false || !r.content) throw new Error((r && r.error) || "AI returned no text");
+  const j = parseJsonLoose(r.content) || {};
+  const ctx = HIST.contextFor(master);
+  return {
+    work: HIST.sanitize("work", ctx, j.workHistory, 10),
+    education: HIST.sanitize("education", ctx, j.educationHistory, 6),
+  };
+}
+
 async function loadProfile() {
   const { profile } = await chrome.storage.local.get("profile");
   const p = profile || {};
@@ -221,6 +419,8 @@ async function loadProfile() {
     ([k, label]) =>
       `<div><label for="pf_${k}">${label}</label><input id="pf_${k}" type="text" value="${(p[k] || "").replace(/"/g, "&quot;")}" /></div>`
   ).join("");
+  renderHistory("work", p.workHistory);
+  renderHistory("education", p.educationHistory);
   // resume text
   $("resumeText").value = (p.resumeText || "");
   // answers
@@ -236,10 +436,74 @@ async function loadProfile() {
   $("resumeState").textContent = newest ? "Attached file: " + newest[1].name : "No file attached yet.";
 }
 
+$("addWork").onclick = () => addHistoryRow("work", {});
+$("addEducation").onclick = () => addHistoryRow("education", {});
+for (const kind of Object.keys(HISTORY_DEFS)) {
+  $(HISTORY_DEFS[kind].box).addEventListener("click", (e) => {
+    const btn = e.target.closest(".hist-remove");
+    if (!btn) return;
+    const row = btn.closest(".hist-row");
+    const box = $(HISTORY_DEFS[kind].box);
+    row.remove();
+    if (!box.children.length) addHistoryRow(kind, {});
+    else renumberHistory(kind);
+  });
+}
+
+$("aiHistory").onclick = async () => {
+  const btn = $("aiHistory");
+  if (btn.disabled) return;
+  const master = $("resumeText").value.trim();
+  if (master.length < 60) {
+    status($("eduStatus"), "Import or paste a resume first — AI history needs the text to stay factual.", false);
+    return;
+  }
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Reading the resume…";
+  try {
+    const got = await aiExtractHistory(master);
+    const w = mergeHistory("work", got.work);
+    const e = mergeHistory("education", got.education);
+    const bits = [];
+    if (w.added + e.added) bits.push((w.added + e.added) + " new row(s)");
+    if (w.filled + e.filled) bits.push((w.filled + e.filled) + " blank field(s) completed");
+    status(
+      $("eduStatus"),
+      bits.length
+        ? "AI result: " + bits.join(" · ") + ". Review the rows, then Save profile."
+        : "AI found no additional roles or degrees beyond what is already listed.",
+      true
+    );
+  } catch (err) {
+    status($("eduStatus"), "AI history failed: " + String((err && err.message) || err).slice(0, 140), false);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+};
+
 $("saveProfile").onclick = async () => {
   const profile = {};
   for (const [k] of PROFILE_FIELDS_JSON) profile[k] = $("pf_" + k).value.trim();
   profile.resumeText = $("resumeText").value;
+  profile.workHistory = readHistory("work");
+  profile.educationHistory = readHistory("education");
+
+  // Keep the flat fields usable even when the user only filled the rows: the
+  // first company is the current one, the highest degree is the summary.
+  const w0 = profile.workHistory[0];
+  if (w0) {
+    if (!profile.currentCompany && w0.company) { profile.currentCompany = w0.company; $("pf_currentCompany").value = w0.company; }
+    if (!profile.currentTitle && w0.title) { profile.currentTitle = w0.title; $("pf_currentTitle").value = w0.title; }
+  }
+  const edu = highestEducation(profile.educationHistory);
+  if (edu) {
+    for (const [flat, key] of [["school", "school"], ["degree", "degree"], ["major", "major"], ["gradYear", "endYear"], ["gpa", "gpa"]]) {
+      if (!profile[flat] && edu[key]) { profile[flat] = edu[key]; $("pf_" + flat).value = edu[key]; }
+    }
+  }
+
   // persist answers + category toggles in the same click
   const answers = {};
   for (const div of $("answersGrid").children) {
@@ -271,6 +535,8 @@ $("importProfile").onchange = async (e) => {
     const p = j.profile || j;
     for (const [k] of PROFILE_FIELDS_JSON) if (p[k] !== undefined) $("pf_" + k).value = p[k];
     if (p.resumeText) $("resumeText").value = p.resumeText;
+    if (Array.isArray(p.workHistory)) renderHistory("work", p.workHistory);
+    if (Array.isArray(p.educationHistory)) renderHistory("education", p.educationHistory);
     $("saveProfile").click();
     status($("profileStatus"), "Imported.", true);
   } catch (err) {
@@ -397,6 +663,24 @@ async function mapMasterIntoProfile(master, fileCount, st) {
     const el = $("pf_" + k);
     if (el && !el.value.trim()) { el.value = String(v).slice(0, 600); localFilled++; }
   }
+  // Structured history: every role and every degree the text literally states.
+  // Appended (never overwriting rows the user already edited).
+  const localWork = mergeHistory("work", local.workHistory);
+  const localEdu = mergeHistory("education", local.educationHistory);
+
+  // If the local parser could not structure ANY role or degree (unusual layout,
+  // scanned-ish text), ask the provider too. The grounding validator above
+  // drops anything that is not literally present in the master text.
+  let aiWork = { added: 0, filled: 0 };
+  let aiEdu = { added: 0, filled: 0 };
+  if (!(local.workHistory || []).length || !(local.educationHistory || []).length) {
+    st.textContent = "Parsing the resume locally; asking AI for the history it could not structure…";
+    try {
+      const got = await aiExtractHistory(master);
+      aiWork = mergeHistory("work", got.work);
+      aiEdu = mergeHistory("education", got.education);
+    } catch {}
+  }
 
   // Only BLANK AI-MAPPABLE fields are targets. Address, birthday, preferred
   // name, portfolio/website and work-authorization are deliberately excluded:
@@ -417,7 +701,13 @@ async function mapMasterIntoProfile(master, fileCount, st) {
   });
 
   const mergedNote = "All duplicate lines across files were deleted; the merged master (" + master.length + " chars) is saved below.";
-  const localNote = localFilled ? " · filled " + localFilled + " field(s) locally from resume facts" : "";
+  const histBits = [];
+  const addedRows = localWork.added + localEdu.added + aiWork.added + aiEdu.added;
+  const filledFields = localWork.filled + localEdu.filled + aiWork.filled + aiEdu.filled;
+  if (addedRows) histBits.push(addedRows + " history row(s)");
+  if (filledFields) histBits.push(filledFields + " history field(s) completed");
+  const localNote = (localFilled ? " · filled " + localFilled + " field(s) locally from resume facts" : "") +
+    (histBits.length ? " · " + histBits.join(" + ") + " added to history" : "");
   const headNote =
     (fileCount ? "✓ " + fileCount + " file(s) merged, duplicates removed → " : "✓ ") +
     master.length + " chars master text" + localNote;

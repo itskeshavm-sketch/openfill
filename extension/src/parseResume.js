@@ -95,6 +95,41 @@
     return s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase());
   }
 
+  // Loose equality for values that the same resume repeats with different
+  // punctuation or spelling ("Sample" / "Gauhati", "&" / "and").
+  function normKey(s) {
+    return String(s || "").toLowerCase()
+      .replace(/&/g, " and ")
+      .replace(/\([^)]*\)/g, " ")
+      .replace(/[^a-z0-9]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function editDistance(a, b) {
+    if (a === b) return 0;
+    if (!a) return b.length;
+    if (!b) return a.length;
+    let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      for (let j = 1; j <= b.length; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+
+  function similarText(a, b) {
+    const A = normKey(a);
+    const B = normKey(b);
+    if (!A || !B) return false;
+    if (A === B) return true;
+    if (A.includes(B) || B.includes(A)) return true;
+    return 1 - editDistance(A, B) / Math.max(A.length, B.length) >= 0.82;
+  }
+
   /* ---------- layout repair ------------------------------------------------ */
 
   // Insert a newline before/after glued section headings, date ranges, title
@@ -128,6 +163,10 @@
     //    char before the period so "B.Tech", "M.S." and "U.S.A." stay intact.
     line = line.replace(/\s*•\s*/g, "\n• ");
     line = line.replace(/([a-z0-9)])([.!?])(?=[A-Z][a-z]{2,})/g, "$1$2\n");
+    // 5b) Acronym/number at the end of a sentence glued to a company name:
+    //     "NPS.McCain Foods" → "NPS.\nMcCain Foods". The uppercase run before
+    //     the dot keeps "M.S." / "B.Tech" / "U.S.A." intact.
+    line = line.replace(/([A-Z]{2,})\.(?=[A-Z][a-z]{1,})/g, "$1.\n");
 
     return line;
   }
@@ -292,6 +331,15 @@
     return years.length ? years[years.length - 1] : "";
   }
 
+  // "2019 – 2021", "2019-21", "2019 to Present". A single year is a graduation
+  // year with no stated start, so startYear stays blank rather than invented.
+  function extractYearRange(text) {
+    const s = String(text || "");
+    const m = /\b((?:19|20)\d{2})\s*(?:[–—-]|to)\s*((?:19|20)\d{2}|Present|Current|Now)\b/i.exec(s);
+    if (!m) return { startYear: "", endYear: extractYear(s) };
+    return { startYear: m[1], endYear: /present|current|now/i.test(m[2]) ? "" : m[2] };
+  }
+
   function extractMonth(text) {
     const t = String(text || "");
     const m = new RegExp("\\b(" + MONTH_NAME + ")\\b[\\s,.]*(?:19|20)\\d{2}", "i").exec(t) ||
@@ -336,9 +384,9 @@
     };
   }
 
-  // Rank every degree mention and keep the highest one's own school/major/year.
-  // Fixes the classic bug where "M.S." was paired with the bachelor's school.
-  function pickEducation(text) {
+  // Every degree mention with its own school/major/year. Multiple passes of the
+  // same token (e.g. "MS" and "Master of Science") are deduped later.
+  function collectEducation(text) {
     const candidates = [];
     for (const def of DEGREE_DEFS) {
       def.re.lastIndex = 0;
@@ -347,7 +395,8 @@
         if (!m[0] || !m[0].trim()) continue;
         const seg = segmentAround(text, m.index, m[0].length);
         const school = extractSchool(seg.window);
-        const year = extractYear(seg.segment) || (school ? extractYear(seg.window) : "");
+        const span = extractYearRange(seg.segment);
+        const year = span.endYear || extractYear(seg.segment) || (school ? extractYear(seg.window) : "");
         const major = extractMajor(seg.segment, m[0]);
         // A stray "MS Office" in a skills line must not become a degree.
         if (!school && !year) continue;
@@ -356,6 +405,7 @@
           degree: def.label,
           school,
           major,
+          startYear: span.startYear,
           gradYear: year,
           gradMonth: extractMonth(seg.window),
           // GPA often sits after the "|" on the same line ("| GPA 8.7/10").
@@ -365,6 +415,13 @@
         });
       }
     }
+    return candidates;
+  }
+
+  // Rank every degree mention and keep the highest one's own school/major/year.
+  // Fixes the classic bug where "M.S." was paired with the bachelor's school.
+  function pickEducation(text) {
+    const candidates = collectEducation(text);
     if (!candidates.length) return {};
     // Highest degree first; among equal ranks prefer one with a school+year.
     candidates.sort((a, b) => {
@@ -381,6 +438,42 @@
     if (best.gradMonth) out.gradMonth = best.gradMonth;
     if (best.gpa) out.gpa = best.gpa;
     return out;
+  }
+
+  // All degrees in resume order (newest/highest usually first), deduped when
+  // the same degree appears as both "Bachelor of Technology" and "B.Tech".
+  // The flat school/degree/major fields stay the highest one.
+  function pickEducationHistory(text) {
+    const out = [];
+    for (const c of collectEducation(text).sort((a, b) => a.index - b.index)) {
+      if (!c.school && !c.gradYear) continue;
+      const tokA = normKey(c.token);
+      const found = out.find((o) => {
+        const tokB = normKey(o.token);
+        const degreeMatch = similarText(o.degree, c.degree) ||
+          (!!tokA && !!tokB && (tokA.includes(tokB) || tokB.includes(tokA)));
+        return similarText(o.school, c.school) &&
+          (!o.gradYear || !c.gradYear || o.gradYear === c.gradYear) &&
+          degreeMatch;
+      });
+      if (!found) { out.push(Object.assign({}, c)); continue; }
+      // Prefer the more specific token ("B.Tech" over "Bachelor's") and the
+      // most detailed school spelling.
+      if ((c.rank || 0) > (found.rank || 0)) { found.degree = c.degree; found.rank = c.rank; }
+      if (String(c.school || "").length > String(found.school || "").length) found.school = c.school;
+      if (!found.major && c.major) found.major = c.major;
+      if (!found.startYear && c.startYear) found.startYear = c.startYear;
+      if (!found.gradYear && c.gradYear) found.gradYear = c.gradYear;
+      if (!found.gpa && c.gpa) found.gpa = c.gpa;
+    }
+    return out.map((c) => ({
+      school: c.school || "",
+      degree: c.degree || "",
+      major: c.major || "",
+      startYear: c.startYear || "",
+      endYear: c.gradYear || "",
+      gpa: c.gpa || "",
+    }));
   }
 
   function pickSchoolFallback(lines) {
@@ -436,10 +529,39 @@
     return "";
   }
 
-  function pickCurrentRole(lines) {
+  function dateParts(text) {
+    const parts = String(text || "").split(/\s*[–—-]\s*/);
+    if (parts.length < 2) return { start: "", end: /present|current|now/i.test(text) ? "Present" : cleanLine(text) };
+    const fix = (s) => (/present|current|now/i.test(s) ? "Present" : cleanLine(s));
+    return { start: fix(parts[0]), end: fix(parts.slice(1).join(" – ")) };
+  }
+
+  // Lines directly under a role, minus the title line and the next role's
+  // company line. This is the "what you did / contributed" draft; the user can
+  // edit it in Options. Never synthesized — only copied verbatim from the text.
+  function collectSummary(lines, fromIdx, title) {
+    const out = [];
+    for (let j = fromIdx + 1; j < Math.min(lines.length, fromIdx + 9); j++) {
+      const line = cleanLine(lines[j]);
+      if (!line) continue;
+      if (findDateRange(line)) break;
+      if (SECTIONS.some((h) => line.toLowerCase() === h.toLowerCase())) break;
+      if (title && line.startsWith(title)) continue;
+      // Next company name: a short line followed by its own date range.
+      const after = j + 1 < lines.length ? cleanLine(lines[j + 1]) : "";
+      if (after && findDateRange(after) && !/^[-•*]/.test(line) && line.split(/\s+/).length <= 8) break;
+      // All-caps section-ish heading.
+      if (/^[A-Z][A-Z\s&/]{5,}$/.test(line) && line.length < 50) break;
+      out.push(line.replace(/^[-•*]\s*/, ""));
+      if (out.join(" ").length > 520) break;
+    }
+    return out.join(" ").slice(0, 600).trim();
+  }
+
+  function collectWorkEntries(lines) {
     const headIdx = lines.findIndex((l) => /^(?:work\s+|professional\s+)?experience\b/i.test(cleanLine(l)));
     const start = headIdx >= 0 ? headIdx + 1 : 0;
-    const range = lines.slice(start, start + 90);
+    const range = lines.slice(start, start + 120);
     const entries = [];
 
     for (let i = 0; i < range.length; i++) {
@@ -480,7 +602,15 @@
       }
       if (!company || !title) continue;
       if (title.length > 85) title = title.slice(0, 85).trim();
-      entries.push({ company, title, current });
+      const span = dateParts(date.text);
+      entries.push({
+        company,
+        title,
+        start: span.start,
+        end: span.end,
+        summary: collectSummary(range, i, title),
+        current,
+      });
     }
     // PDF text extraction can move the date column to the top of the page,
     // leaving "Microsoft — Senior Software Engineer" without a date on the
@@ -495,14 +625,38 @@
         const company = cleanCompany(dash[0]);
         const title = cleanTitle(dash.slice(1).join(" — "));
         if (company && title && ROLE_WORDS.test(title)) {
-          entries.push({ company, title, current: true });
+          entries.push({ company, title, start: "", end: "", summary: "", current: true });
           break;
         }
       }
     }
-    if (!entries.length) return {};
-    const cur = entries.find((e) => e.current) || entries[0];
-    return { currentCompany: cur.company, currentTitle: cur.title };
+    return entries;
+  }
+
+  // Newest role first (as written). Deduped across the merged files: the same
+  // role may arrive once as a one-line PDF extraction and once as clean lines,
+  // with slightly different punctuation or title phrasing.
+  function pickWorkHistory(entries) {
+    const out = [];
+    for (const e of entries) {
+      const found = out.find((o) =>
+        similarText(o.company, e.company) &&
+        (similarText(o.title, e.title) ||
+          (!!o.start && !!e.start && o.start === e.start && o.end === e.end))
+      );
+      if (!found) { out.push(Object.assign({}, e)); continue; }
+      if (!found.start) found.start = e.start || "";
+      if (!found.end) found.end = e.end || "";
+      if (String(e.title || "").length > String(found.title || "").length) found.title = e.title;
+      if (String(e.summary || "").length > String(found.summary || "").length) found.summary = e.summary;
+    }
+    return out.map((e) => ({
+      company: e.company,
+      title: e.title,
+      start: e.start || "",
+      end: e.end || "",
+      summary: e.summary || "",
+    }));
   }
 
   function pickYears(master) {
@@ -589,8 +743,16 @@
       const school = pickSchoolFallback(lines);
       if (school) out.school = school;
     }
+    const eduHistory = pickEducationHistory(text);
+    if (eduHistory.length) out.educationHistory = eduHistory;
 
-    Object.assign(out, pickCurrentRole(lines));
+    const workEntries = collectWorkEntries(lines);
+    if (workEntries.length) {
+      out.workHistory = pickWorkHistory(workEntries);
+      const cur = workEntries.find((e) => e.current) || workEntries[0];
+      out.currentCompany = cur.company;
+      out.currentTitle = cur.title;
+    }
 
     const years = pickYears(text);
     if (years) out.yearsExperience = years;

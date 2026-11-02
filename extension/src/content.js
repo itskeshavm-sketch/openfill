@@ -64,7 +64,9 @@
           (profile.resumeText || "").trim() ||
           (profile.skills || "").trim() ||
           (profile.currentTitle || "").trim() ||
-          (profile.currentCompany || "").trim();
+          (profile.currentCompany || "").trim() ||
+          (Array.isArray(profile.workHistory) && profile.workHistory.length) ||
+          (Array.isArray(profile.educationHistory) && profile.educationHistory.length);
         if (!haveContext && window === window.top) {
           window.__OF.panel.setStatus(
             "⚠️ Nothing to base AI answers on yet — <b>add your resume text / role in Settings</b> first."
@@ -119,51 +121,76 @@
 
   // ---------- AI answers ----------
   let aiQueue = Promise.resolve();
+  // "What did you do at <company>" textareas can be answered verbatim from the
+  // structured work history — no AI call needed, and nothing invented.
+  const HISTORY_Q = /responsibilit|duties|role description|job description|describe your (?:role|experience|work)|achievements|contributions|what did you (?:do|achieve)|key accomplishments/i;
+  async function fillFromHistory(fields, profile) {
+    const hist = (Array.isArray(profile.workHistory) ? profile.workHistory : [])
+      .filter((e) => e && (e.company || e.title) && String(e.summary || "").trim());
+    if (!hist.length) return 0;
+    let filled = 0;
+    for (const f of fields) {
+      if (f.kind !== "textarea" || f.profileKey) continue;
+      if (String((f.el && f.el.value) || "").trim()) continue;
+      const q = [f.label, f.placeholder].filter(Boolean).join(" ");
+      if (!HISTORY_Q.test(q)) continue;
+      const nq = u.norm(q);
+      const entry = hist.find((e) => e.company && nq.includes(u.norm(e.company))) || hist[0];
+      const head = [entry.title, entry.company].filter(Boolean).join(" at ");
+      const text = (head ? head + ": " : "") + String(entry.summary).trim();
+      await window.__OF.filler.fillField(f, text, { humanType: false });
+      filled++;
+    }
+    return filled;
+  }
+
   function generateAnswers(fields, profile, provider) {
-    const questions = fields
-      .filter((f) => (f.kind === "textarea" && !f.profileKey) || (f.profileKey === null && f.kind === "textarea"))
-      .filter((f) => (f.el.value || "") === "")
-      .slice(0, 6);
-    if (!questions.length) return Promise.resolve();
+    return fillFromHistory(fields, profile).then(() => {
+      const questions = fields
+        .filter((f) => (f.kind === "textarea" && !f.profileKey) || (f.profileKey === null && f.kind === "textarea"))
+        .filter((f) => (f.el.value || "") === "")
+        .slice(0, 6);
+      if (!questions.length) return aiQueue;
 
-    const profilePayload = JSON.stringify(
-      Object.assign({}, profile, { resumeText: (profile.resumeText || "").slice(0, 6000) })
-    );
+      const profilePayload = JSON.stringify(
+        Object.assign({}, profile, { resumeText: (profile.resumeText || "").slice(0, 6000) })
+      );
 
-    questions.forEach((q) => {
-      aiQueue = aiQueue.then(async () => {
-        const question = q.label || q.placeholder || "Please describe";
-        const answer = await window.__OF.llm.chat(
-          [
-            {
-              role: "system",
-              content:
-                "You are helping a job candidate answer an application question. " +
-                "Use their profile and resume context. Write in the first person, plain text, " +
-                "no markdown, no bracketed placeholders, 3-6 sentences unless the question asks for more. " +
-                "If information is missing, write a reasonable and honest generic-response; never fabricate employers, schools, or certifications.",
-            },
-            {
-              role: "user",
-              content:
-                "Company: " +
-                (provider ? provider.label : "unknown") +
-                "\nJob posting URL: " +
-                location.href +
-                "\nProfile and resume context (JSON): " +
-                profilePayload +
-                "\n\nQuestion: " +
-                question,
-            },
-          ],
-          { temperature: 0.7, maxTokens: 500 }
-        );
-        if (answer && q.el) {
-          await window.__OF.filler.fillField(q, answer.trim(), { humanType: false });
-        }
+      questions.forEach((q) => {
+        aiQueue = aiQueue.then(async () => {
+          const question = q.label || q.placeholder || "Please describe";
+          const answer = await window.__OF.llm.chat(
+            [
+              {
+                role: "system",
+                content:
+                  "You are helping a job candidate answer an application question. " +
+                  "Use their profile and resume context. Write in the first person, plain text, " +
+                  "no markdown, no bracketed placeholders, 3-6 sentences unless the question asks for more. " +
+                  "If information is missing, write a reasonable and honest generic-response; never fabricate employers, schools, or certifications.",
+              },
+              {
+                role: "user",
+                content:
+                  "Company: " +
+                  (provider ? provider.label : "unknown") +
+                  "\nJob posting URL: " +
+                  location.href +
+                  "\nProfile and resume context (JSON): " +
+                  profilePayload +
+                  "\n\nQuestion: " +
+                  question,
+              },
+            ],
+            { temperature: 0.7, maxTokens: 500 }
+          );
+          if (answer && q.el) {
+            await window.__OF.filler.fillField(q, answer.trim(), { humanType: false });
+          }
+        });
       });
+      return aiQueue;
     });
-    return aiQueue;
   }
 
   // ---------- submission tracking ----------
