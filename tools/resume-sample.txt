@@ -1,0 +1,35 @@
+SAMPLE DEV — Senior Software Engineer (Sample Town, India)
+Phone: +91 5550101234 | Email: sample.dev@example.com | LinkedIn: linkedin.com/in/sample-dev-swe | GitHub: github.com/sample-dev
+
+SUMMARY
+Software engineer with 10 years in GPU compute stacks and cloud infrastructure, spanning NVIDIA, AMD, Intel and Microsoft. Focus areas: performance optimization, driver and runtime systems, and large-scale distributed services on Linux.
+
+EXPERIENCE
+
+Microsoft — Senior Software Engineer, Azure Core Compute, Sample Town | Aug 2023 – Present
+- Cut VM live-migration p99 latency by 18% across three Azure regions by reworking the memory-copy pipeline
+- Sharded the team's nightly regression suite from 6 hours to 2.5; approach adopted by four sibling teams
+- On-call lead for a fleet of roughly 400k VMs; mentor for three engineers
+
+Intel — Staff Engineer, oneAPI Performance Libraries, Sample Town | Apr 2021 – Jul 2023
+- Optimized MKL GEMM kernels by ~11% on 4th Gen Xeon through tiling and prefetch changes
+- Built a fuzzing harness that surfaced 23 library bugs before release gates
+- Integrated AMX instruction paths into oneMKL builds across Linux and Windows
+
+AMD — Senior Software Engineer, Radeon Software, Sample City | Dec 2018 – Mar 2021
+- Fixed 40+ regressions in the Radeon display driver stack; owned the shader-compiler cache (30% fewer cache misses)
+- Built the CI performance-tracking rig used by the Sample City driver team for release signoff
+
+NVIDIA — Software Engineer, GPU Systems, Sample City | Jul 2016 – Nov 2018
+- CUDA kernel and driver-level tooling; improved customer inference stack throughput by ~9%
+- Built an internal telemetry dashboard for multi-GPU nodes used by T4 and A100 teams
+
+EDUCATION
+Bachelor of Technology (B.Tech), Computer Science — National Institute of Technology, Sample City (NIT Sample) — May 2016 | GPA 8.7/10
+
+SKILLS
+C++, CUDA, ROCm, Python, Performance Optimization, Distributed Systems, Linux, Git
+
+ADDITIONAL
+- Languages: Hindi (native), English (professional)
+- Open to relocation within India (Sample City preferred); open to overseas roles requiring visa sponsorship
