@@ -46,7 +46,7 @@
       if (!key) {
         if (d.kind === "email") { key = "email"; conf = 0.9; }
         else if (d.kind === "tel") { key = "phone"; conf = 0.9; }
-        else if (d.kind === "url") { key = /linkedin/i.test(d.place || d.label) ? "linkedin" : "website"; conf = 0.5; }
+        else if (d.kind === "url") { key = /linkedin/i.test(d.label) ? "linkedin" : "website"; conf = 0.5; }
         else if (d.kind === "date" || /date/i.test(d.label)) { key = "birthday"; conf = 0.5; }
       }
       // relevancy gates

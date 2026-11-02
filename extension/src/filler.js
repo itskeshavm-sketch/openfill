@@ -5,7 +5,7 @@
   const u = window.__OF.util;
   const P = () => window.__OF.parser;
 
-  const filler = { fillFields };
+  const filler = { fillFields, fillField };
 
   // Native setter trick — makes Vue/Angular-classified forms register the change;
   // React 15-19 all respond to input+change events with composition-safe bubbling.

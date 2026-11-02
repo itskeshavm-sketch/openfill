@@ -35,7 +35,7 @@
       <div class="of-body" style="padding:12px;display:flex;flex-direction:column;gap:8px">
         <div class="of-status" style="color:#94a3b8;font-size:12px">Scanning form…</div>
         <button class="of-fill" style="${btnStyle}">⚡ Fill fields</button>
-        <button class="of-fillai" style="${btnStyle}" target="secondary">✨ Fill with AI answers</button>
+        <button class="of-fillai" style="${btnStyle}">✨ Fill with AI answers</button>
         <div class="of-report" style="max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:3px;font-size:11.5px"></div>
         <div class="of-foot" style="display:flex;gap:10px;margin-top:4px">
           <a class="of-profile-link" style="${linkStyle}" href="#">Settings</a>
@@ -70,16 +70,13 @@
       collapsed ? collapse() : expand();
     };
 
-    root.querySelector(".of-fill").onclick = async () => window.__OF.doFill({ withAI: false });
-    root.querySelector(".of-fillai").onclick = async () => window.__OF.doFill({ withAI: true });
-
-    // tell background to broadcast to other frames too
-    const origFill = () => {
+    // Broadcasting goes through the background SW so every frame of the tab
+    // (including this one) fills exactly once.
+    root.querySelector(".of-fill").addEventListener("click", () => {
       try {
         chrome.runtime.sendMessage({ type: "broadcastFill" }, () => void chrome.runtime.lastError);
       } catch {}
-    };
-    root.querySelector(".of-fill").addEventListener("click", origFill);
+    });
     root.querySelector(".of-fillai").addEventListener("click", () => {
       try {
         chrome.runtime.sendMessage({ type: "broadcastFillAI" }, () => void chrome.runtime.lastError);
@@ -105,7 +102,7 @@
   function showFillStart(fields) {
     if (!root) return;
     const st = root.querySelector(".of-status");
-    st.textContent = "Filling " + (fields.profileKey && fields.slice ? "" : "") + "…";
+    st.textContent = "Filling " + (fields && fields.length ? fields.length + " fields…" : "fields…");
   }
 
   function showFillReport(report) {
