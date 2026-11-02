@@ -70,10 +70,16 @@
             "⚠️ Nothing to base AI answers on yet — <b>add your resume text / role in Settings</b> first."
           );
         } else {
+          if (window === window.top) {
+            window.__OF.panel.setStatus("⏳ AI drafting answers from your resume… (this is the slow step, hang tight)");
+          }
           await generateAnswers(fields, profile, provider);
         }
       }
 
+      if (window === window.top) {
+        window.__OF.panel.setStatus("⏳ Filling " + fields.length + " fields…");
+      }
       const values = {};
       for (const f of window.__OF.config.PROFILE_FIELDS) if (profile[f.key] != null) values[f.key] = profile[f.key];
       // newest stored resume file → auto-attach to the form's upload input

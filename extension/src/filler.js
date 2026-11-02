@@ -113,6 +113,19 @@
     return wantsCode ? code + " " + national : national;
   }
 
+  // Veteran/disability "No" default: pick the option actually phrased as a
+  // negative ("I am not a protected veteran", "No, I do not have a disability")
+  // — and never "Prefer not to say", which is not a "No".
+  function negOptionFor(d, optionEls) {
+    if (!optionEls || !optionEls.length) return null;
+    if (d.profileKey !== "veteran" && d.profileKey !== "disability") return null;
+    const candidates = optionEls.filter(Boolean);
+    const isNeg = (s) => /(^|\b)(i am not|not a protected|do not|don't|dont|no[,.;:!]|^no$)/i.test(u.norm(s));
+    for (const o of candidates) { const t = u.norm((o && (o.text || o.label)) || ""); if (t && isNeg(t) && !/prefer/.test(t)) return o; }
+    for (const o of candidates) { const t = u.norm((o && o.value) || ""); if (t && isNeg(t) && !/prefer/.test(t)) return o; }
+    return null;
+  }
+
   async function fillField(d, value, opts = {}) {
     try {
       d.el.scrollIntoView({ block: "center", behavior: "instant" });
@@ -123,7 +136,8 @@
 
     switch (d.kind) {
       case "select": {
-        const opt = selectBest(d.el.options, stateValue(d, value));
+        let opt = /^(no|false|0)/i.test(String(value)) ? negOptionFor(d, d.el.options) : null;
+        if (!opt) opt = selectBest(d.el.options, stateValue(d, value));
         if (!opt) return { status: "manual", reason: "option-not-found" };
         d.el.selectedIndex = opt.index;
         d.el.dispatchEvent(new Event("change", { bubbles: true }));
@@ -135,7 +149,7 @@
         return { status: "filled" };
       }
       case "radio": {
-        const o = selectBest(d.radioOptions || [], String(value));
+        const o = negOptionFor(d, d.radioOptions || []) || selectBest(d.radioOptions || [], String(value));
         if (!o) return { status: "manual", reason: "option-not-found" };
         clickTrue(o.el);
         return { status: "filled" };
@@ -190,6 +204,15 @@
           continue;
         }
         value = normalizeValue(d, values[d.profileKey]);
+      } else if ((d.profileKey === "veteran" || d.profileKey === "disability") && (d.kind === "select" || d.kind === "radio")) {
+        // Voluntary self-ID defaults: resumes and cover letters virtually never
+        // state these, and the profile leaves them blank — so answer the plain
+        // "No" variant instead of leaving the section empty (user instruction).
+        // A real profile value ("yes") still wins because the branch above
+        // matched first. negOptionFor() picks the option phrased as a negative,
+        // never "prefer not to say".
+        value = "no";
+        source = "default-no";
       } else if (answers) {
         // ratelimit AI answers: only filled when panel marks them
         const al = (answers || {})[u.norm(d.label)];

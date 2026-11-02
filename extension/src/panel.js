@@ -101,8 +101,44 @@
 
   function showFillStart(fields) {
     if (!root) return;
+    setBusy(true);
     const st = root.querySelector(".of-status");
-    st.textContent = "Filling " + (fields && fields.length ? fields.length + " fields…" : "fields…");
+    st.innerHTML =
+      spinnerHTML() +
+      " <b>Processing…</b> " + (fields && fields.length ? "filling " + fields.length + " fields" : "filling fields") +
+      " — AI answers may take up to a minute.";
+    collapsed = false;
+    expand();
+  }
+
+  // spin the buttons into a "working" state so it's obvious something happens;
+  // showFillReport/setStatus re-enable them when the run completes.
+  function setBusy(busy) {
+    if (!root) return;
+    for (const b of root.querySelectorAll(".of-fill,.of-fillai")) {
+      if (busy) {
+        if (!b.dataset.txt) b.dataset.txt = b.textContent;
+        b.textContent = "⏳ Processing…";
+        b.style.opacity = "0.55";
+        b.style.pointerEvents = "none";
+        b.style.cursor = "wait";
+      } else if (b.dataset.txt) {
+        b.textContent = b.dataset.txt;
+        b.style.opacity = "";
+        b.style.pointerEvents = "";
+        b.style.cursor = "";
+      }
+    }
+  }
+
+  function spinnerHTML() {
+    if (!document.getElementById("of-spin-css")) {
+      const s = document.createElement("style");
+      s.id = "of-spin-css";
+      s.textContent = "@keyframes of-spin{to{transform:rotate(360deg)}}";
+      document.documentElement.appendChild(s);
+    }
+    return '<span style="display:inline-block;width:11px;height:11px;border:2px solid #38bdf8;border-top-color:transparent;border-radius:50%;animation:of-spin .7s linear infinite;vertical-align:-2px;margin-right:5px"></span>';
   }
 
   function setStatus(html) {
@@ -113,6 +149,7 @@
 
   function showFillReport(report) {
     if (!root) return;
+    setBusy(false);
     const rep = root.querySelector(".of-report");
     rep.innerHTML = "";
     let filled = 0;

@@ -213,11 +213,16 @@ $("resumeFile").onchange = async (e) => {
   for (const [k] of keys) { const v = $("pf_" + k).value.trim(); if (v) current[k] = v; }
 
   const savedModel = ($("model").value || "").trim();
-  let alternates = [];
+  // Known-good :free models come FIRST — the gateway's live free list changes
+  // and sometimes contains entries that permanently fetch-fail, so unvetted
+  // live-list picks only get a shot after the curated ones.
+  const curated = ["openrouter/free", "liquid/lfm-2.5-2.6b:free", "cohere/north-mini-code:free"].filter((m) => m !== savedModel);
+  let live = [];
   try {
     const lm = await chrome.runtime.sendMessage({ type: "llmModels" });
-    if (lm && lm.ok && Array.isArray(lm.free)) alternates = lm.free.filter((id) => id && id !== savedModel).slice(0, 2);
+    if (lm && lm.ok && Array.isArray(lm.free)) live = lm.free.filter((id) => id && id !== savedModel).slice(0, 3);
   } catch {}
+  const alternates = curated.concat(live.filter((id) => !curated.includes(id))).slice(0, 4);
 
   // small line-aligned chunks, ≤12k chars total mapped
   const pieces = [];
@@ -241,15 +246,19 @@ $("resumeFile").onchange = async (e) => {
   const updates = [];
   let workedModel = null;
   let lastErr = "no response from model";
+  let firstErr = "";
+  const tried = new Set();
+  const dead = new Set(); // models that cannot even be fetched this session
   for (let pi = 0; pi < pieces.length; pi++) {
     st.textContent = "AI mapping part " + (pi + 1) + "/" + pieces.length + " of the merged text… (" + updates.length + " field suggestion(s) so far)";
     if (pieces[pi].length < 200) continue; // skip tiny leftover tails
     // ladder: the model that worked last goes first, then the saved model,
-    // then up to two alternate :free models
+    // then curated + live alternate :free models (fetch-failed ones skipped)
     const order = [];
     if (workedModel) order.push(workedModel);
-    for (const m of [savedModel, ...alternates]) if (m && !order.includes(m)) order.push(m);
+    for (const m of [savedModel, ...alternates]) if (m && !order.includes(m) && !dead.has(m)) order.push(m);
     for (const m of order) {
+      tried.add(m);
       const override = m !== savedModel;
       const r = await chrome.runtime.sendMessage({
         type: "llmChat",
@@ -261,7 +270,12 @@ $("resumeFile").onchange = async (e) => {
         temperature: 0,
         maxTokens: override ? 1400 : 1200,
       });
-      if (!(r && r.ok && r.content)) { lastErr = (r && r.error) || "no response from model"; continue; }
+      if (!(r && r.ok && r.content)) {
+        lastErr = (r && r.error) || "no response from model";
+        if (!firstErr) firstErr = lastErr;
+        if (/fetch|network|abort|timeout|timed out|disconn/i.test(lastErr)) dead.add(m); // reliably broken — stop offering it
+        continue;
+      }
       const j = parseJsonLoose(r.content);
       if (j && Array.isArray(j.updates) && j.updates.length) {
         updates.push(...j.updates);
@@ -290,9 +304,10 @@ $("resumeFile").onchange = async (e) => {
       (applied ? " · AI pre-filled " + applied + " field(s) — review the changed inputs, then click Save profile." : " · no field changes suggested — review and Save profile.") +
       (updates.length > applied ? " (a few suggestions skipped: unknown/empty)" : "");
   } else {
+    const errDetail = firstErr && firstErr !== lastErr ? firstErr + " → then: " + lastErr : lastErr;
     st.textContent =
       mergedNote +
-      " — but AI mapping failed on " + savedModel + (alternates.length ? " and fallbacks [" + alternates.join(", ") + "]" : "") + ": " + lastErr +
+      " — but AI mapping failed with " + tried.size + " model(s) tried" + (tried.size ? " [" + Array.from(tried).slice(0, 4).join(", ") + "]" : "") + ": " + errDetail +
       ". You can still Save profile and Fill-with-AI on real forms (answers are grounded in this text) — or retry; empty responses are often transient.";
   }
 };
