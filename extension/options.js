@@ -11,8 +11,10 @@ const FREE_CHOICES = [
 ];
 
 async function loadSettings() {
-  const { settings } = await chrome.storage.local.get("settings");
-  const s = settings || {};
+  // Ask the service worker for EFFECTIVE settings (storage merged with the
+  // built-in secrets.js defaults) instead of reading raw storage ourselves.
+  const eff = await chrome.runtime.sendMessage({ type: "getSettings" }).catch(() => null);
+  const s = eff && eff.ok !== false ? eff : {};
   const sel = $("model");
   const current = s.model || FREE_CHOICES[0];
 
@@ -29,15 +31,11 @@ async function loadSettings() {
     await chrome.storage.local.set({ settings: Object.assign(st || {}, { model: sel.value }) });
     status($("connStatus"), "Saved ✓ " + sel.value, true);
   };
-  if (hasKey(s)) {
+  if (s.apiKey) {
     status($("connStatus"), "Key: built-in ✓ — model saved automatically.", true);
   } else {
     status($("connStatus"), "No API key found — add one in extension/src/secrets.js.", false);
   }
-}
-
-function hasKey(settings) {
-  return !!((settings || {}).apiKey);
 }
 
 function status(el, text, ok) {

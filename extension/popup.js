@@ -3,21 +3,24 @@
 document.getElementById("dashboard").href = chrome.runtime.getURL("dashboard.html");
 document.getElementById("settings").href = chrome.runtime.getURL("options.html");
 
-chrome.storage.local.get(["settings", "profile"], ({ settings, profile }) => {
-  const s = settings || {};
+(async () => {
+  // effective settings from the SW (storage merged with built-in secrets.js)
+  const eff = await chrome.runtime.sendMessage({ type: "getSettings" }).catch(() => null);
+  const s = eff && eff.apiKey ? eff : {};
   const hasKey = !!s.apiKey;
   document.getElementById("dot").classList.toggle("ok", hasKey);
   if (!hasKey) {
-    document.getElementById("notice").textContent = "Add your OpenAI-compatible API key in Settings to enable AI mapping and answers.";
+    document.getElementById("notice").textContent = "No API key — add one in extension/src/secrets.js (built-in builds) or Settings.";
   } else {
     document.getElementById("notice").textContent = "Model: " + (s.model || "default");
   }
   // first-run banner until the user has entered basic info
+  const { profile } = await chrome.storage.local.get("profile");
   const p = profile || {};
   if (!p.firstName && !p.email && !p.phone) {
     document.getElementById("firstRun").style.display = "block";
   }
-});
+})();
 document.getElementById("goProfile").onclick = () => {
   chrome.runtime.openOptionsPage();
 };

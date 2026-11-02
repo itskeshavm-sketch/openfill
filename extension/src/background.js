@@ -5,8 +5,10 @@
 
 // Local pre-wired key (src/secrets.js, gitignored). Optional — normal BYOK flow
 // via the options page still takes precedence once the user saves settings.
+// NOTE: importScripts resolves relative to this SW script's URL (/src/), so the
+// correct relative target is "secrets.js", not "src/secrets.js".
 try {
-  importScripts("src/secrets.js");
+  importScripts("secrets.js");
 } catch {
   /* secrets.js not present (public build) — first-run setup via options page */
 }
