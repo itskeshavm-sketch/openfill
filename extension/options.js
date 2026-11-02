@@ -2,7 +2,7 @@
 
 const $ = (id) => document.getElementById(id);
 
-/* ---------- 1. Connection ---------- */
+/* ---------- 1. Model selector (key is pre-wired in src/secrets.js) ---------- */
 const FREE_CHOICES = [
   "nvidia/nemotron-3.5-super-vl:free",
   "openrouter/free",
@@ -13,66 +13,32 @@ const FREE_CHOICES = [
 async function loadSettings() {
   const { settings } = await chrome.storage.local.get("settings");
   const s = settings || {};
-  $("baseUrl").value = s.baseUrl || "https://api.cline.bot/api/v1";
-  $("apiKey").value = s.apiKey || "";
-  $("allowNonFree").checked = !!s.allowNonFree;
-  const modelSel = $("model");
-  if (!s.model) {
-    modelSel.value = FREE_CHOICES[0];
-  } else if (!FREE_CHOICES.includes(s.model)) {
-    modelSel.value = s.model;
-  } else {
-    modelSel.value = s.model;
-  }
-  const dl = $("freeList");
-  dl.innerHTML = FREE_CHOICES.map((m) => `<option value="${m}"></option>`).join("");
-}
+  const sel = $("model");
+  const current = s.model || FREE_CHOICES[0];
 
-function readConnection() {
-  return {
-    baseUrl: $("baseUrl").value.trim(),
-    apiKey: $("apiKey").value.trim(),
-    model: $("model").value.trim() || FREE_CHOICES[0],
-    allowNonFree: $("allowNonFree").checked,
+  // populate from the gateway's live free list; fall back to known-good list
+  let list = FREE_CHOICES;
+  const r = await chrome.runtime.sendMessage({ type: "llmModels" }).catch(() => null);
+  if (r && r.ok && Array.isArray(r.free) && r.free.length) {
+    list = [...new Set([...r.free, ...FREE_CHOICES])];
+  }
+  sel.innerHTML = list.map((m) => `<option value="${m}"${m === current ? " selected" : ""}>${m}</option>`).join("");
+
+  sel.onchange = async () => {
+    const { settings: st } = await chrome.storage.local.get("settings");
+    await chrome.storage.local.set({ settings: Object.assign(st || {}, { model: sel.value }) });
+    status($("connStatus"), "Saved ✓ " + sel.value, true);
   };
+  if (hasKey(s)) {
+    status($("connStatus"), "Key: built-in ✓ — model saved automatically.", true);
+  } else {
+    status($("connStatus"), "No API key found — add one in extension/src/secrets.js.", false);
+  }
 }
 
-$("save").onclick = async () => {
-  const { settings } = await chrome.storage.local.get("settings");
-  const s = Object.assign(settings || {}, readConnection());
-  await chrome.storage.local.set({ settings: s });
-  status($("connStatus"), "Saved.", true);
-};
-
-$("test").onclick = async () => {
-  const st = $("connStatus");
-  status(st, "Testing…");
-  const { settings } = await chrome.storage.local.get("settings");
-  const s = Object.assign(settings || {}, readConnection());
-  await chrome.storage.local.set({ settings: s });
-  const r = await chrome.runtime.sendMessage({ type: "llmPing" });
-  if (r && r.ok) {
-    status(st, "Connected ✓ — model replied: " + (r.reply || "(empty)"), true);
-  } else {
-    status(st, "Failed: " + ((r && r.error) || "no response"), false);
-  }
-};
-
-$("fetchModels").onclick = async () => {
-  const st = $("connStatus");
-  status(st, "Fetching models…");
-  const s0 = readConnection();
-  const { settings } = await chrome.storage.local.get("settings");
-  await chrome.storage.local.set({ settings: Object.assign(settings || {}, s0) });
-  const r = await chrome.runtime.sendMessage({ type: "llmModels" });
-  if (r && r.ok) {
-    const list = r.allowNonFree ? r.models : r.free;
-    $("freeList").innerHTML = (list.length ? list : FREE_CHOICES).map((m) => `<option value="${m}"></option>`).join("");
-    status(st, `Got ${r.models.length} models (${r.free.length} free). Showing ${list.length}.`, true);
-  } else {
-    status(st, "Fetch failed: " + ((r && r.error) || "?"), false);
-  }
-};
+function hasKey(settings) {
+  return !!((settings || {}).apiKey);
+}
 
 function status(el, text, ok) {
   el.textContent = text;
@@ -105,9 +71,7 @@ async function loadProfile() {
       `<div><label for="pf_${k}">${label}</label><input id="pf_${k}" type="text" value="${(p[k] || "").replace(/"/g, "&quot;")}" /></div>`
   ).join("");
   // resume text
-  const { settings } = await chrome.storage.local.get("settings");
   $("resumeText").value = (p.resumeText || "");
-  $("allowNonFree").checked = !!((settings || {}).allowNonFree);
   // answers
   const { answers } = await chrome.storage.local.get("answers");
   renderAnswers(answers || {});

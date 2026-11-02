@@ -32,27 +32,14 @@
   <h1>OpenFill settings</h1>
   <div class="sub">Local-first job application autofill. Your profile and key never leave this browser except AI requests to the base URL you configure.</div>
 
-  <h2>1 · AI connection (BYOK)</h2>
+  <h2>1 · Model</h2>
   <div class="card">
-    <label for="baseUrl">Base URL (OpenAI-compatible)</label>
-    <input id="baseUrl" type="text" spellcheck="false" />
-    <div class="hint">Default gateway: <code>https://api.cline.bot/api/v1</code>. Any OpenAI-compatible server works (OpenRouter, LM Studio, ollama, …). Free models only by default.</div>
-    <label for="apiKey">API key</label>
-    <input id="apiKey" type="password" spellcheck="false" autocomplete="off" />
-    <div class="hint">Stored with <code>chrome.storage.local</code> on this device only.</div>
-    <label for="allowNonFree">Model policy</label>
-    <div class="cat"><input id="allowNonFree" type="checkbox" style="width:auto" /> <span>Allow non-<code>:free</code> models (you may incur charges)</span></div>
-    <label for="model">Model</label>
-    <div class="row" style="align-items:flex-start">
-      <input id="model" type="text" spellcheck="false" style="flex:1" list="freeList" />
-      <datalist id="freeList"></datalist>
-      <button id="fetchModels" class="alt">Fetch model list</button>
-    </div>
+    <label for="model">Model (free models, fetched automatically)</label>
+    <select id="model" style="width:100%"></select>
     <div class="row" style="margin-top:10px">
-      <button id="test">Test connection</button>
-      <button id="save" class="alt">Save connection</button>
-      <span id="connStatus" class="status"></span>
+      <span id="connStatus" class="status">Selected model is saved automatically.</span>
     </div>
+    <div class="hint">Your API key is built into this local build (see <code>src/secrets.js</code>).</div>
   </div>
 
   <h2>2 · Profile</h2>
