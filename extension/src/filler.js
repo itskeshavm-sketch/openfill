@@ -1,0 +1,200 @@
+/* OpenFill — fills DOM controls (React/Vue/Angular-aware), reports per-field status. */
+(function () {
+  "use strict";
+  if (window.__OF && window.__OF.filler) return;
+  const u = window.__OF.util;
+  const P = () => window.__OF.parser;
+
+  const filler = { fillFields };
+
+  // Native setter trick — makes Vue/Angular-classified forms register the change;
+  // React 15-19 all respond to input+change events with composition-safe bubbling.
+  const nativeInput = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+  const nativeArea = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value");
+
+  function setValue(el, value) {
+    const desc = el instanceof HTMLTextAreaElement ? nativeArea : nativeInput;
+    const setter = desc && desc.set;
+    if (setter) setter.call(el, value);
+    else el.value = value;
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  function humanType(el, value) {
+    // quick-per-character typing for at most ~40 chars; long answers jump
+    const chunks = value.length > 40 ? [value] : value.match(/[\s\S]{1,4}/g) || [];
+    return new Promise((res) => {
+      let acc = "";
+      let i = 0;
+      const step = () => {
+        if (i >= chunks.length) {
+          setValue(el, value);
+          return res();
+        }
+        acc += chunks[i];
+        i++;
+        const desc = el instanceof HTMLTextAreaElement ? nativeArea : nativeInput;
+        const setter = desc && desc.set;
+        if (setter) setter.call(el, acc);
+        else el.value = acc;
+        el.dispatchEvent(new InputEvent("input", { bubbles: true, data: chunks[i - 1] }));
+        setTimeout(step, 8 + Math.floor(Math.random() * 22));
+      };
+      step();
+    });
+  }
+
+  function clickTrue(el) {
+    el.checked = true;
+    el.click();
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  function selectBest(optionEls, targetText) {
+    const t = u.norm(targetText);
+    if (!t) return null;
+    // 1: exact
+    for (const o of optionEls) if (u.norm(o.text) === t || u.norm(o.value) === t) return o;
+    // 2: startsWith
+    for (const o of optionEls) if (u.norm(o.text).startsWith(t) || t.startsWith(u.norm(o.text))) return o;
+    // 3: contains
+    for (const o of optionEls) if (u.norm(o.text).includes(t) || t.includes(u.norm(o.text))) return o;
+    return null;
+  }
+
+  function stateValue(d, v) {
+    if (/state/i.test(d.label) || d.profileKey === "state") return P().stateFor(v);
+    return v;
+  }
+
+  function birthdayFor(key) {
+    // Common US ordering; date inputs handled separately
+    const year = 1995, month = 6, day = 15; // safe placeholder — real values from profile storage
+    return { year, month, day };
+  }
+
+  async function fillField(d, value, opts = {}) {
+    try {
+      d.el.scrollIntoView({ block: "center", behavior: "instant" });
+    } catch {}
+    try {
+      d.el.focus({ preventScroll: true });
+    } catch {}
+
+    switch (d.kind) {
+      case "select": {
+        const opt = selectBest(d.el.options, stateValue(d, value));
+        if (!opt) return { status: "manual", reason: "option-not-found" };
+        d.el.selectedIndex = opt.index;
+        d.el.dispatchEvent(new Event("change", { bubbles: true }));
+        return { status: "filled" };
+      }
+      case "checkbox": {
+        const want = /^(true|yes|y|1)/i.test(String(value));
+        if (want && !d.el.checked) clickTrue(d.el);
+        return { status: "filled" };
+      }
+      case "radio": {
+        const o = selectBest(d.radioOptions || [], String(value));
+        if (!o) return { status: "manual", reason: "option-not-found" };
+        clickTrue(o.el);
+        return { status: "filled" };
+      }
+      case "date": {
+        const v = value;
+        d.el.value = v; // native date inputs take yyyy-mm-dd
+        d.el.dispatchEvent(new Event("input", { bubbles: true }));
+        d.el.dispatchEvent(new Event("change", { bubbles: true }));
+        return { status: "filled" };
+      }
+      case "file": {
+        return { status: "manual", reason: "file-input-signin-protected" };
+      }
+      default: {
+        const typed = opts.humanType !== false;
+        if (typed) await humanType(d.el, value);
+        else setValue(d.el, value);
+        return { status: "filled" };
+      }
+    }
+  }
+
+  // values: { profileKey: value }
+  async function fillFields(fields, values, { humanType = true, categories = null, answers = null } = {}) {
+    const report = [];
+    for (const d of fields) {
+      let value = undefined;
+      let source = "profile";
+      if (d.profileKey && values[d.profileKey] != null) value = normalizeValue(d, values[d.profileKey]);
+      else if (answers) {
+        // ratelimit AI answers: only filled when panel marks them
+        const al = (answers || {})[u.norm(d.label)];
+        if (al != null) {
+          value = al;
+          source = "saved-answer";
+        }
+      }
+      const cat = d.profileKey ? (CFG_FIELD_CAT()[d.profileKey] || "personal") : null;
+      const allowed = d.profileKey ? (!categories || categories[cat] !== false) : false;
+      if (!value || !allowed) {
+        if (d.kind === "file" && values.__resume) {
+          // attach resume when allowed
+          const r = await attachResume(d.el, values.__resume);
+          report.push({ index: d.index, label: d.label, profileKey: "resume", status: r });
+          continue;
+        }
+        report.push({
+          index: d.index,
+          label: d.label,
+          profileKey: d.profileKey,
+          status: value ? "skipped-category" : "manual",
+        });
+        continue;
+      }
+      const res = await fillField(d, value, { humanType });
+      report.push({ index: d.index, label: d.label, profileKey: d.profileKey, value: String(value).slice(0, 60), status: res.status, reason: res.reason, source });
+    }
+    return report;
+  }
+
+  function CFG_FIELD_CAT() {
+    const m = {};
+    for (const f of window.__OF.config.PROFILE_FIELDS) m[f.key] = f.cat;
+    return m;
+  }
+
+  function normalizeValue(d, v) {
+    if (d.kind === "checkbox") return String(v);
+    if (d.kind === "date" && !/^\d{4}-\d{2}-\d{2}$/.test(String(v))) {
+      // convert "06/15/1995" or "June 15 1995"
+      const m = String(v).match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/);
+      if (m) return `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`;
+      const ym = String(v).match(/(\d{4})-(\d{2})/);
+      if (ym) return ym[0] + "-01";
+    }
+    return String(v);
+  }
+
+  // Attach a stored resume to a file input
+  async function attachResume(fileInput, resumeMeta) {
+    try {
+      const resp = await new Promise((res) => chrome.runtime.sendMessage({ type: "getResumeFile", id: resumeMeta.id }, (r) => res(r)));
+      if (!resp || !resp.data) return "manual";
+      const bin = atob(resp.data);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const f = new File([bytes], resp.name || "resume.pdf", { type: resp.type || "application/pdf" });
+      const dt = new DataTransfer();
+      dt.items.add(f);
+      fileInput.files = dt.files;
+      fileInput.dispatchEvent(new Event("change", { bubbles: true }));
+      return "filled";
+    } catch {
+      return "manual";
+    }
+  }
+
+  const w = window.__OF || (window.__OF = {});
+  w.filler = filler;
+})();

@@ -1,0 +1,214 @@
+/* OpenFill — content entry: detection, fill pipeline, AI answers, submission tracking. */
+(function () {
+  "use strict";
+  if (window.__OF && window.__OF.content) return;
+  const u = window.__OF.util;
+
+  const content = {};
+  let scanned = [];
+  let provider = null;
+  let busy = false;
+
+  function cfgSet() {
+    return u.get(["profile", "answers", "settings", "fillCategories"]).then((got) => ({
+      profile: got.profile || {},
+      answers: got.answers || {},
+      settings: Object.assign({ aiAnswersEnabled: true }, got.settings || {}),
+      fillCategories: got.fillCategories || null,
+    }));
+  }
+
+  async function scan() {
+    if (window !== window.top) {
+      // frames parse their own forms but never show UI
+      try {
+        scanned = window.__OF.parser.parseForm(document);
+      } catch {
+        scanned = [];
+      }
+      if (scanned.length) u.set({});
+      return scanned;
+    }
+    scanned = window.__OF.parser.parseForm(document);
+    return scanned;
+  }
+
+  // ---------- fill pipeline ----------
+  async function doFill({ withAI = false } = {}) {
+    if (busy) return;
+    busy = true;
+    try {
+      const { profile, answers, settings, fillCategories } = await cfgSet();
+      provider = window.__OF.sites.detect();
+      let fields = window.__OF.matcher.matchFields(scanned);
+
+      // deterministic-pass gaps -> optionally LLM mapping (text-like only)
+      const gap = fields.filter((f) => !f.profileKey && ["text", "email", "tel", "url", "select"].includes(f.kind));
+      try {
+        const matched = window.__OF.matcher.llmMatchFields(gap, provider);
+        const llm = await matched; // await mapping result
+        fields = fields.map((f) => (f.profileKey ? f : llm.find((l) => l.index === f.index) || f));
+      } catch {}
+
+      if (window === window.top) {
+        window.__OF.panel.showFillStart(fields);
+      }
+
+      // AI answers for long questions when asked
+      if (withAI && settings.aiAnswersEnabled !== false) {
+        await generateAnswers(fields, profile, provider);
+      }
+
+      const values = {};
+      for (const f of window.__OF.config.PROFILE_FIELDS) if (profile[f.key] != null) values[f.key] = profile[f.key];
+      const report = await window.__OF.filler.fillFields(fields, values, {
+        humanType: true,
+        categories: fillCategories || {},
+        answers: normalizeAnswers(answers),
+      });
+
+      // resume context note: file inputs are marked manual — panel shows hint
+      try {
+        chrome.runtime.sendMessage(
+          { type: "reportFill", report, frame: window === window.top ? "top" : location.href, provider: provider ? provider.label : null },
+          () => void chrome.runtime.lastError
+        );
+      } catch {}
+
+      if (window === window.top) {
+        window.__OF.panel.showFillReport(report);
+      }
+      return report;
+    } finally {
+      busy = false;
+    }
+  }
+
+  function normalizeAnswers(obj) {
+    const out = {};
+    for (const [k, v] of Object.entries(obj || {})) out[u.norm(k)] = v;
+    return out;
+  }
+
+  // ---------- AI answers ----------
+  let aiQueue = Promise.resolve();
+  function generateAnswers(fields, profile, provider) {
+    const questions = fields
+      .filter((f) => (f.kind === "textarea" && !f.profileKey) || (f.profileKey === null && f.kind === "textarea"))
+      .filter((f) => (f.el.value || "") === "")
+      .slice(0, 6);
+    if (!questions.length) return Promise.resolve();
+
+    const profilePayload = JSON.stringify(
+      Object.assign({}, profile, { resumeText: (profile.resumeText || "").slice(0, 6000) })
+    );
+
+    questions.forEach((q) => {
+      aiQueue = aiQueue.then(async () => {
+        const question = q.label || q.placeholder || "Please describe";
+        const answer = await window.__OF.llm.chat(
+          [
+            {
+              role: "system",
+              content:
+                "You are helping a job candidate answer an application question. " +
+                "Use their profile and resume context. Write in the first person, plain text, " +
+                "no markdown, no bracketed placeholders, 3-6 sentences unless the question asks for more. " +
+                "If information is missing, write a reasonable and honest generic-response; never fabricate employers, schools, or certifications.",
+            },
+            {
+              role: "user",
+              content:
+                "Company: " +
+                (provider ? provider.label : "unknown") +
+                "\nJob posting URL: " +
+                location.href +
+                "\nProfile and resume context (JSON): " +
+                profilePayload +
+                "\n\nQuestion: " +
+                question,
+            },
+          ],
+          { temperature: 0.7, maxTokens: 500 }
+        );
+        if (answer && q.el) {
+          await window.__OF.filler.fillField(q, answer.trim(), { humanType: false });
+        }
+      });
+    });
+    return aiQueue;
+  }
+
+  // ---------- submission tracking ----------
+  function trackSubmission() {
+    if (window !== window.top) return;
+    const record = window.__OF.tracker.buildRecord();
+    record.status = "applied";
+    window.__OF.tracker
+      .saveJob(record)
+      .then(() => {
+        window.__OF.panel.notifyTracked(record);
+      })
+      .catch(() => {});
+  }
+
+  // ---------- wiring ----------
+  async function init() {
+    provider = window.__OF.sites.detect();
+    await scan();
+    if (window === window.top) {
+      // Only surface the panel when it plausibly matters: a known ATS, or a
+      // form that looks like an application (email control / apply-ish page).
+      const looksLikeApp =
+        scanned.length >= 2 &&
+        (scanned.some((f) => f.kind === "email") ||
+          /apply|application|job|resume|career/i.test(document.title || ""));
+      if (provider || looksLikeApp) {
+        window.__OF.panel.mount(scanned, provider);
+      }
+      // observe for success page appearing after submit
+      const mo = new MutationObserver(
+        u.debounce(() => {
+          if (window.__OF.tracker.detectSubmission()) {
+            trackSubmission();
+          }
+        }, 800)
+      );
+      mo.observe(document.body, { childList: true, subtree: true, characterData: true });
+
+      chrome.runtime.onMessage.addListener((msg) => {
+        if (msg && msg.type === "fill") doFill({ withAI: false });
+        else if (msg && msg.type === "fillAI") doFill({ withAI: true });
+        else if (msg && msg.type === "track") {
+          const r = window.__OF.tracker.buildRecord();
+          window.__OF.tracker.saveJob(r).then(() => window.__OF.panel.notifyTracked(r));
+        }
+      });
+
+      // pages with no controls initially? SPA loads forms later
+      const mo2 = new MutationObserver(
+        u.debounce(async () => {
+          if (!scanned.length) {
+            await scan();
+            if (scanned.length) window.__OF.panel.mount(scanned, provider);
+          }
+        }, 900)
+      );
+      mo2.observe(document.body, { childList: true, subtree: true });
+    } else {
+      chrome.runtime.onMessage.addListener((msg) => {
+        if (msg && msg.type === "fill") doFill({ withAI: false });
+        else if (msg && msg.type === "fillAI") doFill({ withAI: true });
+      });
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+
+  window.__OF.content = content;
+  window.__OF.doFill = doFill; // used by panel
+})();

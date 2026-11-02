@@ -1,0 +1,53 @@
+"use strict";
+
+document.getElementById("dashboard").href = chrome.runtime.getURL("dashboard.html");
+document.getElementById("settings").href = chrome.runtime.getURL("options.html");
+
+chrome.storage.local.get("settings", ({ settings }) => {
+  const s = settings || {};
+  const hasKey = !!s.apiKey;
+  document.getElementById("dot").classList.toggle("ok", hasKey);
+  if (!hasKey) {
+    document.getElementById("notice").textContent = "Add your OpenAI-compatible API key in Settings to enable AI mapping and answers.";
+  } else {
+    document.getElementById("notice").textContent = "Model: " + (s.model || "default");
+  }
+});
+
+async function activeTab() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  return tab;
+}
+
+(async () => {
+  const tab = await activeTab();
+  const siteQ = document.getElementById("site");
+  if (tab && /^(http|https):/.test(tab.url || "")) {
+    const id = new URL(tab.url).hostname;
+    const known =
+      /myworkdayjobs|greenhouse|lever|ashbyhq|smartrecruiters|icims|taleo|avature|bamboohr|jobvite|successfactors|sapsf|eightfold|paylocity|adp|brassring/i.test(id);
+    siteQ.textContent = (known ? "Recognized ATS host: " + id : "Site: " + id) + (known ? " ✓" : " (generic form mode)");
+  } else {
+    siteQ.textContent = "Open a job application page to autofill.";
+  }
+  // injection on popup open so content script exists even if the tab predated install
+  if (tab && /^https?:/.test(tab.url || "") && tab.id) {
+    try {
+      await chrome.scripting.executeScript({
+        target: { tabId: tab.id, allFrames: true },
+        files: ["src/util.js", "src/config.js", "src/sites.js", "src/llm.js", "src/parser.js", "src/matcher.js", "src/filler.js", "src/tracker.js", "src/panel.js", "src/content.js"],
+      });
+    } catch {}
+  }
+
+  const send = (type) => {
+    if (!tab || !tab.id) return;
+    try {
+      chrome.tabs.sendMessage(tab.id, { type }, () => void chrome.runtime.lastError);
+    } catch {}
+    window.close();
+  };
+  document.getElementById("fill").onclick = () => send("fill");
+  document.getElementById("fillai").onclick = () => send("fillAI");
+  document.getElementById("track").onclick = () => send("track");
+})();

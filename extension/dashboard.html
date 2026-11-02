@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>OpenFill — Applications</title>
+  <style>
+    :root { color-scheme: dark }
+    body { max-width: 980px; margin: 0 auto; padding: 24px 18px 60px; font: 14px/1.5 -apple-system,'Segoe UI',Roboto,sans-serif; background:#0b1220; color:#e2e8f0 }
+    h1 { font-size: 20px; margin: 0 0 4px } .sub { color: #94a3b8; margin-bottom: 18px }
+    table { width: 100%; border-collapse: collapse; background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; overflow: hidden }
+    th, td { padding: 9px 12px; border-bottom: 1px solid #16203a; text-align: left; font-size: 13px; vertical-align: top }
+    th { color: #94a3b8; font-weight: 600; background: #0c1428 }
+    td a { color: #60a5fa; text-decoration: none } .mono { font-size: 11.5px; color: #64748b }
+    button { background: #1e293b; color: #cbd5e1; border: 0; border-radius: 8px; padding: 6px 12px; cursor: pointer; font-size: 12.5px }
+    button.primary { background: #2563eb; color: #fff; font-weight: 600 }
+    .row { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap }
+    select, input { background: #0f172a; color: #e2e8f0; border: 1px solid #1e293b; border-radius: 8px; padding: 6px 10px; font: inherit }
+    .badge { padding: 1px 8px; border-radius: 999px; font-size: 11px }
+    .b-applied { background: rgba(16,185,129,.15); color: #10b981 }
+    .b-saved { background: rgba(96,165,250,.15); color: #60a5fa }
+    .empty { color: #64748b; text-align: center; padding: 28px 0 }
+    .del { color: #f87171; cursor: pointer; font-size: 12px }
+  </style>
+</head>
+<body>
+  <h1>Applications tracked by OpenFill</h1>
+  <div class="sub">Saved locally on this device only. Exported as CSV or JSON.</div>
+  <div class="row">
+    <select id="filter">
+      <option value="all">All</option>
+      <option value="applied">Applied</option>
+      <option value="saved">Saved</option>
+    </select>
+    <button id="refresh">Refresh</button>
+    <button id="exportCsv">Export CSV</button>
+    <button id="exportJson">Export JSON</button>
+  </div>
+  <table>
+    <thead><tr><th style="width:26%">Company</th><th style="width:30%">Role</th><th>Location</th><th>Source</th><th>Saved</th><th></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <div id="empty" class="empty">Nothing tracked yet. Open a job application and press ⚡ Fill — OpenFill records it when the application is submitted.</div>
+  <script src="dashboard.js"></script>
+</body>
+</html>
