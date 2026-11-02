@@ -42,16 +42,28 @@ function setProviderOptions(active) {
     .join("");
 }
 
-async function fetchLiveModels(id) {
+// The /models endpoint is cheap but providers rate-limit it like chat calls.
+// Cache per provider+endpoint+key for a few minutes so toggling providers and
+// clicking "Test AI models" do not burn the same per-minute quota.
+const LIVE_MODELS = new Map();
+const LIVE_MODELS_TTL = 5 * 60 * 1000;
+async function fetchLiveModels(id, fresh = false) {
+  const base = $("baseUrl").value.trim();
+  const key = $("apiKey").value.trim();
+  const cacheKey = id + "|" + base + "|" + key.slice(-6) + "|" + key.length;
+  const hit = LIVE_MODELS.get(cacheKey);
+  if (!fresh && hit && Date.now() - hit.at < LIVE_MODELS_TTL) return hit.list;
   const r = await chrome.runtime.sendMessage({
     type: "llmModels",
     provider: id,
-    baseUrl: $("baseUrl").value.trim(),
-    apiKey: $("apiKey").value.trim(),
+    baseUrl: base,
+    apiKey: key,
   }).catch(() => null);
-  if (!r || !r.ok) return [];
+  if (!r || !r.ok) return (hit && hit.list) || [];
   const chat = Array.isArray(r.chat) ? r.chat : (Array.isArray(r.models) ? r.models : []);
-  return PR ? PR.liveModelsFor(id, chat) : chat;
+  const list = PR ? PR.liveModelsFor(id, chat) : chat;
+  LIVE_MODELS.set(cacheKey, { at: Date.now(), list });
+  return list;
 }
 
 async function refreshModelChoices(id) {
@@ -168,16 +180,22 @@ $("testModels").onclick = async () => {
     lines.push("⏳ " + m + " …"); render();
     const t0 = performance.now();
     try {
-      const r = await fetch(base + "/chat/completions", {
+      const body = JSON.stringify({
+        model: m,
+        messages: [{ role: "user", content: "Reply with exactly: PONG" }],
+        temperature: 0,
+        max_tokens: 256,
+      });
+      const callOnce = () => fetch(base + "/chat/completions", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
-        body: JSON.stringify({
-          model: m,
-          messages: [{ role: "user", content: "Reply with exactly: PONG" }],
-          temperature: 0,
-          max_tokens: 256,
-        }),
+        body,
       });
+      let r = await callOnce();
+      if (r.status >= 500) {
+        await new Promise((res) => setTimeout(res, 700));
+        r = await callOnce();
+      }
       const txt = await r.text();
       let j = null; try { j = JSON.parse(txt); } catch {}
       const inner = j && j.data ? j.data : j;

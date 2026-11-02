@@ -138,6 +138,20 @@ async function cfg() {
 }
 
 async function callLLMOnce(messages, opts = {}) {
+  // Providers occasionally return a fast 502/503 ("server had an error") for a
+  // request that succeeds on a second try. Retry the SAME model once before the
+  // provider-level fallback ladder; never cross providers here.
+  try {
+    return await callLLMOnceRaw(messages, opts);
+  } catch (e) {
+    const msg = String((e && e.message) || e);
+    if (!/HTTP 5\d\d|server had an error|bad gateway|service unavailable|gateway timeout/i.test(msg)) throw e;
+    await new Promise((r) => setTimeout(r, 700));
+    return callLLMOnceRaw(messages, opts);
+  }
+}
+
+async function callLLMOnceRaw(messages, opts = {}) {
   const c = await cfg();
   const base = String(opts.baseUrl || c.baseUrl || "").replace(/\/+$/, "");
   const key = opts.apiKey != null && String(opts.apiKey).trim() ? String(opts.apiKey).trim() : c.apiKey;
