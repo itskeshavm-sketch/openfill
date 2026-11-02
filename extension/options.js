@@ -4,10 +4,13 @@ const $ = (id) => document.getElementById(id);
 
 /* ---------- 1. Model selector (key is pre-wired in src/secrets.js) ---------- */
 const FREE_CHOICES = [
-  "nvidia/nemotron-3.5-super-vl:free",
-  "openrouter/free",
-  "liquid/lfm-2.5-2.6b:free",
-  "cohere/north-mini-code:free",
+  // VERIFIED LIVE (Node probe 2026-11: ping + real JSON mapping test) —
+  // 9 of the gateway's 14 advertised :free ids currently fail upstream;
+  // these four actually answer. Re-check with: node tools/probe-models.js
+  "nvidia/nemotron-3.5-super-vl:free",      // fastest correct mapper (2.8s)
+  "cohere/north-mini-code:free",            // 2.7s mapper
+  "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", // 4.2s mapper
+  "nvidia/nemotron-3-ultra-550b-a55b:free", // 9.1s mapper
 ];
 
 async function loadSettings() {
@@ -25,6 +28,14 @@ async function loadSettings() {
     list = [...new Set([...r.free, ...FREE_CHOICES])];
   }
   sel.innerHTML = list.map((m) => `<option value="${m}"${m === current ? " selected" : ""}>${m}</option>`).join("");
+
+  if (!list.includes(current)) {
+    // saved model vanished from the gateway (renamed/removed) — auto-move to
+    // the verified default so form-fills don't post to a dead id
+    const st = await chrome.storage.local.get("settings");
+    await chrome.storage.local.set({ settings: Object.assign((st && st.settings) || {}, { model: sel.value }) });
+    status($("connStatus"), "Saved model no longer on the gateway → auto-switched to " + sel.value, true);
+  }
 
   sel.onchange = async () => {
     const { settings: st } = await chrome.storage.local.get("settings");
@@ -213,10 +224,13 @@ $("resumeFile").onchange = async (e) => {
   for (const [k] of keys) { const v = $("pf_" + k).value.trim(); if (v) current[k] = v; }
 
   const savedModel = ($("model").value || "").trim();
-  // Known-good :free models come FIRST — the gateway's live free list changes
-  // and sometimes contains entries that permanently fetch-fail, so unvetted
-  // live-list picks only get a shot after the curated ones.
-  const curated = ["openrouter/free", "liquid/lfm-2.5-2.6b:free", "cohere/north-mini-code:free"].filter((m) => m !== savedModel);
+  // Verified-working :free models first (probed live); unvetted live-list ids
+  // go last because the gateway advertises ids its own upstream can't serve.
+  const curated = [
+    "cohere/north-mini-code:free",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
+  ].filter((m) => m !== savedModel);
   let live = [];
   try {
     const lm = await chrome.runtime.sendMessage({ type: "llmModels" });
@@ -273,7 +287,7 @@ $("resumeFile").onchange = async (e) => {
       if (!(r && r.ok && r.content)) {
         lastErr = (r && r.error) || "no response from model";
         if (!firstErr) firstErr = lastErr;
-        if (/fetch|network|abort|timeout|timed out|disconn/i.test(lastErr)) dead.add(m); // reliably broken — stop offering it
+        if (/fetch|network|abort|timeout|timed out|disconn|not found|inference request|unsupported|invalid model/i.test(lastErr)) dead.add(m); // reliably broken — stop offering it
         continue;
       }
       const j = parseJsonLoose(r.content);
