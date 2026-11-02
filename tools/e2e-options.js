@@ -12,6 +12,10 @@ const { spawn } = require("child_process");
 
 const root = path.join(__dirname, "..");
 const ext = path.join(root, "extension");
+// secrets.js is gitignored and optional; when present it also tells this test
+// which pre-wired keys were retired so the rotation path can be exercised.
+require(path.join(ext, "src/secrets.js"));
+const SECRETS = globalThis.__OF_SECRETS || {};
 function findChromium() {
   const base = path.join(os.homedir(), "AppData/Local/ms-playwright");
   if (fs.existsSync(base)) {
@@ -286,6 +290,30 @@ async function waitFor(fn, ms, label) {
     check("migration keeps old Cline model", mig.cline.model === "old/model:free", mig);
     check("migration activates Mercury", mig.provider === "mercury" && /inceptionlabs/.test(mig.baseUrl) && mig.model === "mercury-3", mig);
     check("migration keeps Mercury key", !!mig.mercury.apiKey && mig.mercury.apiKey.length > 20, mig);
+
+    // ---- retired key rotation ----
+    // A profile saved by an older build still holds the previous pre-wired
+    // Mercury key. cfg() must swap it for the current one without the user
+    // pasting anything, and must persist the rotation.
+    const retired = (SECRETS.retiredKeys || [])[0];
+    if (retired && SECRETS.apiKey) {
+      await evaluate(`new Promise(r => chrome.storage.local.get(['settings'], v => {
+        const s = v.settings || {};
+        s.apiKey = ${JSON.stringify(retired)};
+        s.providerConfigs = Object.assign({}, s.providerConfigs, {
+          mercury: Object.assign({}, (s.providerConfigs || {}).mercury, { apiKey: ${JSON.stringify(retired)} }),
+        });
+        chrome.storage.local.set({ settings: s }, r);
+      }))`);
+      await send("Page.reload", { ignoreCache: true });
+      await waitEval("document.readyState==='complete' && document.getElementById('provider') && document.getElementById('provider').options.length>0 && document.getElementById('apiKey').value.length>20", 20000, "options reload after retired key seed");
+      const rot = await evaluate(`new Promise(r => chrome.storage.local.get(['settings'], v => {
+        const s = v.settings || {};
+        r({ flat: s.apiKey, mercury: ((s.providerConfigs || {}).mercury || {}).apiKey, shown: document.getElementById('apiKey').value });
+      }))`);
+      check("retired Mercury key rotated", rot.flat === SECRETS.apiKey && rot.mercury === SECRETS.apiKey, { flat: String(rot.flat).slice(-6), mercury: String(rot.mercury).slice(-6) });
+      check("options shows the current key", rot.shown === SECRETS.apiKey, String(rot.shown).slice(-6));
+    }
 
     // ---- service-worker answer path (no explicit model) works on the default ----
     const answer = await evaluate(`new Promise(r => chrome.runtime.sendMessage({

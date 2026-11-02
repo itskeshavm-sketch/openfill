@@ -57,6 +57,27 @@ function mergeConfigs(...sets) {
   return out;
 }
 
+// Rotate keys this local build used to ship. Only an exact match of a retired
+// pre-wired key is replaced; a key the user typed is never touched.
+function isRetiredKey(key) {
+  const retired = Array.isArray(LB_SECRETS.retiredKeys) ? LB_SECRETS.retiredKeys : [];
+  return !!key && retired.indexOf(String(key)) !== -1;
+}
+
+function rotateRetiredKeys(configs) {
+  let changed = false;
+  for (const id of Object.keys(configs)) {
+    const c = configs[id];
+    if (!c || !isRetiredKey(c.apiKey)) continue;
+    const fresh = providerDefault(id).apiKey;
+    if (fresh && fresh !== c.apiKey) {
+      c.apiKey = fresh;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 async function cfg() {
   const got = await new Promise((r) => chrome.storage.local.get(["settings"], (v) => r(v || {})));
   let stored = got.settings || {};
@@ -92,6 +113,19 @@ async function cfg() {
   }
 
   const configs = mergeConfigs(DEFAULT_CONFIGS, stored.providerConfigs);
+
+  // One-time rotation of retired pre-wired keys: cfg() is the single read path
+  // for every caller, so swapping here also updates what Options shows. The
+  // flattened active-provider fields are kept in sync and persisted once.
+  if (rotateRetiredKeys(configs) || isRetiredKey(stored.apiKey)) {
+    stored.providerConfigs = configs;
+    if (isRetiredKey(stored.apiKey)) {
+      const current = configs[stored.provider || DEFAULTS.provider];
+      if (current && current.apiKey) stored.apiKey = current.apiKey;
+    }
+    await new Promise((r) => chrome.storage.local.set({ settings: stored }, r));
+  }
+
   // Make sure the active provider has a usable key/base/model even when the
   // user only saved a provider switch.
   const active = configs[stored.provider];
