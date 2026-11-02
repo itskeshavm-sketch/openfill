@@ -121,7 +121,17 @@
   }
 
   /* ---------------- ZIP reader ---------------- */
-  function unzip(buf) {
+  // Accept ArrayBuffer or any typed-array view; views are copied to an exact
+  // buffer so DataView gets what the spec requires.
+  function asAB(v) {
+    if (v instanceof ArrayBuffer) return v;
+    if (v && ArrayBuffer.isView(v)) return v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength);
+    if (v && v.buffer) return asAB(v.buffer);
+    throw new Error("extract: unsupported binary input type");
+  }
+
+  function unzip(bufIn) {
+    const buf = asAB(bufIn);
     const dv = new DataView(buf);
     const bytes = new Uint8Array(buf);
     // find EOCD
@@ -205,21 +215,39 @@
     return text;
   }
 
-  function extract(name, buf) {
+  // sanity check: real resume-ish prose, not binary junk like zip directory
+  // listings ("[Content_Types].xml … PK") that a string scan can harvest.
+  function looksLikeProse(text) {
+    if (!text) return false;
+    const words = text.match(/[A-Za-z]{3,}/g) || [];
+    if (words.length < 20) return false;
+    const letters = (text.match(/[A-Za-z]/g) || []).length;
+    return letters / text.length >= 0.5;
+  }
+
+  function extract(name, bufIn) {
+    const buf = asAB(bufIn);
     const lname = String(name || "").toLowerCase();
     try {
-      if (lname.endsWith(".docx")) return { ok: true, how: "docx", text: docxText(buf) };
-      if (lname.endsWith(".doc")) return { ok: true, how: "doc(best-effort)", text: docText(buf) };
-      if (lname.endsWith(".txt") || lname.endsWith(".md")) return { ok: true, how: "text", text: new TextDecoder().decode(buf) };
+      if (lname.endsWith(".docx")) {
+        const t = docxText(buf);
+        if (!looksLikeProse(t)) throw new Error("docx decoded but text looked empty/binary");
+        return { ok: true, how: "docx", text: t };
+      }
+      if (lname.endsWith(".doc")) {
+        const t = docText(buf);
+        if (!looksLikeProse(t)) throw new Error("legacy .doc text scan found no readable prose");
+        return { ok: true, how: "doc(best-effort)", text: t };
+      }
+      if (lname.endsWith(".txt") || lname.endsWith(".md")) {
+        const t = new TextDecoder().decode(buf);
+        if (!looksLikeProse(t)) throw new Error("text file looked empty/binary");
+        return { ok: true, how: "text", text: t };
+      }
       if (lname.endsWith(".pdf")) return { ok: false, how: "pdf", text: "", msg: "PDF text extraction not supported — the file still attaches; paste text manually." };
       return { ok: false, how: "unknown", text: "", msg: "Unsupported resume type." };
     } catch (e) {
-      // fallback: binary-string heuristic
-      try {
-        const t = docText(buf);
-        if (t && t.length > 40) return { ok: true, how: "fallback-scan", text: t };
-      } catch {}
-      return { ok: false, how: "error", text: "", msg: String(e.message || e).slice(0, 120) };
+      return { ok: false, how: "error", text: "", msg: String(e.message || e).slice(0, 160) };
     }
   }
 

@@ -112,14 +112,17 @@ $("importProfile").onchange = async (e) => {
   const f = e.target.files[0];
   if (!f) return;
   try {
-    const j = JSON.parse(await f.text());
+    const raw = await f.text();
+    if (/^\s*PK/.test(raw)) throw new Error('that file is a .docx/zip — use it in "Resume file" above; here you need a JSON profile (sample-test-profile.json or an exported profile)');
+    if (/^\s*</.test(raw)) throw new Error("that file is HTML/XML, not JSON");
+    const j = JSON.parse(raw);
     const p = j.profile || j;
     for (const [k] of PROFILE_FIELDS_JSON) if (p[k] !== undefined) $("pf_" + k).value = p[k];
     if (p.resumeText) $("resumeText").value = p.resumeText;
     $("saveProfile").click();
     status($("profileStatus"), "Imported.", true);
   } catch (err) {
-    status($("profileStatus"), "Import failed: " + err.message, false);
+    status($("profileStatus"), "Import failed: " + (err && err.message ? err.message : String(err)), false);
   }
 };
 
