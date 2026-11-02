@@ -119,7 +119,7 @@
   function negOptionFor(d, optionEls) {
     if (!optionEls || !optionEls.length) return null;
     if (d.profileKey !== "veteran" && d.profileKey !== "disability") return null;
-    const candidates = optionEls.filter(Boolean);
+    const candidates = Array.prototype.slice.call(optionEls);
     const isNeg = (s) => /(^|\b)(i am not|not a protected|do not|don't|dont|no[,.;:!]|^no$)/i.test(u.norm(s));
     for (const o of candidates) { const t = u.norm((o && (o.text || o.label)) || ""); if (t && isNeg(t) && !/prefer/.test(t)) return o; }
     for (const o of candidates) { const t = u.norm((o && o.value) || ""); if (t && isNeg(t) && !/prefer/.test(t)) return o; }
@@ -173,6 +173,27 @@
     }
   }
 
+  function savedAnswerFor(d, answers) {
+    const label = u.norm(d.label);
+    if (!label || !answers) return null;
+    const exact = answers[label];
+    if (exact != null && String(exact).trim() !== "") return exact;
+    // The Options UI calls these "match text", so a key may be a phrase from
+    // the question rather than the whole label ("over the age of 18" should
+    // match "Are you over the age of 18?"). Pick the longest matching key so
+    // a specific answer beats a generic one.
+    let best = "";
+    for (const k of Object.keys(answers)) {
+      if (!k || k.length < 4) continue;
+      const v = answers[k];
+      if (v == null || String(v).trim() === "") continue;
+      if (label.includes(k) || k.includes(label)) {
+        if (k.length > best.length) best = k;
+      }
+    }
+    return best ? answers[best] : null;
+  }
+
   // values: { profileKey: value }
   async function fillFields(fields, values, { humanType = true, categories = null, answers = null, profile = {} } = {}) {
     const report = [];
@@ -184,6 +205,14 @@
     const MANY_ALLOWED = new Set(["workAuth", "sponsorship", "phoneCode"]);
     const usedKeys = new Set();
     for (const d of fields) {
+      if (d.historyBlocked && !d.historyValue) {
+        report.push({ index: d.index, label: d.label, profileKey: d.profileKey, status: "manual", reason: "history-blank" });
+        continue;
+      }
+      if (d.manualHint && !d.historyValue) {
+        report.push({ index: d.index, label: d.label, profileKey: d.profileKey, status: "manual", reason: d.manualHint });
+        continue;
+      }
       let value = undefined;
       let source = "profile";
       if (d.historyValue != null && String(d.historyValue).trim()) {
@@ -220,14 +249,14 @@
         source = "default-no";
       } else if (answers) {
         // ratelimit AI answers: only filled when panel marks them
-        const al = (answers || {})[u.norm(d.label)];
+        const al = savedAnswerFor(d, answers);
         if (al != null) {
           value = al;
           source = "saved-answer";
         }
       }
       const cat = d.historyValue != null ? (d.historyCat || "experience") : (d.profileKey ? (CFG_FIELD_CAT()[d.profileKey] || "personal") : null);
-      const allowed = d.historyValue != null ? (!categories || categories[cat] !== false) : (d.profileKey ? (!categories || categories[cat] !== false) : false);
+      const allowed = source === "saved-answer" ? true : (d.historyValue != null ? (!categories || categories[cat] !== false) : (d.profileKey ? (!categories || categories[cat] !== false) : false));
       if (!value || !allowed) {
         if (d.kind === "file" && values.__resume) {
           // attach resume when allowed

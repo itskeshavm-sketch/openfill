@@ -22,8 +22,19 @@
       // (previous employers) must never be answered with the candidate's
       // own identity values. Skip before alias matching — the main pass's
       // generic aliases ("name", "company") would otherwise match.
-      if (/reporting manager|manager name|supervisor|reference|referr|emergency contact|hiring manager|recruiter|referred by|previous employer|prior employer|employment history/.test(label)) {
+      if (/reporting manager|manager name|supervisor|reference|\breferr(?:ed|al|als|ing)?\b|emergency contact|hiring manager|recruiter|previous employer|prior employer|employment history/.test(label)) {
         results.push({ ...d, profileKey: null, confidence: 0, manualHint: "person-specific" });
+        continue;
+      }
+
+      // Profile *text* (headline, bio, about) is not a URL. Without this guard
+      // "LinkedIn headline" matches the shorter `linkedin` alias and receives
+      // the profile URL. These are free-text fields with no profile field.
+      if (
+        /\b(headline|bio|biography|about|summary|tagline|blurb|description|status|intro|introduction)\b/.test(label) &&
+        /\b(linkedin|github|portfolio|website|social|profile|twitter)\b/.test(label)
+      ) {
+        results.push({ ...d, profileKey: null, confidence: 0, manualHint: "profile-text" });
         continue;
       }
 

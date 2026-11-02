@@ -28,7 +28,7 @@
   }
 
   function isCurrentWork(t) {
-    return /\bcurrent\s+(?:employer|company|organi[sz]ation)\b/.test(t);
+    return /\bcurrent\s+(?:employer|company|organi[sz]ation|employment|role|position|job)\b/.test(t);
   }
 
   function workHeading(text) {
@@ -210,21 +210,41 @@
         } else {
           idx = seq++;
         }
-        const row = work[idx];
-        if (!row) continue;
         const field = workField(f.label, f);
-        const value = field ? workValue(row, field, f) : null;
-        if (!value) continue;
+        if (!field) continue;
+        const row = work[idx];
+        if (!row) {
+          // A numbered block with no matching history row must stay empty —
+          // never fall back to the generic profile aliases ("Company Name" →
+          // current employer, "School / University" → highest degree).
+          f.historyBlocked = true;
+          continue;
+        }
+        const value = workValue(row, field, f);
+        if (!value) {
+          // The row exists but does not state this detail (e.g. GPA for an
+          // older degree). Leave it blank rather than borrowing another row's
+          // flat profile value.
+          f.historyBlocked = true;
+          continue;
+        }
         f.historyValue = value;
         f.historyCat = "experience";
         f.historySource = idx === 0 ? "current-role-history" : "work-history";
         planned++;
       } else if (h.info.type === "edu") {
-        const row = pickEdu(edu, h.info);
-        if (!row) continue;
         const field = eduField(f.label, f);
-        const value = field ? eduValue(row, field, f) : null;
-        if (!value) continue;
+        if (!field) continue;
+        const row = pickEdu(edu, h.info);
+        if (!row) {
+          f.historyBlocked = true;
+          continue;
+        }
+        const value = eduValue(row, field, f);
+        if (!value) {
+          f.historyBlocked = true;
+          continue;
+        }
         f.historyValue = value;
         f.historyCat = "education";
         f.historySource = "education-history";

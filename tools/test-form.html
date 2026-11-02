@@ -1,12 +1,14 @@
 <!DOCTYPE html>
 <html>
-<head><meta charset="utf-8"><title>OpenFill Test Application v3 — Operations Manager (fiction)</title>
+<head><meta charset="utf-8"><title>OpenFill Test Application v4 — EVERYTHING (fiction)</title>
 <style>
-  :root { --line:#d1d5db; --ink:#1f2937; --muted:#6b7280 }
-  body { font: 14px/1.5 -apple-system,'Segoe UI',Roboto,sans-serif; max-width: 800px; margin: 32px auto 80px; padding: 0 16px; color: var(--ink); background: #f9fafb }
-  h1 { font-size: 18px; margin: 0 0 6px }
-  .notice { background:#fef3c7; border:1px solid #f59e0b; color:#92400e; padding:8px 12px; border-radius:8px; font-size:13px; margin-bottom:14px }
-  .hint { color: var(--muted); font-size: 12.5px; margin-bottom: 18px }
+  :root { --line:#d1d5db; --ink:#1f2937; --muted:#6b7280; --blue:#2563eb; --green:#059669; --amber:#b45309; --red:#b91c1c }
+  body { font: 14px/1.5 -apple-system,'Segoe UI',Roboto,sans-serif; max-width: 900px; margin: 32px auto 100px; padding: 0 16px; color: var(--ink); background: #f9fafb }
+  h1 { font-size: 20px; margin: 0 0 6px }
+  h2 { font-size: 15px; margin: 28px 0 6px }
+  .notice { background:#fef3c7; border:1px solid #f59e0b; color:#92400e; padding:10px 12px; border-radius:8px; font-size:13px; margin-bottom:12px }
+  .howto { background:#eff6ff; border:1px solid #bfdbfe; color:#1e3a8a; padding:10px 12px; border-radius:8px; font-size:13px; margin-bottom:14px }
+  .hint { color: var(--muted); font-size: 12.5px; margin: 0 0 14px }
   form { display: grid; gap: 16px }
   fieldset { border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 16px; background: #fff; display: grid; gap: 12px }
   legend { font-size: 12px; color: var(--muted); padding: 0 6px; text-transform: uppercase; letter-spacing: .6px }
@@ -18,25 +20,70 @@
   }
   input:focus, select:focus, textarea:focus { outline: 2px solid #93c5fd; outline-offset: 0; border-color: #3b82f6 }
   input[type=file] { font-size: 13px; color: #374151 }
-  button { padding: 10px 22px; border: 0; border-radius: 8px; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; justify-self: start }
+  button { padding: 9px 18px; border: 0; border-radius: 8px; background: var(--blue); color: #fff; font-weight: 600; cursor: pointer; justify-self: start }
   button:hover { background: #1d4ed8 }
+  button.ghost { background: #e5e7eb; color: #111827 }
+  button.ghost:hover { background: #d1d5db }
   .row { display: flex; gap: 10px }
   .row > div { flex: 1; min-width: 0 }
   .block-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-top: 2px }
   .block-head h3 { font-size: 13px; margin: 0; color: #111827 }
-  .block-head .tag { font-size: 11px; color: var(--muted); background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 999px; padding: 2px 8px }
+  .tag { font-size: 11px; color: var(--muted); background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 999px; padding: 2px 8px }
   .q { font-size: 13.5px; font-weight: 600; color: #111827 }
   .opts { display: flex; flex-direction: column; gap: 5px; margin: 6px 0 0 10px }
   .opts label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 500; color: #374151; cursor: pointer }
-  .opts input[type=radio], .opts input[type=checkbox] { width: auto; margin: 0; accent-color: #2563eb; flex: none }
+  .opts input[type=radio], .opts input[type=checkbox] { width: auto; margin: 0; accent-color: var(--blue); flex: none }
+  .badge { display:inline-block; font-size:10.5px; font-weight:700; letter-spacing:.3px; text-transform:uppercase; border-radius:999px; padding:2px 7px; vertical-align:1px }
+  .badge.fill { background:#d1fae5; color:#065f46 }
+  .badge.hist { background:#dbeafe; color:#1e40af }
+  .badge.blank { background:#f3f4f6; color:#4b5563 }
+  .badge.ai { background:#ede9fe; color:#5b21b6 }
+  details { background:#fff; border:1px solid #e5e7eb; border-radius:10px; padding:10px 14px; font-size:13px }
+  summary { cursor:pointer; font-weight:600 }
+  table.matrix { border-collapse: collapse; width:100%; font-size:12.5px; margin-top:8px }
+  table.matrix th, table.matrix td { border-bottom:1px solid #e5e7eb; padding:5px 6px; text-align:left; vertical-align:top }
+  table.matrix th { color:var(--muted); font-weight:600 }
+  .stickybar { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid #e5e7eb; padding:8px 16px; display:flex; gap:8px; justify-content:center; z-index:5; font-size:12px; color:var(--muted) }
 </style></head>
 <body>
-<h1>Operations Manager — Acme Retail India Pvt Ltd (fictional, do not submit)</h1>
-<div class="notice">🧪 Testing sandbox — this is a fake company. Filling fields is the whole point; <b>never submit</b> real applications with fake data. Submit here is blocked anyway.</div>
-<p class="hint">Application form v3 — now includes a full <b>employment history</b> section (previous employers, designation, dates, responsibilities, reason for leaving) like real India ATSs. Rows marked <b>?</b> in the OpenFill report have no profile value — fill by hand from your canon sheet.</p>
-<form onsubmit="event.preventDefault(); alert('Nothing was sent. This is a local test form.');">
+<h1>OpenFill Test Application v4 — EVERYTHING (fictional, do not submit)</h1>
+<div class="notice">🧪 Testing sandbox — Acme Retail is fake. Fill as often as you like; submit is blocked. Never submit real applications with fake data.</div>
+<div class="howto">💡 <b>How to use:</b> load this page with OpenFill installed, click <b>⚡ Fill fields</b> for the deterministic pass, then <b>✨ Fill with AI answers</b> to test the AI textareas. AI-only fields stay intentionally blank on the normal pass. Use <b>Clear all fields</b> to repeat. Every section below says what should happen.</div>
 
-  <fieldset><legend>1 · Personal</legend>
+<details>
+  <summary>Profile values this page expects (set these in OpenFill → Settings)</summary>
+  <table class="matrix">
+    <tr><th>Profile field</th><th>Test value</th></tr>
+    <tr><td>Name</td><td>Sample Tester · preferred <b>Sam</b></td></tr>
+    <tr><td>Email / phone</td><td>sample.tester@example.com · 5550212345 · country code <b>+971</b></td></tr>
+    <tr><td>Birthday</td><td>06/15/1980 (MM/DD/YYYY)</td></tr>
+    <tr><td>Address</td><td>12 Golf Course Road · Tower B, Apt 504 · Sample Nagar · Haryana · 122002 · India</td></tr>
+    <tr><td>Links</td><td>linkedin.com/in/sample-tester · github.com/sample-tester · https://sample-tester.example.com/portfolio · https://sample-tester.example.com</td></tr>
+    <tr><td>Education (flat)</td><td>Sample Institute Mumbai (now Sample Institute Advanced) · M.S. · Industrial Engineering/Operations · 2003 · May · 3.8/4.0</td></tr>
+    <tr><td>Education history</td><td>M.S. @ Sample Institute (2000–2003, GPA 3.8/4.0) · B.E. @ Sample University (1994–1998, no GPA)</td></tr>
+    <tr><td>Current role</td><td>Global PE &amp; VC-Backed Consumer and F&amp;B Enterprise · Director – Supply Chain Management / CSCO · Dec 2025</td></tr>
+    <tr><td>Work history</td><td>McCain Foods (Feb 2023–Dec 2025) · Welspun (Dec 2021–Jan 2023) · Dyson (Aug 2017–Dec 2021)</td></tr>
+    <tr><td>Work countries</td><td><b>India, United States</b></td></tr>
+    <tr><td>Saved answers</td><td><code>over the age of 18</code> = Yes (phrase matches inside the question) · <code>why do you want to join acme retail</code> = custom text · <code>cover letter</code> = custom text</td></tr>
+    <tr><td>Resume file</td><td>any stored PDF/DOC — attach it in Settings to test the upload field</td></tr>
+    <tr><td>EEO</td><td>leave gender / ethnicity / pronouns blank; veteran and disability answer <b>No</b> and never “Prefer not to say”</td></tr>
+  </table>
+</details>
+
+<details>
+  <summary>Coverage matrix — what each section proves</summary>
+  <table class="matrix">
+    <tr><th>Badge</th><th>Meaning</th></tr>
+    <tr><td><span class="badge fill">profile</span></td><td>Filled from the saved profile on the normal ⚡ pass.</td></tr>
+    <tr><td><span class="badge hist">history</span></td><td>Filled from the matching work/education history row — each repeated block gets its own row.</td></tr>
+    <tr><td><span class="badge blank">blank</span></td><td>Must stay empty: no profile fact, no invention, or a person-specific/reference field.</td></tr>
+    <tr><td><span class="badge ai">AI only</span></td><td>Only ✨ Fill with AI answers fills this, using the resume as context.</td></tr>
+  </table>
+</details>
+
+<form onsubmit="event.preventDefault(); alert('Nothing was sent. This is a local test form.')">
+
+  <fieldset><legend>1 · Identity &amp; contact <span class="badge fill">profile</span></legend>
     <div class="row">
       <div><label for="first_name">First Name*</label><input id="first_name" name="first_name" required></div>
       <div><label for="last_name">Last Name*</label><input id="last_name" name="last_name" required></div>
@@ -59,12 +106,20 @@
         </select></div>
     </div>
     <div class="row">
+      <div><label for="phone_national">Mobile Number</label><input id="phone_national" name="phone_national" type="tel"></div>
       <div><label for="date_of_birth">Date of Birth*</label><input id="date_of_birth" name="date_of_birth" type="date"></div>
-      <div><label for="current_city">Current City / Base Location*</label><input id="current_city" name="current_city"></div>
     </div>
+    <div class="row">
+      <div><label for="current_city">Current City / Base Location*</label><input id="current_city" name="current_city"></div>
+      <div><label for="nationality_field">Nationality</label>
+        <select id="nationality_field" name="nationality"><option value="">Select…</option>
+          <option>India</option><option>United States</option><option>United Arab Emirates</option><option>Singapore</option>
+        </select></div>
+    </div>
+    <div><label for="headline_manual">LinkedIn Headline (not in profile)</label><input id="headline_manual" name="headline"><span class="badge blank">blank</span></div>
   </fieldset>
 
-  <fieldset><legend>2 · Address</legend>
+  <fieldset><legend>2 · Address <span class="badge fill">profile</span></legend>
     <div><label for="street">Street Address</label><input id="street" name="street"></div>
     <div><label for="address2_line">Address Line 2</label><input id="address2_line" name="address2_line"></div>
     <div class="row">
@@ -72,25 +127,36 @@
       <div><label for="state_field">State / Province</label><input id="state_field" name="state_field"></div>
       <div><label for="pincode">Postal Code</label><input id="pincode" name="pincode"></div>
     </div>
-    <div><label for="country_field">Country / Region*</label>
-      <select id="country_field" name="country_field" required>
-        <option value="">Select…</option>
-        <option value="IN">India</option>
-        <option value="US">United States of America</option>
-        <option value="AE">United Arab Emirates</option>
-        <option value="SG">Singapore</option>
-      </select></div>
+    <div class="row">
+      <div><label for="state_select">State</label>
+        <select id="state_select" name="state_select"><option value="">Select…</option>
+          <option>Haryana</option><option>Delhi</option><option>Maharashtra</option><option>Karnataka</option><option>California</option>
+        </select></div>
+      <div><label for="country_field">Country / Region*</label>
+        <select id="country_field" name="country_field" required>
+          <option value="">Select…</option>
+          <option value="IN">India</option>
+          <option value="US">United States of America</option>
+          <option value="AE">United Arab Emirates</option>
+          <option value="SG">Singapore</option>
+        </select></div>
+    </div>
+    <div><label for="address3_manual">Address Line 3</label><input id="address3_manual" name="address3"><span class="badge blank">blank</span></div>
   </fieldset>
 
-  <fieldset><legend>3 · Profile Links</legend>
+  <fieldset><legend>3 · Profile links <span class="badge fill">profile</span></legend>
     <div><label for="linkedin_profile">LinkedIn Profile*</label><input id="linkedin_profile" name="linkedin_profile" type="url"></div>
     <div class="row">
       <div><label for="github_page">GitHub URL</label><input id="github_page" name="github_page" type="url"></div>
-      <div><label for="portfolio_site">Portfolio / Personal Website</label><input id="portfolio_site" name="portfolio_site" type="url"></div>
+      <div><label for="portfolio_site">Portfolio URL</label><input id="portfolio_site" name="portfolio_site" type="url"></div>
+    </div>
+    <div class="row">
+      <div><label for="website_personal">Website</label><input id="website_personal" name="website_personal" type="url"></div>
+      <div><label for="twitter_manual">Twitter / X</label><input id="twitter_manual" name="twitter"><span class="badge blank">blank</span></div>
     </div>
   </fieldset>
 
-  <fieldset><legend>4 · Education</legend>
+  <fieldset><legend>4 · Education (highest summary) <span class="badge fill">profile</span></legend>
     <div><label for="university">School / University*</label><input id="university" name="university" required></div>
     <div class="row">
       <div><label for="level_of_education">Highest Degree</label>
@@ -104,28 +170,78 @@
       <div><label for="grad_month">Graduation Month</label><input id="grad_month" name="grad_month"></div>
       <div><label for="cgpa">GPA</label><input id="cgpa" name="cgpa"></div>
     </div>
+    <div><label for="education_board_manual">Education Board / Affiliation</label><input id="education_board_manual" name="education_board"><span class="badge blank">blank</span></div>
   </fieldset>
 
-  <fieldset><legend>5 · Current Employer</legend>
+  <fieldset><legend>5 · Education history (repeated blocks) <span class="badge hist">history</span></legend>
+    <p class="hint">Each numbered block pulls the matching row from Options → Education history. Education 3 has no stored row, so every field must stay blank.</p>
+
+    <div class="block-head"><h3>Education 1</h3><span class="tag">post-graduation</span></div>
+    <div class="row">
+      <div><label for="edu1_school">School / University</label><input id="edu1_school" name="edu1_school"></div>
+      <div><label for="edu1_degree">Degree</label>
+        <select id="edu1_degree" name="edu1_degree"><option value="">Select…</option>
+          <option>Bachelor's Degree</option><option>Master's Degree</option><option>PhD</option><option>Diploma</option>
+        </select></div>
+    </div>
+    <div class="row">
+      <div><label for="edu1_major">Major / Field of Study</label><input id="edu1_major" name="edu1_major"></div>
+      <div><label for="edu1_from">From Year</label><input id="edu1_from" name="edu1_from"></div>
+      <div><label for="edu1_to">To Year</label><input id="edu1_to" name="edu1_to"></div>
+      <div><label for="edu1_gpa">GPA</label><input id="edu1_gpa" name="edu1_gpa"></div>
+    </div>
+
+    <div class="block-head"><h3>Education 2</h3><span class="tag">graduation</span></div>
+    <div class="row">
+      <div><label for="edu2_school">School / University</label><input id="edu2_school" name="edu2_school"></div>
+      <div><label for="edu2_degree">Degree</label>
+        <select id="edu2_degree" name="edu2_degree"><option value="">Select…</option>
+          <option>Bachelor's Degree</option><option>Master's Degree</option><option>PhD</option><option>Diploma</option>
+        </select></div>
+    </div>
+    <div class="row">
+      <div><label for="edu2_major">Major / Field of Study</label><input id="edu2_major" name="edu2_major"></div>
+      <div><label for="edu2_from">From Year</label><input id="edu2_from" name="edu2_from"></div>
+      <div><label for="edu2_to">To Year</label><input id="edu2_to" name="edu2_to"></div>
+      <div><label for="edu2_gpa">GPA</label><input id="edu2_gpa" name="edu2_gpa"></div>
+    </div>
+
+    <div class="block-head"><h3>Education 3</h3><span class="tag">no stored row</span></div>
+    <div class="row">
+      <div><label for="edu3_school">School / University</label><input id="edu3_school" name="edu3_school"></div>
+      <div><label for="edu3_degree">Degree</label>
+        <select id="edu3_degree" name="edu3_degree"><option value="">Select…</option>
+          <option>Bachelor's Degree</option><option>Master's Degree</option><option>PhD</option><option>Diploma</option>
+        </select></div>
+      <div><label for="edu3_major">Major / Field of Study</label><input id="edu3_major" name="edu3_major"></div>
+    </div>
+  </fieldset>
+
+  <fieldset><legend>6 · Current employment <span class="badge fill">profile</span></legend>
     <div class="row">
       <div><label for="employer_now">Current Company*</label><input id="employer_now" name="employer_now" required></div>
       <div><label for="job_title">Current Title*</label><input id="job_title" name="job_title" required></div>
     </div>
     <div class="row">
       <div><label for="employer_since">Working here since (MM/YYYY)</label><input id="employer_since" name="employer_since" type="month"></div>
-      <div><label for="total_experience">Total Years of Experience*</label><input id="total_experience" name="total_experience"></div>
+      <div><label for="total_experience">Total Years of Experience*</label><input id="total_experience" name="total_experience" type="number"></div>
+      <div><label for="current_work_location">Current Work Location</label><input id="current_work_location" name="current_work_location"><span class="badge blank">blank</span></div>
     </div>
     <div><label for="core_skills">Skills (comma separated)*</label><input id="core_skills" name="core_skills"></div>
     <div class="row">
       <div><label for="notice_period">Notice Period*</label>
         <select id="notice_period" name="notice_period" required><option value="">Select…</option>
           <option>Immediate</option><option>15 days</option><option>30 days</option><option>60 days</option><option>90 days</option>
-        </select></div>
-      <div><label for="expected_ctc">Expected CTC (INR per annum)*</label><input id="expected_ctc" name="expected_ctc" type="number"></div>
+        </select><span class="badge blank">blank</span></div>
+      <div><label for="expected_ctc">Expected CTC (INR per annum)*</label><input id="expected_ctc" name="expected_ctc" type="number"><span class="badge blank">blank</span></div>
+      <div><label for="current_ctc">Current CTC (INR per annum)</label><input id="current_ctc" name="current_ctc" type="number"><span class="badge blank">blank</span></div>
     </div>
+    <div class="opts"><label for="currently_employed"><input type="checkbox" id="currently_employed" name="currently_employed"> I am currently employed <span class="badge blank">blank</span></label></div>
   </fieldset>
 
-  <fieldset><legend>6 · Employment History — Previous Employers (most recent first)</legend>
+  <fieldset><legend>7 · Previous employers (repeated blocks) <span class="badge hist">history</span></legend>
+    <p class="hint">Previous Employer 1/2/3 must match work-history rows 2/3/4. Previous Employer 4 has no stored row, so it must stay blank. CTC, manager, location, employment type and reason for leaving are never invented.</p>
+
     <div class="block-head"><h3>Previous Employer 1</h3><span class="tag">most recent previous</span></div>
     <div class="row">
       <div><label for="prev1_company">Company Name</label><input id="prev1_company" name="prev1_company"></div>
@@ -150,6 +266,7 @@
       <select id="prev1_company_reason" name="prev1_company_reason"><option value="">Select…</option>
         <option>Better opportunity</option><option>Relocation</option><option>Higher studies</option><option>Layoff / restructuring</option><option>Company closure</option><option>Other</option>
       </select></div>
+    <div class="opts"><label for="prev1_current"><input type="checkbox" id="prev1_current" name="prev1_current"> I currently work here <span class="badge blank">blank</span></label></div>
 
     <div class="block-head"><h3>Previous Employer 2</h3><span class="tag">before that</span></div>
     <div class="row">
@@ -201,17 +318,28 @@
         <option>Better opportunity</option><option>Relocation</option><option>Higher studies</option><option>Layoff / restructuring</option><option>Company closure</option><option>Other</option>
       </select></div>
 
+    <div class="block-head"><h3>Previous Employer 4</h3><span class="tag">no stored row</span></div>
+    <div class="row">
+      <div><label for="prev4_company">Company Name</label><input id="prev4_company" name="prev4_company"></div>
+      <div><label for="prev4_title">Designation / Title Held</label><input id="prev4_title" name="prev4_title"></div>
+      <div><label for="prev4_company_from">From (MM/YYYY)</label><input id="prev4_company_from" name="prev4_company_from" type="month"></div>
+      <div><label for="prev4_company_to">To (MM/YYYY)</label><input id="prev4_company_to" name="prev4_company_to" type="month"></div>
+    </div>
+    <div><label for="prev4_company_summary">What did you do there? (roles &amp; responsibilities)</label>
+      <textarea id="prev4_company_summary" name="prev4_company_summary" rows="2"></textarea></div>
+
     <div class="row">
       <div><label for="employer_count">Total employers worked at</label>
         <select id="employer_count" name="employer_count"><option value="">Select…</option>
           <option>1–2</option><option>3–5</option><option>6 or more</option>
-        </select></div>
+        </select><span class="badge blank">blank</span></div>
       <div><label for="history_overview">List all roles with company + dates</label>
-        <input id="history_overview" name="history_overview"></div>
+        <input id="history_overview" name="history_overview"><span class="badge blank">blank</span></div>
     </div>
   </fieldset>
 
-  <fieldset><legend>7 · Work Authorization (the trap fields)</legend>
+  <fieldset><legend>8 · Work authorization <span class="badge fill">profile</span></legend>
+    <p class="hint">Work countries = India, United States. Authorized countries answer Yes / no sponsorship; everywhere else answers No / sponsorship Yes. Generic questions with no country stay blank.</p>
     <div>
       <div class="q">Are you legally authorized to work in <b>India</b>?*</div>
       <div class="opts">
@@ -227,39 +355,88 @@
       </div>
     </div>
     <div>
+      <div class="q">Are you legally authorized to work in <b>Canada</b>?*</div>
+      <div class="opts">
+        <label for="wa_ca_yes"><input type="radio" id="wa_ca_yes" name="wa_canada" value="yes"> Yes, I am legally authorized to work in Canada</label>
+        <label for="wa_ca_no"><input type="radio" id="wa_ca_no" name="wa_canada" value="no"> No, I would require visa sponsorship for Canada</label>
+      </div>
+    </div>
+    <div class="row">
+      <div><label for="wa_uk_select">Are you legally authorized to work in the United Kingdom?*</label>
+        <select id="wa_uk_select" name="wa_uk"><option value="">Select…</option><option>Yes</option><option>No</option></select></div>
+      <div><label for="wa_au_select">Are you legally authorized to work in Australia?</label>
+        <select id="wa_au_select" name="wa_au"><option value="">Select…</option><option>Yes</option><option>No</option></select></div>
+    </div>
+    <div>
       <div class="q">Do you require sponsorship to work in <b>Singapore</b>?*</div>
       <div class="opts">
-        <label for="sp_sg_yes"><input type="radio" id="sp_sg_yes" name="sp_singapore" value="yes"> Yes, I would require sponsorship</label>
+        <label for="sp_sg_yes"><input type="radio" id="sp_sg_yes" name="sp_singapore" value="yes"> Yes, I would require sponsorship to work in Singapore</label>
         <label for="sp_sg_no"><input type="radio" id="sp_sg_no" name="sp_singapore" value="no"> No, I am authorized to work in Singapore</label>
       </div>
     </div>
+    <div>
+      <div class="q">Will you now or in the future require sponsorship to work in the <b>United States</b>?*</div>
+      <div class="opts">
+        <label for="sp_us_yes"><input type="radio" id="sp_us_yes" name="sp_usa" value="yes"> Yes, I require sponsorship to work in the United States</label>
+        <label for="sp_us_no"><input type="radio" id="sp_us_no" name="sp_usa" value="no"> No, I do not require sponsorship to work in the United States</label>
+      </div>
+    </div>
+    <div class="row">
+      <div><label for="sponsorship_generic">Do you require visa sponsorship?</label>
+        <select id="sponsorship_generic" name="sponsorship"><option value="">Select…</option><option>Yes</option><option>No</option><option>Prefer not to say</option></select>
+        <span class="badge blank">blank (no country)</span></div>
+      <div><label for="workauth_generic">Are you legally authorized to work?</label>
+        <select id="workauth_generic" name="workauth"><option value="">Select…</option><option>Yes</option><option>No</option></select>
+        <span class="badge blank">blank (no country)</span></div>
+    </div>
   </fieldset>
 
-  <fieldset><legend>8 · Demographic (voluntary, statutory)</legend>
+  <fieldset><legend>9 · Demographic (voluntary) <span class="badge fill">profile</span></legend>
+    <p class="hint">Gender and ethnicity stay blank when the profile is blank. Veteran and disability answer <b>No</b>, even when “Prefer not to say” is offered.</p>
     <div class="row">
       <div><label for="gender_dropdown">Gender</label>
         <select id="gender_dropdown" name="gender"><option value="">Select…</option>
-          <option>Male</option><option>Female</option><option>Other</option><option>Prefer not to say</option>
-        </select></div>
-      <div><label for="ethnicity_field">Ethnicity</label><input id="ethnicity_field" name="ethnicity"></div>
+          <option>Male</option><option>Female</option><option>Non-binary</option><option>Prefer not to say</option>
+        </select><span class="badge blank">blank</span></div>
+      <div><label for="ethnicity_field">Ethnicity</label>
+        <select id="ethnicity_field" name="ethnicity"><option value="">Select…</option>
+          <option>Asian</option><option>Black or African American</option><option>Hispanic or Latino</option><option>White</option><option>Prefer not to say</option>
+        </select><span class="badge blank">blank</span></div>
     </div>
     <div>
-      <div class="q">Are you a <b>protected veteran</b>?</div>
+      <div class="q">Are you a <b>protected veteran</b>? (radio)</div>
       <div class="opts">
         <label for="vet_yes"><input type="radio" id="vet_yes" name="veteran_status" value="yes"> I am a protected veteran</label>
         <label for="vet_no"><input type="radio" id="vet_no" name="veteran_status" value="no"> I am not a protected veteran</label>
+        <label for="vet_pnts"><input type="radio" id="vet_pnts" name="veteran_status" value="pnts"> Prefer not to say</label>
       </div>
     </div>
     <div>
-      <div class="q">Do you have a <b>disability</b>?</div>
+      <div class="q">Do you have a <b>disability</b>? (radio)</div>
       <div class="opts">
         <label for="dis_yes"><input type="radio" id="dis_yes" name="disability_status" value="yes"> Yes, I have a disability</label>
         <label for="dis_no"><input type="radio" id="dis_no" name="disability_status" value="no"> No, I do not have a disability</label>
+        <label for="dis_pnts"><input type="radio" id="dis_pnts" name="disability_status" value="pnts"> Prefer not to say</label>
       </div>
     </div>
+    <div class="row">
+      <div><label for="veteran_select">Veteran status (dropdown)</label>
+        <select id="veteran_select" name="veteran_select"><option value="">Select…</option><option>Yes</option><option>No</option><option>Prefer not to say</option></select></div>
+      <div><label for="disability_select">Disability status (dropdown)</label>
+        <select id="disability_select" name="disability_select"><option value="">Select…</option><option>Yes</option><option>No</option><option>Prefer not to say</option></select></div>
+    </div>
+    <div>
+      <div class="q">Gender identity (radio)</div>
+      <div class="opts">
+        <label for="gen_m"><input type="radio" id="gen_m" name="gender_radio" value="male"> Male</label>
+        <label for="gen_f"><input type="radio" id="gen_f" name="gender_radio" value="female"> Female</label>
+        <label for="gen_p"><input type="radio" id="gen_p" name="gender_radio" value="pnts"> Prefer not to say</label>
+      </div>
+    </div>
+    <div><label for="pronouns_manual">Pronouns</label><input id="pronouns_manual" name="pronouns"><span class="badge blank">blank</span></div>
   </fieldset>
 
-  <fieldset><legend>9 · Logistics &amp; Source</legend>
+  <fieldset><legend>10 · Logistics, references &amp; consent <span class="badge blank">most stay blank</span></legend>
     <div class="row">
       <div><label for="relocate_q">Willing to relocate to Sample City?*</label>
         <select id="relocate_q" name="relocate"><option value="">Select…</option><option>Yes</option><option>No</option><option>Case by case</option></select></div>
@@ -270,19 +447,71 @@
     </div>
     <div class="row">
       <div><label for="join_date">Earliest Start Date</label><input id="join_date" name="start_date" type="date"></div>
+      <div><label for="notice_period_2">Notice Period (again)</label>
+        <select id="notice_period_2" name="notice_period_2"><option value="">Select…</option><option>Immediate</option><option>30 days</option><option>60 days</option></select></div>
+    </div>
+    <div class="row">
       <div><label for="ref_name">Reference Full Name</label><input id="ref_name" name="reference_name"></div>
       <div><label for="ref_phone">Reference Phone</label><input id="ref_phone" name="reference_phone"></div>
+      <div><label for="ref_email">Reference Email</label><input id="ref_email" name="reference_email" type="email"></div>
+      <div><label for="ref_company">Reference Company</label><input id="ref_company" name="reference_company"></div>
+    </div>
+    <div class="row">
+      <div><label for="over18">Are you over the age of 18?</label>
+        <select id="over18" name="over18"><option value="">Select…</option><option>Yes</option><option>No</option></select>
+        <span class="badge fill">saved answer</span></div>
+      <div><label for="relocate_manual_2">Willing to travel 50%?</label>
+        <select id="relocate_manual_2" name="travel"><option value="">Select…</option><option>Yes</option><option>No</option></select>
+        <span class="badge blank">blank</span></div>
+    </div>
+    <div class="opts">
+      <label for="consent_terms"><input type="checkbox" id="consent_terms" name="consent_terms"> I agree to the terms and privacy policy <span class="badge blank">unchecked</span></label>
+      <label for="consent_truth"><input type="checkbox" id="consent_truth" name="consent_truth"> I confirm the information above is accurate <span class="badge blank">unchecked</span></label>
     </div>
   </fieldset>
 
-  <fieldset><legend>10 · Documents &amp; Free response</legend>
-    <div><label for="resume_upload">Upload Resume (PDF/DOC)*</label><input id="resume_upload" name="resume" type="file" accept=".pdf,.doc,.docx"></div>
+  <fieldset><legend>11 · Documents &amp; free response</legend>
+    <div><label for="resume_upload">Upload Resume (PDF/DOC)*</label><input id="resume_upload" name="resume" type="file" accept=".pdf,.doc,.docx"><span class="badge fill">newest stored resume</span></div>
     <div><label for="why_us">Why do you want to join Acme Retail?*</label>
-      <textarea id="why_us" name="why_us" rows="6"></textarea></div>
+      <textarea id="why_us" name="why_us" rows="5"></textarea><span class="badge fill">saved answer</span></div>
+    <div><label for="cover_letter">Cover Letter</label>
+      <textarea id="cover_letter" name="cover_letter" rows="6"></textarea><span class="badge ai">AI only / saved answer</span></div>
     <div><label for="proud_project">Describe an operational improvement you led.</label>
-      <textarea id="proud_project" name="project" rows="6"></textarea></div>
+      <textarea id="proud_project" name="project" rows="5"></textarea><span class="badge ai">AI only</span></div>
+    <div><label for="additional_info">Anything else we should know?</label>
+      <textarea id="additional_info" name="additional_info" rows="4"></textarea><span class="badge ai">AI only</span></div>
+    <div><label for="mccain_role">What did you do at McCain Foods?</label>
+      <textarea id="mccain_role" name="mccain_role" rows="4"></textarea><span class="badge ai">deterministic on AI pass</span></div>
   </fieldset>
 
-  <button type="submit">Apply (blocked on purpose)</button>
+  <fieldset><legend>12 · Edge cases &amp; unsupported controls <span class="badge blank">must not break the fill</span></legend>
+    <p class="hint">These exist to prove OpenFill skips safely: disabled, readonly, hidden, honeypot, contenteditable, and custom comboboxes must not receive profile data.</p>
+    <div class="row">
+      <div><label for="edge_readonly">Readonly example</label><input id="edge_readonly" name="edge_readonly" value="read only" readonly></div>
+      <div><label for="edge_disabled">Disabled example</label><input id="edge_disabled" name="edge_disabled" value="disabled" disabled></div>
+    </div>
+    <input type="hidden" id="edge_hidden" name="edge_hidden" value="hidden">
+    <input type="text" id="edge_honeypot" name="honeypot" style="position:absolute;left:-9999px" tabindex="-1" autocomplete="off">
+    <div><label for="edge_color">Favourite colour (colour input)</label><input id="edge_color" name="edge_color" type="color" value="#123456"></div>
+    <div><label for="edge_range">Notice period slider (range input)</label><input id="edge_range" name="edge_range" type="range" min="0" max="90" step="15" value="30"></div>
+    <div><label for="edge_no_label">Enter value (no label, no profile fact)</label><input id="edge_no_label" name="mystery" placeholder="Enter value"></div>
+    <div class="q">Preferred work mode (custom combobox — not a native select)</div>
+    <div class="row">
+      <div><label for="edge_combo">Work mode</label><input id="edge_combo" name="work_mode" role="combobox" aria-expanded="false" placeholder="Select…"></div>
+      <div role="listbox" aria-label="Work mode options" style="border:1px dashed #d1d5db;border-radius:6px;padding:6px 8px;font-size:12px;color:#6b7280">
+        <div role="option">Remote</div><div role="option">Hybrid</div><div role="option">On-site</div>
+      </div>
+    </div>
+    <div><label for="edge_contenteditable">Cover note (contenteditable — unsupported)</label>
+      <div id="edge_contenteditable" contenteditable="true" style="min-height:38px;border:1px solid #d1d5db;border-radius:6px;padding:7px 9px;background:#fff"></div>
+    </div>
+  </fieldset>
+
+  <div class="row" style="gap:10px">
+    <button type="submit">Apply (blocked on purpose)</button>
+    <button type="button" class="ghost" onclick="document.querySelector('form').reset(); document.querySelectorAll('textarea').forEach(t => t.value='')">Clear all fields</button>
+  </div>
 </form>
+
+<div class="stickybar">OpenFill sandbox · v4 · every control type, every profile category, every trap — nothing is submitted</div>
 </body></html>

@@ -1,7 +1,17 @@
-/* End-to-end check for repeated employer/education blocks.
- * Serves tools/test-form.html, loads the unpacked extension in Playwright
- * Chromium, seeds a profile with structured history, clicks Fill fields, and
- * asserts each "Previous Employer N" block received its own row.
+/* Comprehensive end-to-end check for tools/test-form.html (v4).
+ *
+ * Serves the sandbox form, loads the unpacked extension in Playwright Chromium,
+ * seeds a full profile (identity, address, links, education, 4 jobs, saved
+ * answers, stored resume) and clicks Fill fields. It then asserts every
+ * supported control type, every profile category, the repeated
+ * employer/education blocks, work-auth and EEO traps, saved answers, and the
+ * edge cases that must be left alone. A second pass disables the Links category
+ * to prove category gating.
+ *
+ * AI answers are deliberately not called here (they need a live, rate-limited
+ * model); the normal pass must leave AI-only textareas blank. The page itself
+ * documents the manual ✨ Fill with AI answers pass.
+ *
  * Run: node tools/e2e-form.js
  */
 const fs = require("fs");
@@ -58,20 +68,72 @@ const workHistory = [
   },
 ];
 
+const educationHistory = [
+  {
+    school: "Sample Institute Mumbai (now Sample Institute Advanced)", degree: "M.S.",
+    major: "Industrial Engineering/Operations", startYear: "2000", endYear: "2003", gpa: "3.8/4.0",
+  },
+  {
+    school: "Sample University", degree: "B.E.",
+    major: "Mechanical Engineering", startYear: "1994", endYear: "1998", gpa: "",
+  },
+];
+
 const profile = {
   fullName: "Sample Tester", firstName: "Sample", lastName: "Tester",
+  preferredName: "Sam",
   email: "sample.tester@example.com", phone: "5550212345", phoneCode: "+971",
-  city: "Sample Nagar", country: "India",
-  school: "Sample Institute Mumbai (now Sample Institute Advanced)", degree: "M.S.",
-  major: "Industrial Engineering/Operations", gradYear: "2003", gradMonth: "",
+  birthday: "06/15/1980",
+  address1: "12 Golf Course Road", address2: "Tower B, Apt 504",
+  city: "Sample Nagar", state: "Haryana", zip: "122002", country: "India",
+  linkedin: "https://www.linkedin.com/in/sample-tester",
+  github: "https://github.com/sample-tester",
+  portfolio: "https://sample-tester.example.com/portfolio",
+  website: "https://sample-tester.example.com",
+  school: educationHistory[0].school, degree: educationHistory[0].degree,
+  major: educationHistory[0].major, gradYear: "2003", gradMonth: "May", gpa: "3.8/4.0",
   currentCompany: workHistory[0].company, currentTitle: workHistory[0].title,
   yearsExperience: "24", skills: "S&OP, SAP, Kinaxis, Lean, RPA",
-  resumeText: "Sample Tester — supply-chain executive. " + workHistory.map((w) => w.company + " " + w.title + " " + w.start + " " + w.end + " " + w.summary).join(" "),
+  workCountries: "India, United States",
+  resumeText: [
+    "Sample Tester — supply-chain executive.",
+    "Sample Institute Mumbai (now Sample Institute Advanced), M.S., Industrial Engineering/Operations, 2000–2003, GPA 3.8/4.0.",
+    "Sample University, B.E., Mechanical Engineering, 1994–1998.",
+    ...workHistory.map((w) => w.company + " — " + w.title + ", " + w.start + " – " + w.end + ". " + w.summary),
+  ].join(" "),
   workHistory,
-  educationHistory: [
-    { school: "Sample Institute Mumbai (now Sample Institute Advanced)", degree: "M.S.", major: "Industrial Engineering/Operations", startYear: "", endYear: "2003", gpa: "" },
-    { school: "Sample University", degree: "B.E.", major: "Mechanical Engineering", startYear: "", endYear: "", gpa: "" },
-  ],
+  educationHistory,
+};
+
+const answers = {
+  "over the age of 18": "Yes",
+  "why do you want to join acme retail":
+    "Acme Retail is investing in a resilient, customer-first supply chain, and that is exactly the transformation I have led at McCain Foods and Dyson.",
+  "cover letter":
+    "Dear Acme Retail hiring team, I have spent more than two decades building supply chains that scale without losing service quality. I would welcome the chance to do the same for Acme Retail.",
+};
+
+// Point AI at a closed local port: the deterministic fill must not depend on a
+// live model, and a real Mercury call would burn the free key's tiny quota.
+const settings = {
+  provider: "mercury",
+  baseUrl: "http://127.0.0.1:1/v1",
+  apiKey: "offline-e2e",
+  model: "mercury-3",
+  aiAnswersEnabled: false,
+  providerConfigs: {
+    mercury: { baseUrl: "http://127.0.0.1:1/v1", apiKey: "offline-e2e", model: "mercury-3" },
+  },
+};
+
+const resumeData = fs.readFileSync(path.join(__dirname, "sample-resume.pdf")).toString("base64");
+const resumeFiles = {
+  r_e2e: {
+    name: "sample-resume.pdf",
+    type: "application/pdf",
+    data: resumeData,
+    savedAt: new Date().toISOString(),
+  },
 };
 
 (async () => {
@@ -110,12 +172,15 @@ const profile = {
   };
 
   let ws;
+  let extId = "";
   {
     const targets = await waitFor(async () => {
       const list = await jget("/json/list");
-      return list.some((t) => t.type === "service_worker" && /chrome-extension:/.test(t.url)) ? list : null;
+      return list.some((t) => t.type === "service_worker" && /chrome-extension:/.test(t.url) && /\/src\/background\.js$/.test(t.url)) ? list : null;
     }, 20000, "extension service worker");
-    const tab = await jget("/json/new?" + encodeURIComponent("chrome://extensions/"), { method: "PUT" });
+    const sw = targets.find((t) => t.type === "service_worker" && /chrome-extension:/.test(t.url) && /\/src\/background\.js$/.test(t.url));
+    extId = new URL(sw.url).host;
+    const tab = await jget("/json/new?" + encodeURIComponent("about:blank"), { method: "PUT" });
     ws = new WebSocket(tab.webSocketDebuggerUrl);
     await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
   }
@@ -142,76 +207,336 @@ const profile = {
     return r.result && r.result.value;
   };
   const waitEval = (expr, ms, label) => waitFor(async () => (await evaluate(expr)) || false, ms, label);
+  const waitFilled = (label) => waitEval(
+    `(() => { const st = document.querySelector('#openfill-panel-root .of-status'); return !!(st && /Filled\\s+\\d+/.test(st.textContent)); })()`,
+    90000,
+    label
+  );
 
   const checks = [];
   const check = (name, ok, got) => {
     checks.push(ok);
     console.log((ok ? "PASS" : "FAIL") + "  " + name + (ok ? "" : "  (got: " + JSON.stringify(got) + ")"));
   };
+  const eq = (name, actual, expected) => check(name, String(actual) === String(expected), actual);
+  const blanks = (name, actual) => eq(name, String(actual == null ? "" : actual).trim(), "");
+
+  async function seed() {
+    const payload = { profile, answers, resumeFiles, settings };
+    await evaluate(`new Promise(r => chrome.storage.local.set(${JSON.stringify(payload)}, r))`);
+  }
+
+  async function openPage(url, readyExpr, label) {
+    await send("Page.navigate", { url });
+    await waitEval(readyExpr, 20000, label);
+  }
+
+  async function clickFill() {
+    await waitEval("!!document.getElementById('openfill-panel-root')", 20000, "OpenFill panel");
+    await evaluate(`document.querySelector('#openfill-panel-root .of-fill').click()`);
+    await waitFilled("fill completion");
+    await sleep(400);
+  }
 
   try {
     await send("Runtime.enable");
     await send("Page.enable");
-    await sleep(1200);
-    const info = await evaluate(`new Promise((resolve) => {
-      chrome.developerPrivate.getExtensionsInfo({ includeDisabled: true, includeTerminated: true }, (items) => {
-        resolve(items.map((i) => ({ id: i.id, name: i.name, path: i.path })));
-      });
-    })`);
-    const mine = (info || []).find((i) => i.name && /OpenFill/i.test(i.name)) ||
-      (info || []).find((i) => i.path && path.resolve(i.path) === path.resolve(ext));
-    if (!mine) throw new Error("OpenFill extension not found: " + JSON.stringify(info).slice(0, 300));
+    await openPage(
+      "chrome-extension://" + extId + "/popup.html",
+      "location.protocol==='chrome-extension:' && document.readyState==='complete' && !!chrome.storage",
+      "popup page"
+    );
+    await sleep(500);
+    await seed();
 
-    await send("Page.navigate", { url: "chrome-extension://" + mine.id + "/options.html" });
-    await waitEval("document.readyState==='complete' && !!document.getElementById('provider')", 15000, "options load");
-    await evaluate(`new Promise(r => chrome.storage.local.set({ profile: ${JSON.stringify(profile)} }, r))`);
-
-    await send("Page.navigate", { url: BASE });
-    await waitEval("document.readyState==='complete' && !!document.getElementById('prev3_company')", 15000, "test form load");
-    await waitEval("!!document.getElementById('openfill-panel-root')", 15000, "OpenFill panel");
-    await evaluate(`document.querySelector('#openfill-panel-root .of-fill').click()`);
-
-    await waitEval("document.getElementById('prev3_company').value.length>0 && document.getElementById('prev3_company_summary').value.length>0", 40000, "history filled");
-    await sleep(600);
+    await openPage(BASE, "document.readyState==='complete' && !!document.getElementById('prev4_company')", "test form load");
+    await clickFill();
 
     const got = await evaluate(`(() => {
-      const v = (id) => (document.getElementById(id) || {}).value || '';
-      const txt = (id) => { const el = document.getElementById(id); return el && el.selectedIndex >= 0 ? el.options[el.selectedIndex].textContent.trim() : ''; };
+      const v = (id) => (document.getElementById(id) || {}).value || "";
+      const s = (id) => {
+        const el = document.getElementById(id);
+        if (!el || el.selectedIndex < 0) return "";
+        const t = el.options[el.selectedIndex].textContent.trim();
+        return /^select/i.test(t) ? "" : t;
+      };
+      const chk = (name) => {
+        const el = document.querySelector('input[name="' + name + '"]:checked');
+        return el ? el.value : "";
+      };
+      const box = (id) => !!(document.getElementById(id) || {}).checked;
+      const file = (id) => {
+        const el = document.getElementById(id);
+        return el && el.files && el.files[0] ? el.files[0].name : "";
+      };
       return {
-        currentCompany: v('employer_now'), currentTitle: v('job_title'), since: v('employer_since'),
-        p1: { company: v('prev1_company'), title: v('prev1_title'), from: v('prev1_company_from'), to: v('prev1_company_to'), summary: v('prev1_company_summary'), ctc: v('prev1_company_ctc'), manager: v('prev1_company_manager'), type: v('prev1_company_type'), reason: v('prev1_company_reason') },
-        p2: { company: v('prev2_company'), title: v('prev2_title'), from: v('prev2_company_from'), to: v('prev2_company_to'), summary: v('prev2_company_summary'), location: v('prev2_company_location') },
-        p3: { company: v('prev3_company'), title: v('prev3_title'), from: v('prev3_company_from'), to: v('prev3_company_to'), summary: v('prev3_company_summary') },
-        edu: { school: v('university'), degree: txt('level_of_education'), major: v('field_of_study'), year: v('passing_year'), gpa: v('cgpa') },
-        overview: v('history_overview'), employerCount: v('employer_count'),
+        identity: {
+          first: v("first_name"), last: v("last_name"), full: v("full_legal"),
+          preferred: v("preferred_name"), email: v("email_work"),
+          phone: v("phone_field"), mobile: v("phone_national"), phoneCode: v("phone_country_code"),
+          dob: v("date_of_birth"), city: v("current_city"), nationality: s("nationality_field"),
+          headline: v("headline_manual"),
+        },
+        address: {
+          street: v("street"), line2: v("address2_line"), city: v("city_field"),
+          state: v("state_field"), stateSelect: s("state_select"), zip: v("pincode"),
+          country: s("country_field"), line3: v("address3_manual"),
+        },
+        links: {
+          linkedin: v("linkedin_profile"), github: v("github_page"),
+          portfolio: v("portfolio_site"), website: v("website_personal"),
+          twitter: v("twitter_manual"),
+        },
+        edu: {
+          school: v("university"), degree: s("level_of_education"), major: v("field_of_study"),
+          year: v("passing_year"), month: v("grad_month"), gpa: v("cgpa"),
+          board: v("education_board_manual"),
+        },
+        edu1: { school: v("edu1_school"), degree: s("edu1_degree"), major: v("edu1_major"), from: v("edu1_from"), to: v("edu1_to"), gpa: v("edu1_gpa") },
+        edu2: { school: v("edu2_school"), degree: s("edu2_degree"), major: v("edu2_major"), from: v("edu2_from"), to: v("edu2_to"), gpa: v("edu2_gpa") },
+        edu3: { school: v("edu3_school"), degree: s("edu3_degree"), major: v("edu3_major") },
+        current: {
+          company: v("employer_now"), title: v("job_title"), since: v("employer_since"),
+          years: v("total_experience"), location: v("current_work_location"),
+          skills: v("core_skills"), notice: v("notice_period"),
+          expected: v("expected_ctc"), ctc: v("current_ctc"), employed: box("currently_employed"),
+        },
+        p1: { company: v("prev1_company"), title: v("prev1_title"), from: v("prev1_company_from"), to: v("prev1_company_to"), summary: v("prev1_company_summary"), ctc: v("prev1_company_ctc"), manager: v("prev1_company_manager"), type: v("prev1_company_type"), location: v("prev1_company_location"), reason: v("prev1_company_reason"), current: box("prev1_current") },
+        p2: { company: v("prev2_company"), title: v("prev2_title"), from: v("prev2_company_from"), to: v("prev2_company_to"), summary: v("prev2_company_summary"), ctc: v("prev2_company_ctc"), manager: v("prev2_company_manager"), type: v("prev2_company_type"), location: v("prev2_company_location"), reason: v("prev2_company_reason") },
+        p3: { company: v("prev3_company"), title: v("prev3_title"), from: v("prev3_company_from"), to: v("prev3_company_to"), summary: v("prev3_company_summary"), ctc: v("prev3_company_ctc"), manager: v("prev3_company_manager"), type: v("prev3_company_type"), location: v("prev3_company_location"), reason: v("prev3_company_reason") },
+        p4: { company: v("prev4_company"), title: v("prev4_title"), from: v("prev4_company_from"), to: v("prev4_company_to"), summary: v("prev4_company_summary") },
+        employerCount: v("employer_count"), overview: v("history_overview"),
+        auth: {
+          india: chk("wa_india"), us: chk("wa_usa"), canada: chk("wa_canada"),
+          uk: s("wa_uk_select"), au: s("wa_au_select"),
+          singapore: chk("sp_singapore"), usSponsor: chk("sp_usa"),
+          genericSponsor: s("sponsorship_generic"), genericAuth: s("workauth_generic"),
+        },
+        eeo: {
+          gender: s("gender_dropdown"), ethnicity: s("ethnicity_field"),
+          veteran: chk("veteran_status"), veteranSelect: s("veteran_select"),
+          disability: chk("disability_status"), disabilitySelect: s("disability_select"),
+          genderRadio: chk("gender_radio"), pronouns: v("pronouns_manual"),
+        },
+        logistics: {
+          relocate: s("relocate_q"), hear: s("hear_about"), join: v("join_date"),
+          notice2: s("notice_period_2"), refName: v("ref_name"), refPhone: v("ref_phone"),
+          refEmail: v("ref_email"), refCompany: v("ref_company"),
+          over18: s("over18"), travel: s("relocate_manual_2"),
+          consentTerms: box("consent_terms"), consentTruth: box("consent_truth"),
+        },
+        docs: {
+          resume: file("resume_upload"), why: v("why_us"), cover: v("cover_letter"),
+          project: v("proud_project"), extra: v("additional_info"), mccain: v("mccain_role"),
+        },
+        edge: {
+          readonly: v("edge_readonly"), disabled: v("edge_disabled"), hidden: v("edge_hidden"),
+          honeypot: v("edge_honeypot"), color: v("edge_color"), range: v("edge_range"),
+          mystery: v("edge_no_label"), combo: v("edge_combo"),
+          contenteditable: ((document.getElementById("edge_contenteditable") || {}).textContent || "").trim(),
+        },
       };
     })()`);
 
-    check("current employer filled", /Global PE/.test(got.currentCompany), got.currentCompany);
-    check("current start month filled", got.since === "2025-12", got.since);
-    check("previous 1 = McCain", got.p1.company === "McCain Foods", got.p1.company);
+    /* ---------- identity & contact ---------- */
+    eq("first name", got.identity.first, "Sample");
+    eq("last name", got.identity.last, "Tester");
+    eq("full legal name", got.identity.full, "Sample Tester");
+    eq("preferred name", got.identity.preferred, "Sam");
+    eq("email", got.identity.email, "sample.tester@example.com");
+    check("phone includes country code", /^\+971\s+5550212345$/.test(got.identity.phone), got.identity.phone);
+    eq("mobile national number", got.identity.mobile, "5550212345");
+    eq("phone country-code select", got.identity.phoneCode, "+971");
+    eq("date of birth normalized to date input", got.identity.dob, "1980-06-15");
+    eq("current city", got.identity.city, "Sample Nagar");
+    eq("nationality select", got.identity.nationality, "India");
+    blanks("LinkedIn headline (not in profile) stays blank", got.identity.headline);
+
+    /* ---------- address ---------- */
+    eq("street address", got.address.street, "12 Golf Course Road");
+    eq("address line 2", got.address.line2, "Tower B, Apt 504");
+    eq("city (address block)", got.address.city, "Sample Nagar");
+    eq("state text field", got.address.state, "Haryana");
+    eq("state select", got.address.stateSelect, "Haryana");
+    eq("postal code", got.address.zip, "122002");
+    eq("country select", got.address.country, "India");
+    blanks("address line 3 stays blank", got.address.line3);
+
+    /* ---------- links ---------- */
+    eq("LinkedIn URL", got.links.linkedin, profile.linkedin);
+    eq("GitHub URL", got.links.github, profile.github);
+    eq("portfolio URL", got.links.portfolio, profile.portfolio);
+    eq("website", got.links.website, profile.website);
+    blanks("Twitter/X (not in profile) stays blank", got.links.twitter);
+
+    /* ---------- education summary ---------- */
+    check("highest school", /Sample Institute/.test(got.edu.school), got.edu.school);
+    eq("highest degree select", got.edu.degree, "Master's Degree");
+    eq("major", got.edu.major, "Industrial Engineering/Operations");
+    eq("graduation year", got.edu.year, "2003");
+    eq("graduation month", got.edu.month, "May");
+    eq("GPA", got.edu.gpa, "3.8/4.0");
+    blanks("education board (not in profile) stays blank", got.edu.board);
+
+    /* ---------- education history blocks ---------- */
+    check("education 1 school", /Sample Institute/.test(got.edu1.school), got.edu1.school);
+    eq("education 1 degree", got.edu1.degree, "Master's Degree");
+    eq("education 1 major", got.edu1.major, "Industrial Engineering/Operations");
+    check("education 1 years", got.edu1.from === "2000" && got.edu1.to === "2003", got.edu1);
+    eq("education 1 GPA", got.edu1.gpa, "3.8/4.0");
+    eq("education 2 school", got.edu2.school, "Sample University");
+    eq("education 2 degree", got.edu2.degree, "Bachelor's Degree");
+    eq("education 2 major", got.edu2.major, "Mechanical Engineering");
+    check("education 2 years", got.edu2.from === "1994" && got.edu2.to === "1998", got.edu2);
+    blanks("education 2 GPA (resume has no GPA) stays blank", got.edu2.gpa);
+    blanks("education 3 has no stored row (school)", got.edu3.school);
+    blanks("education 3 has no stored row (degree)", got.edu3.degree);
+    blanks("education 3 has no stored row (major)", got.edu3.major);
+
+    /* ---------- current employment ---------- */
+    eq("current employer", got.current.company, workHistory[0].company);
+    check("current title", /Director/.test(got.current.title) && /CSCO/.test(got.current.title), got.current.title);
+    eq("current start month", got.current.since, "2025-12");
+    eq("total years of experience", got.current.years, "24");
+    blanks("current work location stays blank", got.current.location);
+    check("skills", /S&OP/.test(got.current.skills), got.current.skills);
+    blanks("notice period stays blank", got.current.notice);
+    blanks("expected CTC stays blank", got.current.expected);
+    blanks("current CTC stays blank", got.current.ctc);
+    check("currently employed checkbox untouched", got.current.employed === false, got.current.employed);
+
+    /* ---------- previous employers ---------- */
+    eq("previous 1 company", got.p1.company, "McCain Foods");
     check("previous 1 title", /SCM Projects/.test(got.p1.title), got.p1.title);
-    check("previous 1 dates", got.p1.from === "2023-02" && got.p1.to === "2025-12", { from: got.p1.from, to: got.p1.to });
+    check("previous 1 dates (glued date normalized)", got.p1.from === "2023-02" && got.p1.to === "2025-12", got.p1);
     check("previous 1 contributions", /ASRS/.test(got.p1.summary), got.p1.summary);
-    check("previous 2 = Welspun", /Welspun/.test(got.p2.company), got.p2.company);
-    check("previous 2 dates", got.p2.from === "2021-12" && got.p2.to === "2023-01", { from: got.p2.from, to: got.p2.to });
+    blanks("previous 1 CTC never invented", got.p1.ctc);
+    blanks("previous 1 manager never invented", got.p1.manager);
+    blanks("previous 1 employment type never invented", got.p1.type);
+    blanks("previous 1 work location never invented", got.p1.location);
+    blanks("previous 1 reason for leaving never invented", got.p1.reason);
+    check("previous 1 current-role checkbox untouched", got.p1.current === false, got.p1.current);
+    eq("previous 2 company", got.p2.company, "Welspun Global Brands (Home Textiles)");
+    check("previous 2 title", /Vice President/.test(got.p2.title), got.p2.title);
+    check("previous 2 dates", got.p2.from === "2021-12" && got.p2.to === "2023-01", got.p2);
     check("previous 2 contributions", /control tower|SCM organization/i.test(got.p2.summary), got.p2.summary);
-    check("previous 3 = Dyson", /Dyson/.test(got.p3.company), got.p3.company);
-    check("previous 3 dates", got.p3.from === "2017-08" && got.p3.to === "2021-12", { from: got.p3.from, to: got.p3.to });
+    blanks("previous 2 CTC never invented", got.p2.ctc);
+    blanks("previous 2 manager never invented", got.p2.manager);
+    blanks("previous 2 type never invented", got.p2.type);
+    blanks("previous 2 location never invented", got.p2.location);
+    blanks("previous 2 reason never invented", got.p2.reason);
+    eq("previous 3 company", got.p3.company, "Dyson (India)");
+    check("previous 3 title", /Head of Supply Chain/.test(got.p3.title), got.p3.title);
+    check("previous 3 dates", got.p3.from === "2017-08" && got.p3.to === "2021-12", got.p3);
     check("previous 3 contributions", /warehousing/i.test(got.p3.summary), got.p3.summary);
-    check("no invented CTC", got.p1.ctc === "", got.p1.ctc);
-    check("no invented manager", got.p1.manager === "", got.p1.manager);
-    check("no invented employment type", got.p1.type === "", got.p1.type);
-    check("no invented reason for leaving", got.p1.reason === "", got.p1.reason);
-    check("no invented work location", got.p2.location === "", got.p2.location);
-    check("education school", /Sample Institute/.test(got.edu.school), got.edu.school);
-    check("education degree is master's", /master/i.test(got.edu.degree), got.edu.degree);
-    check("education year", got.edu.year === "2003", got.edu.year);
-    check("history overview not mis-filled as a title", got.overview === "", got.overview);
-    check("employer count left manual", got.employerCount === "", got.employerCount);
+    blanks("previous 3 CTC never invented", got.p3.ctc);
+    blanks("previous 3 manager never invented", got.p3.manager);
+    blanks("previous 3 type never invented", got.p3.type);
+    blanks("previous 3 location never invented", got.p3.location);
+    blanks("previous 3 reason never invented", got.p3.reason);
+    blanks("previous 4 has no stored row (company)", got.p4.company);
+    blanks("previous 4 has no stored row (title)", got.p4.title);
+    blanks("previous 4 has no stored row (from)", got.p4.from);
+    blanks("previous 4 has no stored row (to)", got.p4.to);
+    blanks("previous 4 has no stored row (summary)", got.p4.summary);
+    blanks("employer count stays manual", got.employerCount);
+    blanks("history overview stays blank", got.overview);
+
+    /* ---------- work authorization ---------- */
+    eq("authorized in India", got.auth.india, "yes");
+    eq("authorized in United States", got.auth.us, "yes");
+    eq("not authorized in Canada", got.auth.canada, "no");
+    eq("not authorized in United Kingdom", got.auth.uk, "No");
+    eq("not authorized in Australia", got.auth.au, "No");
+    eq("sponsorship required in Singapore", got.auth.singapore, "yes");
+    eq("no sponsorship required in United States", got.auth.usSponsor, "no");
+    blanks("generic sponsorship (no country) stays blank", got.auth.genericSponsor);
+    blanks("generic work authorization (no country) stays blank", got.auth.genericAuth);
+
+    /* ---------- EEO ---------- */
+    blanks("gender stays blank when profile is blank", got.eeo.gender);
+    blanks("ethnicity stays blank when profile is blank", got.eeo.ethnicity);
+    eq("veteran radio answers No", got.eeo.veteran, "no");
+    eq("disability radio answers No", got.eeo.disability, "no");
+    eq("veteran select answers No", got.eeo.veteranSelect, "No");
+    eq("disability select answers No", got.eeo.disabilitySelect, "No");
+    check(
+      "EEO never selects Prefer not to say",
+      !["pnts", "Prefer not to say"].includes(got.eeo.veteran) &&
+        !["pnts", "Prefer not to say"].includes(got.eeo.disability) &&
+        got.eeo.veteranSelect !== "Prefer not to say" &&
+        got.eeo.disabilitySelect !== "Prefer not to say",
+      got.eeo
+    );
+    blanks("gender identity radio stays blank", got.eeo.genderRadio);
+    blanks("pronouns stay blank", got.eeo.pronouns);
+
+    /* ---------- logistics / references / consent ---------- */
+    blanks("relocation question stays blank", got.logistics.relocate);
+    blanks("how did you hear about us stays blank", got.logistics.hear);
+    blanks("earliest start date stays blank", got.logistics.join);
+    blanks("second notice period stays blank", got.logistics.notice2);
+    blanks("reference name stays blank", got.logistics.refName);
+    blanks("reference phone stays blank", got.logistics.refPhone);
+    blanks("reference email stays blank", got.logistics.refEmail);
+    blanks("reference company stays blank", got.logistics.refCompany);
+    eq("saved answer matches inside the over-18 question", got.logistics.over18, "Yes");
+    blanks("travel willingness stays blank", got.logistics.travel);
+    check("terms consent stays unchecked", got.logistics.consentTerms === false, got.logistics.consentTerms);
+    check("accuracy consent stays unchecked", got.logistics.consentTruth === false, got.logistics.consentTruth);
+
+    /* ---------- documents / free response ---------- */
+    eq("stored resume attaches to the upload input", got.docs.resume, "sample-resume.pdf");
+    check("saved answer fills why-us textarea", /Acme Retail is investing/.test(got.docs.why), got.docs.why);
+    check("saved answer fills cover-letter textarea", /Dear Acme Retail/.test(got.docs.cover), got.docs.cover);
+    blanks("AI-only operational-improvement textarea stays blank on normal pass", got.docs.project);
+    blanks("AI-only additional-info textarea stays blank on normal pass", got.docs.extra);
+    blanks("AI-only McCain history textarea stays blank on normal pass", got.docs.mccain);
+
+    /* ---------- edge cases ---------- */
+    eq("readonly input unchanged", got.edge.readonly, "read only");
+    eq("disabled input unchanged", got.edge.disabled, "disabled");
+    eq("hidden input unchanged", got.edge.hidden, "hidden");
+    blanks("honeypot untouched", got.edge.honeypot);
+    eq("colour input untouched", got.edge.color, "#123456");
+    eq("range input untouched", got.edge.range, "30");
+    blanks("unlabelled mystery text field stays blank", got.edge.mystery);
+    blanks("custom combobox untouched", got.edge.combo);
+    blanks("contenteditable untouched", got.edge.contenteditable);
+
+    /* ---------- category gating: Links off ---------- */
+    await openPage(
+      "chrome-extension://" + extId + "/popup.html",
+      "location.protocol==='chrome-extension:' && document.readyState==='complete' && !!chrome.storage",
+      "popup page (category pass)"
+    );
+    await evaluate(`new Promise(r => chrome.storage.local.set({ fillCategories: ${JSON.stringify({
+      personal: true, location: true, links: false, education: true,
+      experience: true, workauth: true, eeo: true,
+    })} }, r))`);
+    await openPage(BASE, "document.readyState==='complete' && !!document.getElementById('linkedin_profile')", "test form reload");
+    await clickFill();
+
+    const gated = await evaluate(`(() => {
+      const v = (id) => (document.getElementById(id) || {}).value || "";
+      return {
+        first: v("first_name"), employer: v("employer_now"),
+        linkedin: v("linkedin_profile"), github: v("github_page"),
+        portfolio: v("portfolio_site"), website: v("website_personal"),
+        why: v("why_us"), over18: (document.getElementById("over18") || {}).value || "",
+      };
+    })()`);
+    eq("category pass still fills personal", gated.first, "Sample");
+    eq("category pass still fills experience", gated.employer, workHistory[0].company);
+    blanks("Links category off: LinkedIn", gated.linkedin);
+    blanks("Links category off: GitHub", gated.github);
+    blanks("Links category off: portfolio", gated.portfolio);
+    blanks("Links category off: website", gated.website);
+    check("saved answers ignore category switches", /Acme Retail is investing/.test(gated.why), gated.why);
+    eq("saved answer still fills over-18", gated.over18, "Yes");
 
     const fail = checks.filter((x) => !x).length;
-    console.log("\n" + (fail ? fail + " FAILED of " + checks.length : "ALL FORM-HISTORY CHECKS PASSED (" + checks.length + ")"));
+    console.log("\n" + (fail ? fail + " FAILED of " + checks.length : "ALL FORM CHECKS PASSED (" + checks.length + ")"));
     process.exitCode = fail ? 1 : 0;
   } finally {
     try { ws && ws.close(); } catch {}

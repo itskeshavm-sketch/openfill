@@ -77,8 +77,16 @@ node tools/test-pdf.js            # PDF text extraction
 node tools/test-ziplite.js        # DOCX/ZIP extraction
 node tools/sim-mapping.js         # live mapping: A skip, B blank profile, C offline
 node tools/e2e-options.js         # real Chromium: provider switch, file import, save
-node tools/e2e-form.js            # real Chromium: previous-employer blocks fill from history
+node tools/e2e-form.js            # real Chromium: 143 checks across the full sandbox form
 ```
+
+`tools/test-form.html` is the localhost sandbox: run
+`node tools/serve-test.js` and open `http://localhost:8788`. It exercises every
+supported control type, profile category, repeated employer/education block,
+work-authorization and EEO rule, saved answer, AI-only textarea, and the edge
+cases OpenFill must leave alone. `tools/e2e-form.js` seeds a full profile to
+verify the deterministic pass; the AI-only textareas are documented for a
+separate manual **✨ Fill with AI answers** pass.
 
 `tools/e2e-options.js` uses Playwright's Chromium if present (branded Chrome 137+
 ignores `--load-extension`); set `CHROME=/path/to/chrome` to override.
