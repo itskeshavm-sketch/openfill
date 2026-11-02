@@ -15,71 +15,58 @@
 </style></head>
 <body>
 <h1>SAMPLE DEV</h1>
-<div class="contact">Operations Manager · Sample Nagar, India · +91 5550101234 · sample.dev@example.com · linkedin.com/in/sample-dev-ops</div>
+<div class="contact">Senior Software Engineer · Sample Town, India · +91 5550101234 · sample.dev@example.com · linkedin.com/in/sample-dev-swe · github.com/sample-dev</div>
 
 <h2>Summary</h2>
-<p>Operations professional with ~15 years across retail, e-commerce, quick-commerce and infrastructure in the Delhi NCR region. Started on the shop floor and progressed to managing an operations team of 18 across two sites, with a record of measurable cost and accuracy improvements.</p>
+<p>Software engineer with 10 years in GPU compute stacks and cloud infrastructure, spanning NVIDIA, AMD, Intel and Microsoft. Focus areas: performance optimization, driver and runtime systems, and large-scale distributed services on Linux.</p>
 
 <h2>Experience</h2>
 <table>
-  <tr><td><b>Operations Manager</b> — Gunjan Infra Pvt Ltd, Sample Nagar</td><td class="dates">Jul 2021 – Present</td></tr>
+  <tr><td><b>Senior Software Engineer, Azure Core Compute</b> — Microsoft, Sample Town</td><td class="dates">Aug 2023 – Present</td></tr>
 </table>
 <ul>
-  <li>Manage end-to-end site logistics for 3 ongoing residential projects (FY23 material spend ~28 Cr INR)</li>
-  <li>Reduced material idle time 22% by re-sequencing vendor delivery windows</li>
-  <li>Lead a team of 18 (storekeepers, dispatch, security liaison)</li>
+  <li>Cut VM live-migration p99 latency by 18% across three Azure regions by reworking the memory-copy pipeline</li>
+  <li>Sharded the team's nightly regression suite from 6 hours to 2.5; approach adopted by four sibling teams</li>
+  <li>On-call lead for a fleet of roughly 400k VMs; mentor for three engineers</li>
 </ul>
 
 <table>
-  <tr><td><b>Assistant Operations Manager</b> — Blinkit (Hyperlocal), Sample Nagar</td><td class="dates">Feb 2018 – Jun 2021</td></tr>
+  <tr><td><b>Staff Engineer, oneAPI Performance Libraries</b> — Intel, Sample Town</td><td class="dates">Apr 2021 – Jul 2023</td></tr>
 </table>
 <ul>
-  <li>Ran dark-store operations for 2 locations; peak throughput 1,900 orders/day</li>
-  <li>Introduced shift scorecard; picked accuracy improved from 96.1% to 99.0%</li>
-  <li>Employee of the Quarter, Blinkit GGN-04, 2019</li>
+  <li>Optimized MKL GEMM kernels by ~11% on 4th Gen Xeon through tiling and prefetch changes</li>
+  <li>Built a fuzzing harness that surfaced 23 library bugs before release gates</li>
+  <li>Integrated AMX instruction paths into oneMKL builds across Linux and Windows</li>
 </ul>
 
 <table>
-  <tr><td><b>Operations Associate</b> — Flipkart, Sample Nagar</td><td class="dates">Aug 2015 – Jan 2018</td></tr>
+  <tr><td><b>Senior Software Engineer, Radeon Software</b> — AMD, Sample City</td><td class="dates">Dec 2018 – Mar 2021</td></tr>
 </table>
 <ul>
-  <li>Inbound QC and putaway for electronics category; Diwali surge staffing lead</li>
+  <li>Fixed 40+ regressions in the Radeon display driver stack; owned the shader-compiler cache (30% fewer cache misses)</li>
+  <li>Built the CI performance-tracking rig used by the Sample City driver team for release signoff</li>
 </ul>
 
 <table>
-  <tr><td><b>Sales Executive</b> — BizConnect Solutions, Delhi</td><td class="dates">Jan 2013 – Jul 2015</td></tr>
+  <tr><td><b>Software Engineer, GPU Systems</b> — NVIDIA, Sample City</td><td class="dates">Jul 2016 – Nov 2018</td></tr>
 </table>
 <ul>
-  <li>B2B telecom accessories accounts; 118% of quota FY15</li>
-</ul>
-
-<table>
-  <tr><td><b>Customer Associate</b> — Spenser's Retail, Sample Nagar</td><td class="dates">Oct 2011 – Dec 2012</td></tr>
-</table>
-<ul>
-  <li>Front-end billing, inventory tagging, festive-season restocks</li>
-</ul>
-
-<table>
-  <tr><td><b>Crew Member</b> — McDonald's (Connaught Plaza Restaurants), Sample Nagar</td><td class="dates">Jul 2010 – Aug 2011</td></tr>
-</table>
-<ul>
-  <li>First job out of college: grill/fry line, drive-thru window, closing shifts</li>
-  <li>Certified in food-safety hygiene module; trained 4 new crew on the grill line</li>
+  <li>CUDA kernel and driver-level tooling; improved customer inference stack throughput by ~9%</li>
+  <li>Built an internal telemetry dashboard for multi-GPU nodes used by T4 and A100 teams</li>
 </ul>
 
 <h2>Education</h2>
 <table>
-  <tr><td><b>B.Com (Bachelor of Commerce)</b> — Delhi University</td><td class="dates">May 2010</td></tr>
+  <tr><td><b>B.Tech, Computer Science</b> — National Institute of Technology, Sample City (NIT Sample)</td><td class="dates">May 2016</td></tr>
 </table>
-<ul><li>GPA 7.5/10 · Commerce major</li></ul>
+<ul><li>GPA 8.7/10</li></ul>
 
 <h2>Skills</h2>
-<p>Inventory Management · Supply Coordination · Vendor Negotiation · Google Sheets · Team Leadership · Basic SQL</p>
+<p>C++ · CUDA · ROCm · Python · Performance Optimization · Distributed Systems · Linux · Git</p>
 
 <h2>Additional</h2>
 <ul>
   <li>Languages: Hindi (native), English (professional)</li>
-  <li>Willing to relocate anywhere in India; open to overseas roles with visa sponsorship</li>
+  <li>Open to relocation within India (Sample City preferred); open to overseas roles requiring visa sponsorship</li>
 </ul>
 </body></html>

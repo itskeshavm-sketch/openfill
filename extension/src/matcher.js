@@ -18,6 +18,15 @@
       const label = u.norm(d.label);
       let key = null, conf = 0.0;
 
+      // Fields about OTHER people (references, managers) or contextual data
+      // (previous employers) must never be answered with the candidate's
+      // own identity values. Skip before alias matching — the main pass's
+      // generic aliases ("name", "company") would otherwise match.
+      if (/reporting manager|manager name|supervisor|reference|referr|emergency contact|hiring manager|recruiter|referred by|previous employer|prior employer|employment history/.test(label)) {
+        results.push({ ...d, profileKey: null, confidence: 0, manualHint: "person-specific" });
+        continue;
+      }
+
       if (label) {
         // longest alias that matches exact or as substring with boundaries
         for (const [alias, k] of aliases) {
@@ -47,7 +56,9 @@
         if (d.kind === "email") { key = "email"; conf = 0.9; }
         else if (d.kind === "tel") { key = "phone"; conf = 0.9; }
         else if (d.kind === "url") { key = /linkedin/i.test(d.label) ? "linkedin" : "website"; conf = 0.5; }
-        else if (d.kind === "date" || /date/i.test(d.label)) { key = "birthday"; conf = 0.5; }
+        // NOTE: no generic "any date -> birthday" guess. Forms have plenty of
+        // non-DOB dates (start date, availability, graduation). Those stay
+        // unmatched (manual) instead of silently receiving the birth date.
       }
       // relevancy gates
       if (!key && !label) conf = 0;

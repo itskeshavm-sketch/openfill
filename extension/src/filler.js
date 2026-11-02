@@ -145,6 +145,13 @@
   // values: { profileKey: value }
   async function fillFields(fields, values, { humanType = true, categories = null, answers = null, profile = {} } = {}) {
     const report = [];
+    // One profile value may fill only ONE field per page — real forms repeat
+    // labels ("Company Name" × prev-employer blocks, "Phone", "Reference
+    // Phone"). First field in DOM order wins; later duplicates stay manual.
+    // Derived per-question values (work-auth, sponsorship, phone code) are
+    // allowed on multiple fields by design.
+    const MANY_ALLOWED = new Set(["workAuth", "sponsorship", "phoneCode"]);
+    const usedKeys = new Set();
     for (const d of fields) {
       let value = undefined;
       let source = "profile";
@@ -157,8 +164,13 @@
       } else if (d.profileKey === "sponsorship") {
         value = deriveSponsorshipValue(d, profile);
         source = "sponsorship";
-      } else if (d.profileKey && values[d.profileKey] != null) value = normalizeValue(d, values[d.profileKey]);
-      else if (answers) {
+      } else if (d.profileKey && values[d.profileKey] != null) {
+        if (usedKeys.has(d.profileKey) && !MANY_ALLOWED.has(d.profileKey)) {
+          report.push({ index: d.index, label: d.label, profileKey: d.profileKey, status: "manual", reason: "duplicate-mapping" });
+          continue;
+        }
+        value = normalizeValue(d, values[d.profileKey]);
+      } else if (answers) {
         // ratelimit AI answers: only filled when panel marks them
         const al = (answers || {})[u.norm(d.label)];
         if (al != null) {
@@ -184,6 +196,7 @@
         continue;
       }
       const res = await fillField(d, value, { humanType });
+      if (d.profileKey) usedKeys.add(d.profileKey);
       report.push({ index: d.index, label: d.label, profileKey: d.profileKey, value: String(value).slice(0, 60), status: res.status, reason: res.reason, source });
     }
     return report;
