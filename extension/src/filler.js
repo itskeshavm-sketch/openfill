@@ -186,7 +186,12 @@
     for (const d of fields) {
       let value = undefined;
       let source = "profile";
-      if (d.profileKey === "phone") {
+      if (d.historyValue != null && String(d.historyValue).trim()) {
+        // One-off value for this repeated block (Previous Employer 2, Education
+        // 2, …). Always wins over the profile key the generic matcher guessed.
+        value = String(d.historyValue);
+        source = d.historySource || "history";
+      } else if (d.profileKey === "phone") {
         value = phoneVariant(d, profile);
         source = value && value.indexOf("+") === 0 ? "phone-with-code" : "profile";
       } else if (d.profileKey === "workAuth") {
@@ -221,8 +226,8 @@
           source = "saved-answer";
         }
       }
-      const cat = d.profileKey ? (CFG_FIELD_CAT()[d.profileKey] || "personal") : null;
-      const allowed = d.profileKey ? (!categories || categories[cat] !== false) : false;
+      const cat = d.historyValue != null ? (d.historyCat || "experience") : (d.profileKey ? (CFG_FIELD_CAT()[d.profileKey] || "personal") : null);
+      const allowed = d.historyValue != null ? (!categories || categories[cat] !== false) : (d.profileKey ? (!categories || categories[cat] !== false) : false);
       if (!value || !allowed) {
         if (d.kind === "file" && values.__resume) {
           // attach resume when allowed

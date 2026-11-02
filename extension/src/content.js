@@ -53,6 +53,13 @@
         fields = fields.map((f) => (f.profileKey ? f : llm.find((l) => l.index === f.index) || f));
       } catch {}
 
+      // Repeated "Previous Employer N" / "Education N" blocks: give each field
+      // its own row from the structured history instead of leaving duplicates
+      // to the one-value-per-page guard.
+      try {
+        window.__OF.historyFill.plan(fields, profile);
+      } catch {}
+
       if (window === window.top) {
         window.__OF.panel.showFillStart(fields);
       }
@@ -129,13 +136,20 @@
       .filter((e) => e && (e.company || e.title) && String(e.summary || "").trim());
     if (!hist.length) return 0;
     let filled = 0;
+    let genericUsed = false;
     for (const f of fields) {
       if (f.kind !== "textarea" || f.profileKey) continue;
+      if (f.historyValue != null) continue; // section planner already owns it
       if (String((f.el && f.el.value) || "").trim()) continue;
       const q = [f.label, f.placeholder].filter(Boolean).join(" ");
       if (!HISTORY_Q.test(q)) continue;
       const nq = u.norm(q);
-      const entry = hist.find((e) => e.company && nq.includes(u.norm(e.company))) || hist[0];
+      const named = hist.find((e) => e.company && nq.includes(u.norm(e.company)));
+      // A generic "what did you do?" belongs to the newest role; only fill one
+      // such box so repeated sections are not all given the same answer.
+      const entry = named || (genericUsed ? null : hist[0]);
+      if (!entry) continue;
+      if (!named) genericUsed = true;
       const head = [entry.title, entry.company].filter(Boolean).join(" at ");
       const text = (head ? head + ": " : "") + String(entry.summary).trim();
       await window.__OF.filler.fillField(f, text, { humanType: false });
@@ -148,6 +162,7 @@
     return fillFromHistory(fields, profile).then(() => {
       const questions = fields
         .filter((f) => (f.kind === "textarea" && !f.profileKey) || (f.profileKey === null && f.kind === "textarea"))
+        .filter((f) => f.historyValue == null)
         .filter((f) => (f.el.value || "") === "")
         .slice(0, 6);
       if (!questions.length) return aiQueue;

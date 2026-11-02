@@ -35,7 +35,10 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
   work + education history** do it. AI rows are grounded against the resume:
   invented employers/schools/degrees are dropped and unstated dates, GPAs or
   summaries are left blank. Re-imports only fill blank fields and append new
-  rows, never overwrite what you edited.
+  rows, never overwrite what you edited. On application forms, repeated
+  **Previous Employer / Education** blocks are filled from the matching row
+  (company, title, dates, contributions); fields the resume does not state
+  (CTC, reporting manager, reason for leaving) stay blank.
 - 📌 **Local application tracker**: detects submissions ("thank you" screens),
   records company/role/URL/provider, dashboard + CSV/JSON export.
 - 🔒 **Privacy**: everything lives in `chrome.storage.local`. The only network
@@ -74,6 +77,7 @@ node tools/test-pdf.js            # PDF text extraction
 node tools/test-ziplite.js        # DOCX/ZIP extraction
 node tools/sim-mapping.js         # live mapping: A skip, B blank profile, C offline
 node tools/e2e-options.js         # real Chromium: provider switch, file import, save
+node tools/e2e-form.js            # real Chromium: previous-employer blocks fill from history
 ```
 
 `tools/e2e-options.js` uses Playwright's Chromium if present (branded Chrome 137+
@@ -100,6 +104,7 @@ extension/
     parser.js          — form parsing + label discovery
     parseResume.js     — layout repair + deterministic resume → profile parser
     history.js         — work/education history grounding, keys and sanitizers
+    historyFill.js     — fills repeated Previous Employer / Education blocks
     mapCore.js         — shared AI mapping pipeline (options page + Node sim)
     zipLite.js         — local PDF/DOCX/ZIP text extraction
     matcher.js         — deterministic + LLM field mapping
