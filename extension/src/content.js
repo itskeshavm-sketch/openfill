@@ -54,9 +54,21 @@
         window.__OF.panel.showFillStart(fields);
       }
 
-      // AI answers for long questions when asked
+      // AI answers for long questions when asked — only when there is real
+      // context to draw from, never invented whole-cloth.
       if (withAI && settings.aiAnswersEnabled !== false) {
-        await generateAnswers(fields, profile, provider);
+        const haveContext =
+          (profile.resumeText || "").trim() ||
+          (profile.skills || "").trim() ||
+          (profile.currentTitle || "").trim() ||
+          (profile.currentCompany || "").trim();
+        if (!haveContext && window === window.top) {
+          window.__OF.panel.setStatus(
+            "⚠️ Nothing to base AI answers on yet — <b>add your resume text / role in Settings</b> first."
+          );
+        } else {
+          await generateAnswers(fields, profile, provider);
+        }
       }
 
       const values = {};

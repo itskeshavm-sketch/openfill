@@ -5,7 +5,7 @@
   const u = window.__OF.util;
   const le = u.le;
 
-  const panel = { mount, showFillStart, showFillReport, notifyTracked };
+  const panel = { mount, showFillStart, showFillReport, notifyTracked, setStatus };
   let root = null;
   let collapsed = true;
 
@@ -103,6 +103,12 @@
     if (!root) return;
     const st = root.querySelector(".of-status");
     st.textContent = "Filling " + (fields && fields.length ? fields.length + " fields…" : "fields…");
+  }
+
+  function setStatus(html) {
+    if (!root) return;
+    const st = root.querySelector(".of-status");
+    if (st) st.innerHTML = html;
   }
 
   function showFillReport(report) {

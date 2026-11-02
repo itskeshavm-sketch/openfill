@@ -3,10 +3,19 @@
  * base URL the user configures. */
 "use strict";
 
+// Local pre-wired key (src/secrets.js, gitignored). Optional — normal BYOK flow
+// via the options page still takes precedence once the user saves settings.
+try {
+  importScripts("src/secrets.js");
+} catch {
+  /* secrets.js not present (public build) — first-run setup via options page */
+}
+const LB_SECRETS = (typeof self !== "undefined" && self.__OF_SECRETS) || {};
+
 const DEFAULTS = {
-  baseUrl: "https://api.cline.bot/api/v1",
-  model: "nvidia/nemotron-3.5-super-vl:free",
-  apiKey: "",
+  baseUrl: LB_SECRETS.baseUrl || "https://api.cline.bot/api/v1",
+  model: LB_SECRETS.model || "nvidia/nemotron-3.5-super-vl:free",
+  apiKey: LB_SECRETS.apiKey || "",
   aiAnswersEnabled: true,
   allowNonFree: false,
 };
@@ -180,6 +189,20 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 /* ---------- context menu: track job ---------- */
 
 chrome.runtime.onInstalled.addListener(() => {
+  // Seed locally-stored settings with the pre-wired key so the popup/connection
+  // status reflect it immediately; user-saved settings always win afterwards.
+  chrome.storage.local.get("settings", ({ settings }) => {
+    const s = settings || {};
+    if (!s.apiKey && LB_SECRETS.apiKey) {
+      chrome.storage.local.set({
+        settings: Object.assign({}, DEFAULTS, s, {
+          apiKey: LB_SECRETS.apiKey,
+          baseUrl: s.baseUrl || LB_SECRETS.baseUrl || DEFAULTS.baseUrl,
+          model: s.model || LB_SECRETS.model || DEFAULTS.model,
+        }),
+      });
+    }
+  });
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({ id: "of-track", title: "Track this job in OpenFill", contexts: ["link"], documentUrlPatterns: ["http://*/*", "https://*/*"] });
     chrome.contextMenus.create({ id: "of-fill", title: "Autofill with OpenFill", contexts: ["all"], documentUrlPatterns: ["http://*/*", "https://*/*"] });

@@ -51,6 +51,7 @@
     {
       "matches": ["http://*/*", "https://*/*"],
       "js": [
+        "src/secrets.js",
         "src/util.js",
         "src/config.js",
         "src/sites.js",

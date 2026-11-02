@@ -2,3 +2,4 @@ node_modules/
 *.crx
 *.zip
 .DS_Store
+extension/src/secrets.js

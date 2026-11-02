@@ -3,7 +3,7 @@
 document.getElementById("dashboard").href = chrome.runtime.getURL("dashboard.html");
 document.getElementById("settings").href = chrome.runtime.getURL("options.html");
 
-chrome.storage.local.get("settings", ({ settings }) => {
+chrome.storage.local.get(["settings", "profile"], ({ settings, profile }) => {
   const s = settings || {};
   const hasKey = !!s.apiKey;
   document.getElementById("dot").classList.toggle("ok", hasKey);
@@ -12,7 +12,15 @@ chrome.storage.local.get("settings", ({ settings }) => {
   } else {
     document.getElementById("notice").textContent = "Model: " + (s.model || "default");
   }
+  // first-run banner until the user has entered basic info
+  const p = profile || {};
+  if (!p.firstName && !p.email && !p.phone) {
+    document.getElementById("firstRun").style.display = "block";
+  }
 });
+document.getElementById("goProfile").onclick = () => {
+  chrome.runtime.openOptionsPage();
+};
 
 async function activeTab() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
