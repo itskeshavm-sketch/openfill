@@ -37,8 +37,10 @@
     <label for="model">Model (free models, fetched automatically)</label>
     <select id="model" style="width:100%"></select>
     <div class="row" style="margin-top:10px">
+      <button id="testModels" class="alt">Test AI models</button>
       <span id="connStatus" class="status">Selected model is saved automatically.</span>
     </div>
+    <div id="testResults" class="hint" style="white-space:pre-wrap;margin-top:6px"></div>
     <div class="hint">Your API key is built into this local build (see <code>src/secrets.js</code>).</div>
   </div>
 
@@ -78,6 +80,7 @@
   </div>
 
   <script src="src/zipLite.js"></script>
+  <script src="src/mapCore.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

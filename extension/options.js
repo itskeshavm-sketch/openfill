@@ -54,6 +54,51 @@ function status(el, text, ok) {
   el.className = "status " + (ok === true ? "ok" : ok === false ? "err" : "");
 }
 
+/* ---------- 1b. Live model test — direct fetch, NOT via the service worker ---
+ * Proves the gateway/key/network in-page. If these are green but mapping still
+ * fails, the problem is in the SW path; if red, it's the gateway. */
+$("testModels").onclick = async () => {
+  const out = $("testResults"), btn = $("testModels");
+  if (btn.disabled) return;
+  btn.disabled = true;
+  const lines = [];
+  const render = () => (out.textContent = lines.join("\n"));
+  const s = await chrome.runtime.sendMessage({ type: "getSettings" }).catch(() => null);
+  const base = ((s && s.baseUrl) || "https://api.cline.bot/api/v1").replace(/\/+$/, "");
+  const key = (s && s.apiKey) || "";
+  const models = [...new Set([$("model").value, ...FREE_CHOICES])].filter(Boolean);
+  lines.push("Gateway: " + base + (key ? " · key present ✓" : " · NO KEY ✗"));
+  for (const m of models) {
+    lines.push("⏳ " + m + " …"); render();
+    const t0 = performance.now();
+    try {
+      const r = await fetch(base + "/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
+        body: JSON.stringify({
+          model: m,
+          messages: [{ role: "user", content: "Reply with exactly: PONG" }],
+          temperature: 0,
+          max_tokens: 60,
+        }),
+      });
+      const txt = await r.text();
+      let j = null; try { j = JSON.parse(txt); } catch {}
+      const inner = j && j.data ? j.data : j;
+      const ch = inner && inner.choices && inner.choices[0];
+      const content = ch && ch.message && String(ch.message.content || "").trim();
+      const secs = ((performance.now() - t0) / 1000).toFixed(1);
+      if (j && j.error) throw new Error(String(j.error.message || JSON.stringify(j.error)).slice(0, 120));
+      if (!r.ok) throw new Error("HTTP " + r.status + " " + txt.slice(0, 80));
+      if (!content) throw new Error("HTTP " + r.status + " but model returned empty content");
+      lines[lines.length - 1] = "✓ " + m + " — " + secs + "s — " + content.slice(0, 24).replace(/\s+/g, " "); render();
+    } catch (e) {
+      lines[lines.length - 1] = "✗ " + m + " — " + String(e && e.message ? e.message : e).slice(0, 120); render();
+    }
+  }
+  btn.disabled = false;
+};
+
 /* ---------- 2. Profile ---------- */
 const PROFILE_FIELDS_JSON = [
   ["firstName", "First Name"], ["lastName", "Last Name"], ["fullName", "Full Name"],
@@ -228,8 +273,8 @@ $("resumeFile").onchange = async (e) => {
   // go last because the gateway advertises ids its own upstream can't serve.
   const curated = [
     "cohere/north-mini-code:free",
-    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
     "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", // flaky on big prompts — last
   ].filter((m) => m !== savedModel);
   let live = [];
   try {
@@ -238,90 +283,44 @@ $("resumeFile").onchange = async (e) => {
   } catch {}
   const alternates = curated.concat(live.filter((id) => !curated.includes(id))).slice(0, 4);
 
-  // small line-aligned chunks, ≤12k chars total mapped
-  const pieces = [];
-  {
-    const CHUNK = 2000, MAX = 6;
-    let i = 0;
-    while (i < master.length && pieces.length < MAX) {
-      let end = Math.min(i + CHUNK, master.length);
-      if (end < master.length) { const nl = master.lastIndexOf("\n", end); if (nl > i + CHUNK * 0.5) end = nl; }
-      pieces.push(master.slice(i, end));
-      i = end;
-    }
-  }
+  // The whole pipeline lives in src/mapCore.js so Node simulation exercises
+  // the EXACT same chunking, ladder, and success rules as this page.
+  const mc = window.__OF && window.__OF.mapCore;
+  if (!mc) { st.textContent = "Mapping module missing — reload the extension (chrome://extensions ↻) and retry."; return; }
 
-  const SYSTEM =
-    "You place resume facts into job-application profile fields. Return ONLY compact JSON, no prose: {\"updates\":[{\"key\":\"<field key>\",\"value\":\"<short plain string>\"}]}. " +
-    "Field keys and meanings: " + keys.map(([k, label]) => k + " = " + label).join("; ") + ". " +
-    "Rules: use ONLY facts stated in the text; omit keys the text does not clearly support; keep an existing value unless the text contradicts it; split names correctly (first/middle/last); " +
-    "never invent employers, degrees, dates, numbers or certifications. At most 10 updates; each value under 120 chars.";
+  const callLLM = (model, messages, maxTokens) =>
+    chrome.runtime.sendMessage({ type: "llmChat", model: model || undefined, messages, temperature: 0, maxTokens });
 
-  const updates = [];
-  let workedModel = null;
-  let lastErr = "no response from model";
-  let firstErr = "";
-  const tried = new Set();
-  const dead = new Set(); // models that cannot even be fetched this session
-  for (let pi = 0; pi < pieces.length; pi++) {
-    st.textContent = "AI mapping part " + (pi + 1) + "/" + pieces.length + " of the merged text… (" + updates.length + " field suggestion(s) so far)";
-    if (pieces[pi].length < 200) continue; // skip tiny leftover tails
-    // ladder: the model that worked last goes first, then the saved model,
-    // then curated + live alternate :free models (fetch-failed ones skipped)
-    const order = [];
-    if (workedModel) order.push(workedModel);
-    for (const m of [savedModel, ...alternates]) if (m && !order.includes(m) && !dead.has(m)) order.push(m);
-    for (const m of order) {
-      tried.add(m);
-      const override = m !== savedModel;
-      const r = await chrome.runtime.sendMessage({
-        type: "llmChat",
-        model: override ? m : undefined,
-        messages: [
-          { role: "system", content: SYSTEM },
-          { role: "user", content: "Current profile values (JSON): " + JSON.stringify(current) + "\n\nMERGED DOCUMENT — PART " + (pi + 1) + "/" + pieces.length + ":\n" + pieces[pi] },
-        ],
-        temperature: 0,
-        maxTokens: override ? 1400 : 1200,
-      });
-      if (!(r && r.ok && r.content)) {
-        lastErr = (r && r.error) || "no response from model";
-        if (!firstErr) firstErr = lastErr;
-        if (/fetch|network|abort|timeout|timed out|disconn|not found|inference request|unsupported|invalid model/i.test(lastErr)) dead.add(m); // reliably broken — stop offering it
-        continue;
-      }
-      const j = parseJsonLoose(r.content);
-      if (j && Array.isArray(j.updates) && j.updates.length) {
-        updates.push(...j.updates);
-        workedModel = m;
-        break;
-      }
-      lastErr = "model answered without mapping JSON";
-    }
-  }
+  const res = await mc.runMapping({
+    master,
+    current,
+    keys,
+    savedModel,
+    alternates,
+    callLLM,
+    onProgress: (txt) => { st.textContent = txt; },
+  });
 
   let applied = 0;
-  for (const u of updates) {
-    if (!u || !allowed.has(u.key) || u.value == null) continue;
-    const el = $("pf_" + u.key);
-    if (!el) continue;
-    const val = String(u.value).slice(0, 600).trim();
-    if (!val) continue;
-    el.value = val;
-    applied++;
-  }
+  const clean = mc.sanitizeUpdates(res.updates, allowed, (k, v) => {
+    const el = $("pf_" + k);
+    if (el) { el.value = v; applied++; }
+  });
+
   const mergedNote = "All duplicate lines across files were deleted; the merged master (" + master.length + " chars) is saved below.";
-  if (workedModel || applied) {
+  if (res.workedModel) {
     st.textContent =
       "✓ " + okNames.length + " file(s) merged, duplicates removed → " + master.length + " chars master text" +
-      " · mapped via " + (workedModel || savedModel) +
-      (applied ? " · AI pre-filled " + applied + " field(s) — review the changed inputs, then click Save profile." : " · no field changes suggested — review and Save profile.") +
-      (updates.length > applied ? " (a few suggestions skipped: unknown/empty)" : "");
+      " · mapped via " + res.workedModel +
+      (applied
+        ? " · AI pre-filled " + applied + " field(s) — review the changed inputs, then click Save profile."
+        : " · model answered ✓ — no NEW profile fields needed (your profile already covers these facts). Review and Save profile if needed.") +
+      (res.updates.length > clean.length ? " (" + (res.updates.length - clean.length) + " suggestion(s) skipped: unknown/empty key)" : "");
   } else {
-    const errDetail = firstErr && firstErr !== lastErr ? firstErr + " → then: " + lastErr : lastErr;
+    const errDetail = res.firstErr && res.firstErr !== res.lastErr ? res.firstErr + " → then: " + res.lastErr : res.lastErr;
     st.textContent =
       mergedNote +
-      " — but AI mapping failed with " + tried.size + " model(s) tried" + (tried.size ? " [" + Array.from(tried).slice(0, 4).join(", ") + "]" : "") + ": " + errDetail +
+      " — but AI mapping failed with " + res.tried.length + " model(s) tried" + (res.tried.length ? " [" + res.tried.slice(0, 4).join(", ") + "]" : "") + ": " + errDetail +
       ". You can still Save profile and Fill-with-AI on real forms (answers are grounded in this text) — or retry; empty responses are often transient.";
   }
 };
