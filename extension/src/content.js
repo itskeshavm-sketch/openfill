@@ -77,6 +77,7 @@
         humanType: true,
         categories: fillCategories || {},
         answers: normalizeAnswers(answers),
+        profile,
       });
 
       // resume context note: file inputs are marked manual — panel shows hint

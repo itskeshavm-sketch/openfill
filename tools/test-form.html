@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>OpenFill Test Application — Acme Robotics (fake)</title>
+<style>
+  body { font: 14px/1.5 -apple-system,'Segoe UI',Roboto,sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; color: #1f2937 }
+  h1 { font-size: 18px } .hint { color:#6b7280; font-size: 12.5px }
+  form { display: grid; gap: 12px } label { display: block; font-size: 12.5px; color:#374151; margin-bottom: 2px }
+  input, select, textarea { width: 100%; box-sizing: border-box; padding: 7px 9px; border: 1px solid #d1d5db; border-radius: 6px; font: inherit }
+  fieldset { border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px } legend { font-size: 12px; color: #6b7280 }
+  button { padding: 10px 18px; border: 0; border-radius: 8px; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer }
+</style></head>
+<body>
+<h1>Job Application — Senior Robotics Intern ( fiction, do not submit anywhere real )</h1>
+<p class="hint">Serve this locally and test OpenFill. Every field type the extension supports is here. Nothing is sent anywhere — form action is blocked.</p>
+<form onsubmit="event.preventDefault(); alert('Nothing was sent. This is a local test form.');">
+  <fieldset><legend>Personal</legend>
+    <div><label for="first_name">First Name*</label><input id="first_name" name="first_name" required></div>
+    <div><label for="last_name">Last Name*</label><input id="last_name" name="last_name" required></div>
+    <div><label for="full_name">Full Legal Name</label><input id="full_name" name="full_name"></div>
+    <div><label for="email">Email Address*</label><input id="email" name="email" type="email" required></div>
+    <div><label for="phone_number">Phone Number*</label><input id="phone_number" name="phone_number" type="tel" required></div>
+    <div><label for="dob">Date of Birth</label><input id="dob" name="dob" type="date"></div>
+  </fieldset>
+
+  <fieldset><legend>Location</legend>
+    <div><label for="street_address">Street Address</label><input id="street_address" name="street_address"></div>
+    <div><label for="city">City</label><input id="city" name="city"></div>
+    <div><label for="state">State / Province</label>
+      <select id="state" name="state">
+        <option value="">Select…</option>
+        <option value="OH">Ohio</option><option value="CA">California</option>
+        <option value="TX">Texas</option><option value="NY">New York</option>
+      </select></div>
+    <div><label for="postal_code">Postal Code</label><input id="postal_code" name="postal_code"></div>
+    <div><label for="country">Country / Region</label>
+      <select id="country" name="country">
+        <option value="">Select…</option>
+        <option value="US">United States of America</option>
+        <option value="IN">India</option><option value="GB">United Kingdom</option>
+        <option value="DE">Germany</option>
+      </select></div>
+  </fieldset>
+
+  <fieldset><legend>Links</legend>
+    <div><label for="linkedin_url">LinkedIn Profile</label><input id="linkedin_url" name="linkedin_url" type="url" placeholder="https://linkedin.com/in/…"></div>
+    <div><label for="github_url">GitHub URL</label><input id="github_url" name="github_url" type="url"></div>
+    <div><label for="portfolio_url">Portfolio Website</label><input id="portfolio_url" name="portfolio_url" type="url"></div>
+  </fieldset>
+
+  <fieldset><legend>Education</legend>
+    <div><label for="school_name">School / University</label><input id="school_name" name="school_name"></div>
+    <div><label for="degree">Highest Degree</label>
+      <select id="degree" name="degree"><option value="">Select…</option>
+        <option>Bachelor's Degree</option><option>Master's Degree</option><option>PhD</option><option>High School Diploma</option>
+      </select></div>
+    <div><label for="major">Major</label><input id="major" name="major"></div>
+    <div><label for="grad_year">Graduation Year</label><input id="grad_year" name="grad_year"></div>
+    <div><label for="gpa_score">GPA</label><input id="gpa_score" name="gpa_score"></div>
+  </fieldset>
+
+  <fieldset><legend>Experience</legend>
+    <div><label for="current_company">Current Company</label><input id="current_company" name="current_company"></div>
+    <div><label for="current_role">Current Title</label><input id="current_role" name="current_role"></div>
+    <div><label for="years_of_exp">Years of Experience</label><input id="years_of_exp" name="years_of_exp"></div>
+    <div><label for="skills_list">Skills (comma separated)</label><input id="skills_list" name="skills_list"></div>
+  </fieldset>
+
+  <fieldset><legend>Eligibility</legend>
+    <div>Are you legally authorized to work in this country? (radio group)
+      <div><input type="radio" id="wa_yes" name="work_auth" value="yes"><label for="wa_yes">Yes</label>
+           <input type="radio" id="wa_no" name="work_auth" value="no"><label for="wa_no">No</label></div></div>
+    <div>Will you require sponsorship? (radio group)
+      <div><input type="radio" id="sp_yes" name="sponsorship" value="yes"><label for="sp_yes">Yes</label>
+           <input type="radio" id="sp_no" name="sponsorship" value="no"><label for="sp_no">No</label></div></div>
+  </fieldset>
+
+  <fieldset><legend>Free response</legend>
+    <div><label for="question_why">Why do you want to work at Acme Robotics?</label>
+      <textarea id="question_why" name="why" rows="5"></textarea></div>
+    <div><label for="question_project">Describe a project you're proud of.</label>
+      <textarea id="question_project" name="project" rows="5"></textarea></div>
+  </fieldset>
+
+  <button type="submit">Submit (blocked on purpose)</button>
+</form>
+</body></html>

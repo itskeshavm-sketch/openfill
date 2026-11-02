@@ -121,12 +121,18 @@
   }
 
   // values: { profileKey: value }
-  async function fillFields(fields, values, { humanType = true, categories = null, answers = null } = {}) {
+  async function fillFields(fields, values, { humanType = true, categories = null, answers = null, profile = {} } = {}) {
     const report = [];
     for (const d of fields) {
       let value = undefined;
       let source = "profile";
-      if (d.profileKey && values[d.profileKey] != null) value = normalizeValue(d, values[d.profileKey]);
+      if (d.profileKey === "workAuth") {
+        value = deriveWorkAuthValue(d, profile);
+        source = "work-countries";
+      } else if (d.profileKey === "sponsorship") {
+        value = deriveSponsorshipValue(d, profile);
+        source = "sponsorship";
+      } else if (d.profileKey && values[d.profileKey] != null) value = normalizeValue(d, values[d.profileKey]);
       else if (answers) {
         // ratelimit AI answers: only filled when panel marks them
         const al = (answers || {})[u.norm(d.label)];
@@ -197,4 +203,71 @@
 
   const w = window.__OF || (window.__OF = {});
   w.filler = filler;
+
+  // ---- derived work-authorization values ------------------------------------
+  // s "countries I'm allowed to work in" list (e.g. "United States, India").
+  // When a form question names a country, Yes/No is derived per-country.
+  const COUNTRY_HINTS = {
+    "united states": ["united states", "usa", "u s", "america"],
+    "india": ["india"],
+    "united kingdom": ["united kingdom", "uk", "britain"],
+    "canada": ["canada"],
+    "germany": ["germany"],
+    "france": ["france"],
+    "australia": ["australia"],
+    "netherlands": ["netherlands"],
+    "ireland": ["ireland"],
+    "japan": ["japan"],
+    "singapore": ["singapore"],
+    "european union": ["european union", "eu", "europe"],
+  };
+
+  function mentionedCountry(qText) {
+    if (!qText) return null;
+    const s = u.norm(qText);
+    for (const [country, aliases] of Object.entries(COUNTRY_HINTS)) {
+      for (const a of aliases) if (s.includes(a)) return country;
+    }
+    return null;
+  }
+
+  function countriesInProfile(profile) {
+    return String((profile && profile.workCountries) || "")
+      .split(",")
+      .map((c) => u.norm(c))
+      .filter(Boolean);
+  }
+
+  function matchesCountry(listEntry, country) {
+    return listEntry === country || listEntry.includes(country) || country.includes(listEntry);
+  }
+
+  function deriveWorkAuthValue(d, profile) {
+    const mc = mentionedCountry(d.label) || mentionedCountry(d.placeholder);
+    const list = countriesInProfile(profile);
+    if (mc) {
+      return list.some((c) => matchesCountry(c, mc)) ? "Yes" : "No";
+    }
+    // No country named in the question — fall back to an explicit legacy value
+    const legacy = u.norm((profile && profile.workAuth) || "");
+    if (legacy === "yes" || legacy === "y") return "Yes";
+    if (legacy === "no" || legacy === "n") return "No";
+    return null; // genuinely ambiguous → stay blank (never invent)
+  }
+
+  function deriveSponsorshipValue(d, profile) {
+    const explicit = u.norm((profile && profile.sponsorship) || "");
+    if (explicit === "yes" || explicit === "y" || explicit === "true") return "Yes";
+    if (explicit === "no" || explicit === "n" || explicit === "false") return "No";
+    const mc = mentionedCountry(d.label) || mentionedCountry(d.placeholder);
+    if (mc) {
+      const list = countriesInProfile(profile);
+      return list.some((c) => matchesCountry(c, mc)) ? "No" : "Yes";
+    }
+    return null;
+  }
+
+  const w2 = window.__OF || (window.__OF = {});
+  w2.filler.deriveWorkAuth = deriveWorkAuthValue;
+  w2.filler.deriveSponsorship = deriveSponsorshipValue;
 })();

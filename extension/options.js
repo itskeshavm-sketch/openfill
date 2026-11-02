@@ -55,8 +55,8 @@ const PROFILE_FIELDS_JSON = [
   ["gradYear", "Graduation Year"], ["gradMonth", "Graduation Month"], ["gpa", "GPA"],
   ["currentCompany", "Current Company"], ["currentTitle", "Current Role"],
   ["yearsExperience", "Years of Experience"], ["skills", "Skills (comma-separated)"],
-  ["workAuth", "Authorized to work without sponsorship? (yes/no)"],
-  ["sponsorship", "Needs sponsorship? (yes/no)"],
+  ["workCountries", "Countries you're allowed to work in (comma-separated — e.g. United States, India)"],
+  ["sponsorship", "Needs sponsorship? (yes/no — leave blank and OpenFill answers per-country from the work-countries list)"],
   ["gender", "Gender"], ["ethnicity", "Ethnicity"], ["veteran", "Veteran status (yes/no)"], ["disability", "Disability status (yes/no)"],
 ];
 

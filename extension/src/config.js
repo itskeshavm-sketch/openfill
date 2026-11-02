@@ -78,7 +78,8 @@
     { key: "skills", label: "Skills", cat: "experience", type: "text" },
     { key: "resumeText", label: "Resume Text", cat: "experience", type: "textarea", internal: true },
     // Work authorization
-    { key: "workAuth", label: "Work Authorization", cat: "workauth", type: "bool" },
+    { key: "workCountries", label: "Countries Authorized to Work In", cat: "workauth", type: "text" },
+    { key: "workAuth", label: "Work Authorization (derived per-country)", cat: "workauth", type: "bool" },
     { key: "sponsorship", label: "Needs Sponsorship", cat: "workauth", type: "bool" },
     // EEO (empty by default; user opts in)
     { key: "gender", label: "Gender", cat: "eeo", type: "text" },
@@ -183,6 +184,10 @@
     "authorized to work": "workAuth",
     "work authorization": "workAuth",
     "legally authorized to work in this country": "workAuth",
+    "legally authorized to work": "workAuth",
+    "permitted to work": "workAuth",
+    "eligible to work": "workAuth",
+    "right to work": "workAuth",
     sponsorship: "sponsorship",
     "require sponsorship": "sponsorship",
     "will you now or in the future require sponsorship to work": "sponsorship",
