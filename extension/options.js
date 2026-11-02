@@ -131,8 +131,11 @@ $("resumeFile").onchange = async (e) => {
   const bytes = new Uint8Array(buf);
   const chunk = 0x8000;
   for (let i = 0; i < bytes.length; i += chunk) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
-  const r = await chrome.runtime.sendMessage({ type: "saveResumeFile", name: f.name, type: f.type, data: btoa(bin) });
-  $("resumeState").textContent = r && r.ok ? "Attached: " + f.name : "Attachment failed.";
+  chrome.runtime.sendMessage({ type: "saveResumeFile", name: f.name, type: f.type, data: btoa(bin) }, (r) => {
+    const lastErr = chrome.runtime.lastError ? chrome.runtime.lastError.message : "";
+    const reason = lastErr || (r && r.error) || (r ? "" : "no response from service worker");
+    $("resumeState").textContent = r && r.ok ? "Attached: " + f.name : "Attachment failed: " + (reason || "unknown").slice(0, 160);
+  });
 };
 
 /* ---------- 4. Saved answers ---------- */
