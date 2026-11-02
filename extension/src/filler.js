@@ -51,6 +51,20 @@
     el.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
+  // Degree equivalence classes — "B.Tech", "Bachelor of Commerce", "B.Sc"
+  // and "Bachelor's Degree" are all the same slot on an ATS dropdown.
+  function degreeClass(text) {
+    const s = u.norm(text);
+    if (!s) return null;
+    if (/phd|doctor/.test(s)) return "phd";
+    if (/m\.?tech|m\.?e\b|master|ms\b|msc|mba|post graduate|postgraduate/.test(s)) return "master";
+    if (/b\.?tech|b\.?e\b|b\.?sc|b\.?com|bachelor|bs\b|ba\b|under graduate|undergraduate/.test(s)) return "bachelor";
+    if (/high school|ged|secondary|12th|10th/.test(s)) return "hs";
+    if (/diploma/.test(s)) return "diploma";
+    if (/associate/.test(s)) return "associate";
+    return null;
+  }
+
   function selectBest(optionEls, targetText) {
     const t = u.norm(targetText);
     if (!t) return null;
@@ -60,6 +74,9 @@
     for (const o of optionEls) if (u.norm(o.text).startsWith(t) || t.startsWith(u.norm(o.text))) return o;
     // 3: contains
     for (const o of optionEls) if (u.norm(o.text).includes(t) || t.includes(u.norm(o.text))) return o;
+    // 4: equivalence class (degrees) — value phrasing differs per site
+    const tc = degreeClass(targetText);
+    if (tc) for (const o of optionEls) if (degreeClass(o.text) === tc || degreeClass(o.value) === tc) return o;
     return null;
   }
 
@@ -165,7 +182,10 @@
         value = deriveSponsorshipValue(d, profile);
         source = "sponsorship";
       } else if (d.profileKey && values[d.profileKey] != null) {
-        if (usedKeys.has(d.profileKey) && !MANY_ALLOWED.has(d.profileKey)) {
+        if (usedKeys.has(d.profileKey) && !MANY_ALLOWED.has(d.profileKey) && (d.confidence || 0) < 0.99) {
+          // Ambiguous/substring/AI mapping: a later duplicate stays manual.
+          // EXACT matches may legitimately re-use the value (separate "City"
+          // in the address block + "Current City" in personal info, etc.).
           report.push({ index: d.index, label: d.label, profileKey: d.profileKey, status: "manual", reason: "duplicate-mapping" });
           continue;
         }

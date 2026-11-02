@@ -126,17 +126,88 @@ $("importProfile").onchange = async (e) => {
 $("resumeFile").onchange = async (e) => {
   const f = e.target.files[0];
   if (!f) return;
+  const st = $("resumeState");
   const buf = await f.arrayBuffer();
-  let bin = "";
   const bytes = new Uint8Array(buf);
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
-  chrome.runtime.sendMessage({ type: "saveResumeFile", name: f.name, type: f.type, data: btoa(bin) }, (r) => {
-    const lastErr = chrome.runtime.lastError ? chrome.runtime.lastError.message : "";
-    const reason = lastErr || (r && r.error) || (r ? "" : "no response from service worker");
-    $("resumeState").textContent = r && r.ok ? "Attached: " + f.name : "Attachment failed: " + (reason || "unknown").slice(0, 160);
-  });
+
+  // 1) store the file itself — used to auto-attach on application file inputs
+  try {
+    let bin = "";
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    chrome.runtime.sendMessage({ type: "saveResumeFile", name: f.name, type: f.type, data: btoa(bin) }, () => void chrome.runtime.lastError); // attach state is reported below after extraction
+  } catch {}
+
+  // 2) extract resume text in-page (docx zip/deflate, legacy .doc scan, txt)
+  const zl = window.__OF && window.__OF.ziplite;
+  if (!zl) { st.textContent = "Extractor not loaded — resume file stored, text paste required."; return; }
+  const ex = zl.extract(f.name, bytes);
+  if (!ex.ok) { st.textContent = "File stored for attaching. " + (ex.msg || "Text extraction unavailable."); return; }
+  const text = (ex.text || "").trim();
+  if (text.length < 40) { st.textContent = "Extracted too little text (" + text.length + " chars) — paste resume text manually."; return; }
+  $("resumeText").value = text;
+  st.textContent = "Extracted via " + ex.how + " · " + text.length + " chars — asking AI where the values go…";
+
+  // 3) THE AI DECIDES WHERE EXTRACTED DATA LANDS — suggests updates for the
+  //    empty/conflicting profile inputs. Nothing writes to storage here: you
+  //    review the changed inputs and click "Save profile" yourself.
+  const keys = PROFILE_FIELDS_JSON.filter(([k]) => k !== "resumeText");
+  const current = {};
+  for (const [k] of keys) { const v = $("pf_" + k).value.trim(); if (v) current[k] = v; }
+  try {
+    const resp = await chrome.runtime.sendMessage({
+      type: "llmChat",
+      messages: [
+        {
+          role: "system",
+          content:
+            "You place resume facts into job-application profile fields. Return ONLY compact JSON, no prose: {\"updates\":[{\"key\":\"<field key>\",\"value\":\"<short plain string>\"}]}. " +
+            "Field keys and meanings: " + keys.map(([k, label]) => k + " = " + label).join("; ") + ". " +
+            "Rules: use ONLY facts stated in the resume; omit keys the resume does not clearly support; " +
+            "keep an existing value unless the resume contradicts it; split names correctly (first/middle/last); " +
+            "never invent employers, degrees, dates, numbers or certifications. Max 600 chars per value.",
+        },
+        {
+          role: "user",
+          content:
+            "Current profile values (JSON): " + JSON.stringify(current) +
+            "\n\nRESUME TEXT:\n" + text.slice(0, 6000),
+        },
+      ],
+      temperature: 0,
+      maxTokens: 900,
+    });
+    const content = resp && resp.ok ? resp.content : null;
+    if (!content) throw new Error((resp && resp.error) || "no response from model");
+    const j = parseJsonLoose(content);
+    const updates = (j && j.updates) || [];
+    let applied = 0;
+    const allowed = new Set(keys.map(([k]) => k));
+    for (const u of updates) {
+      if (!u || !allowed.has(u.key) || u.value == null) continue;
+      const el = $("pf_" + u.key);
+      if (!el) continue;
+      const val = String(u.value).slice(0, 600).trim();
+      if (!val) continue;
+      const before = el.value;
+      el.value = val;
+      applied++;
+    }
+    st.textContent = applied
+      ? "AI extracted " + text.length + " chars and filled " + applied + " field(s) from the resume — review the changed inputs, then click Save profile."
+      : "Text extracted (" + text.length + " chars). AI suggested no field changes — review and Save profile.";
+  } catch (err) {
+    st.textContent = "Text extracted (" + text.length + " chars). AI mapping failed: " + (err && err.message ? err.message : String(err)).slice(0, 140);
+  }
 };
+
+function parseJsonLoose(s) {
+  if (!s) return null;
+  try { return JSON.parse(s); } catch {}
+  const m = s.match(/\{[\s\S]*\}/);
+  if (m) { try { return JSON.parse(m[0]); } catch {} }
+  return null;
+}
 
 /* ---------- 4. Saved answers ---------- */
 function renderAnswers(obj) {

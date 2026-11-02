@@ -42,8 +42,11 @@
       provider = window.__OF.sites.detect();
       let fields = window.__OF.matcher.matchFields(scanned);
 
-      // deterministic-pass gaps -> optionally LLM mapping (text-like only)
-      const gap = fields.filter((f) => !f.profileKey && ["text", "email", "tel", "url", "select"].includes(f.kind));
+      // deterministic-pass gaps -> optionally LLM mapping (text-like only).
+      // Fields flagged manualHint (references, managers, previous employers)
+      // are excluded too — the LLM must not re-introduce identity leaks the
+      // guard removed.
+      const gap = fields.filter((f) => !f.profileKey && !f.manualHint && ["text", "email", "tel", "url", "select"].includes(f.kind));
       try {
         const matched = window.__OF.matcher.llmMatchFields(gap, provider);
         const llm = await matched; // await mapping result
