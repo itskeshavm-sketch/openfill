@@ -36,3 +36,25 @@ OpenFill defaults to `max_tokens: 900` for answers and low-but-safe values for m
 The key used for testing was pasted into a chat session; **rotate it** if it was
 yours. OpenFill stores keys in `chrome.storage.local` on-device and sends them only
 to the base URL you configure.
+
+## 2026-11-02 late update — request shape matters more than the model
+
+Live probes changed two assumptions:
+
+1. **Tiny prompts are healthy; big mapping prompts are not.** On the same minute,
+   `super-vl`, `cohere` and `nano` answered `PONG` in ~1s but returned
+   `500 "empty response content"` for the verbose 34-field schema (1,573 chars)
+   plus a 2,400-char chunk. With a **terse schema (~600 chars) + 1,200-char chunk +
+   700 output tokens**, all three returned real mapping JSON in **4–6s**.
+   `ultra` was the reverse: strong earlier, then `inference request failed`
+   upstream for hours. Conclusion: keep prompts small and use a ladder.
+2. **The import must not depend on the gateway.** OpenFill now runs a deterministic
+   parser first (`src/parseResume.js`): 20 fields from the test resume — name,
+   email, phone (+country code), LinkedIn/GitHub, city/country, degree, major,
+   school, graduation month/year, GPA, current employer/title, years, skills —
+   with **zero AI calls**. AI runs only when a core field is still blank, and
+   only on those blank keys. A full profile therefore skips AI entirely.
+
+Current probe (`tools/probe-quick.js`, tiny ping): `super-vl`, `cohere`, `nano`
+answer; `ultra` and 10 other advertised ids fail with `inference request failed`
+or `empty response content`. Always re-check before trusting a model id.

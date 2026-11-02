@@ -20,8 +20,11 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
 - 🧠 **AI answers** for long free-text questions, using any OpenAI-compatible
   endpoint. Defaults ship with **`:free` models only** (tested list in
   [`docs/MODELS.md`](docs/MODELS.md)).
-- 📄 **Resume attach**: pick your PDF/DOCX once; OpenFill stores it locally and
-  drops it into application file inputs.
+- 📄 **Resume import**: pick several PDF/DOCX/DOC/TXT resumes and cover letters at
+  once. Text is extracted locally (including subset-font PDFs via ToUnicode maps),
+  duplicate lines are merged into one master, and the newest resume auto-attaches
+  to application uploads. A deterministic parser fills core profile fields even
+  when every free AI model is down.
 - 📌 **Local application tracker**: detects submissions ("thank you" screens),
   records company/role/URL/provider, dashboard + CSV/JSON export.
 - 🔒 **Privacy**: everything lives in `chrome.storage.local`. The only network
@@ -32,10 +35,11 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
 1. Open `chrome://extensions`, enable **Developer mode**.
 2. **Load unpacked** → select the `extension/` folder.
 3. Click the puzzle piece → pin **OpenFill**.
-4. Open OpenFill **Settings** → paste your API key + pick a `:free` model → **Test connection**.
-5. Fill in your profile, attach your resume, then visit any job application
-   (e.g. pick any posting on a Greenhouse board) and press **Alt+Shift+F** or click
-   **⚡ Fill fields** in the floating panel.
+4. Open OpenFill **Settings** → pick a `:free` model → **Test AI models** (this
+   local build has its key pre-wired in `src/secrets.js`).
+5. Fill in your profile (or **Import JSON**), pick your resume files, then visit
+   any job application (e.g. pick any posting on a Greenhouse board) and press
+   **Alt+Shift+F** or click **⚡ Fill fields** in the floating panel.
 
 ## Defaults that respect your constraint
 

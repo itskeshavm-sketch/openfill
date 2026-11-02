@@ -61,6 +61,9 @@
         <label>Resume &amp; cover-letter files (pick MULTIPLE at once → merged into one master text; newest non-cover file auto-attaches to application uploads)</label>
         <input id="resumeFile" type="file" accept=".pdf,.doc,.docx,.txt,.md" multiple />
         <div id="resumeState" class="hint"></div>
+        <div class="row" style="margin-top:8px">
+          <button id="retryMapping" class="alt" style="display:none">🔁 Retry AI mapping</button>
+        </div>
       </div>
       <div>
         <label>Resume text (for AI answers context)</label>
@@ -80,6 +83,7 @@
   </div>
 
   <script src="src/zipLite.js"></script>
+  <script src="src/parseResume.js"></script>
   <script src="src/mapCore.js"></script>
   <script src="options.js"></script>
 </body>

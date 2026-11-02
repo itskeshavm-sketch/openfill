@@ -79,7 +79,7 @@ $("testModels").onclick = async () => {
           model: m,
           messages: [{ role: "user", content: "Reply with exactly: PONG" }],
           temperature: 0,
-          max_tokens: 60,
+          max_tokens: 256,
         }),
       });
       const txt = await r.text();
@@ -219,7 +219,10 @@ $("resumeFile").onchange = async (e) => {
   const seen = new Set();
   const lines = [];
   const okNames = [], badNames = [];
-  for (const g of got) {
+  // Resumes first, cover letters last: the master's TOP is what the AI reads,
+  // and profile facts (name/contact/education/current role) live on the resume.
+  const ordered = got.filter((g) => !g.cover).concat(got.filter((g) => g.cover));
+  for (const g of ordered) {
     if (g.err || !g.text || g.text.length < 40) badNames.push("⚠ " + g.name + (g.err ? " (" + g.err.slice(0, 80) + ")" : ""));
     else okNames.push(g.name + (g.cover ? " [cover letter]" : " [resume]"));
     for (const raw of (g.text || "").split(/\r?\n/)) {
@@ -233,7 +236,7 @@ $("resumeFile").onchange = async (e) => {
   let master = lines.join("\n").trim();
   if (master.length < 60) {
     $("resumeText").value = "";
-    st.textContent = "No readable text extracted from: " + badNames.join(" · ") + " — PDFs can't be text-extracted here; pick .docx/.doc/.txt files or paste the text below.";
+    st.textContent = "No readable text extracted from: " + badNames.join(" · ") + " — scanned/image-only PDFs need text pasted manually; try .docx/.doc/.txt or paste below.";
     return;
   }
   $("resumeText").value = master;
@@ -251,6 +254,7 @@ $("resumeFile").onchange = async (e) => {
       ],
       temperature: 0,
       maxTokens: 500,
+      timeoutMs: 12000, // optional cleanup must never delay the import for 45s
     });
     const j = parseJsonLoose(r && r.ok ? r.content : "");
     const kill = new Set(((j && j.remove) || []).slice(0, 25).map((x) => lineKey(String(x))));
@@ -263,18 +267,74 @@ $("resumeFile").onchange = async (e) => {
   //    model burns max_tokens on hidden reasoning. Small chunks per call keep
   //    reasoning short; if the saved model still returns empty, each call can
   //    override the model and retry on alternate :free models.
+  window.__OF_MASTER = master;
+  $("retryMapping").dataset.files = String(okNames.length);
+  await mapMasterIntoProfile(master, okNames.length, st);
+};
+
+/* Map the saved master resume text into profile fields. Kept separate from the
+ * file picker so the Retry button can re-run it WITHOUT re-picking files. */
+async function mapMasterIntoProfile(master, fileCount, st) {
+  const retryBtn = $("retryMapping");
+  retryBtn.style.display = "none"; // only offered again if this run fails
+
   const keys = PROFILE_FIELDS_JSON.filter(([k]) => k !== "resumeText");
   const allowed = new Set(keys.map(([k]) => k));
-  const current = {};
-  for (const [k] of keys) { const v = $("pf_" + k).value.trim(); if (v) current[k] = v; }
+
+  // 0) Guaranteed local pass — the free gateway can be down entirely, so fill
+  //    BLANK fields from facts literally present in the merged text. Existing
+  //    values are never overwritten; the AI pass below can add/refine.
+  let localFilled = 0;
+  const local = window.__OF && window.__OF.parseResume ? window.__OF.parseResume(master) : {};
+  for (const [k] of keys) {
+    const v = local[k];
+    if (!v || !allowed.has(k)) continue;
+    const el = $("pf_" + k);
+    if (el && !el.value.trim()) { el.value = String(v).slice(0, 600); localFilled++; }
+  }
+
+  // Only BLANK fields are targets. A fully populated profile needs no AI call
+  // at all — this is the case that used to report a false "AI mapping failed".
+  // EEO/veteran/disability and sponsorship are NEVER inferred by AI: they use
+  // the explicit "No" default and the per-country sponsorship logic instead.
+  const NO_AI_KEYS = new Set(["gender", "ethnicity", "veteran", "disability", "sponsorship"]);
+  const targets = keys.filter(([k]) => {
+    if (NO_AI_KEYS.has(k)) return false;
+    const el = $("pf_" + k);
+    return el && !el.value.trim();
+  });
+
+  const mergedNote = "All duplicate lines across files were deleted; the merged master (" + master.length + " chars) is saved below.";
+  const localNote = localFilled ? " · filled " + localFilled + " field(s) locally from resume facts" : "";
+  const headNote =
+    (fileCount ? "✓ " + fileCount + " file(s) merged, duplicates removed → " : "✓ ") +
+    master.length + " chars master text" + localNote;
+
+  // AI is only worth calling when a CORE field is still blank. If everything
+  // important is already covered (typical after importing a full profile, or
+  // after the local parser ran), skip the gateway entirely — no false failures.
+  const CORE_KEYS = new Set([
+    "firstName", "lastName", "fullName", "email", "phone", "city", "country",
+    "school", "degree", "major", "gradYear", "currentCompany", "currentTitle",
+    "skills", "linkedin", "github",
+  ]);
+  if (!targets.some(([k]) => CORE_KEYS.has(k))) {
+    st.textContent =
+      headNote +
+      (targets.length
+        ? " · profile already complete (only " + targets.length + " optional field(s) blank) — no AI needed. Review and Save profile."
+        : " · profile already complete — nothing left for AI. Review and Save profile.");
+    return;
+  }
 
   const savedModel = ($("model").value || "").trim();
   // Verified-working :free models first (probed live); unvetted live-list ids
   // go last because the gateway advertises ids its own upstream can't serve.
   const curated = [
+    "nvidia/nemotron-3.5-super-vl:free",      // fastest healthy mapper (live probe)
     "cohere/north-mini-code:free",
-    "nvidia/nemotron-3-ultra-550b-a55b:free",
-    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", // flaky on big prompts — last
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    "nvidia/nemotron-3-ultra-550b-a55b:free", // strong, but its upstream goes down for hours
   ].filter((m) => m !== savedModel);
   let live = [];
   try {
@@ -286,42 +346,85 @@ $("resumeFile").onchange = async (e) => {
   // The whole pipeline lives in src/mapCore.js so Node simulation exercises
   // the EXACT same chunking, ladder, and success rules as this page.
   const mc = window.__OF && window.__OF.mapCore;
-  if (!mc) { st.textContent = "Mapping module missing — reload the extension (chrome://extensions ↻) and retry."; return; }
+  if (!mc) {
+    st.textContent = "Mapping module missing — reload the extension (chrome://extensions ↻) and retry.";
+    retryBtn.style.display = "";
+    return;
+  }
 
-  const callLLM = (model, messages, maxTokens) =>
-    chrome.runtime.sendMessage({ type: "llmChat", model: model || undefined, messages, temperature: 0, maxTokens });
+  const callLLM = (model, messages, maxTokens, timeoutMs) =>
+    chrome.runtime.sendMessage({
+      type: "llmChat", model: model || undefined, messages, temperature: 0, maxTokens, timeoutMs,
+      noFallback: true, // mapCore owns the model ladder
+    });
 
-  const res = await mc.runMapping({
-    master,
-    current,
-    keys,
-    savedModel,
-    alternates,
-    callLLM,
-    onProgress: (txt) => { st.textContent = txt; },
-  });
+  st.textContent = "AI mapping " + master.length + " chars of merged text into profile fields…";
+  let res;
+  try {
+    res = await mc.runMapping({
+      master,
+      keys: targets,
+      savedModel,
+      alternates,
+      callLLM,
+      // Compact target schema + the top ~1,200 chars: the shape that answers
+      // in 4–6s on every healthy free model. One attempt per model.
+      chunkOpts: { chunk: 1200, max: 1 },
+      onProgress: (txt) => { st.textContent = txt; },
+    });
+  } catch (e) {
+    st.textContent = "AI mapping crashed: " + String((e && e.message) || e) + " — retry below.";
+    retryBtn.style.display = "";
+    return;
+  }
 
   let applied = 0;
-  const clean = mc.sanitizeUpdates(res.updates, allowed, (k, v) => {
+  const targetAllowed = new Set(targets.map(([k]) => k)); // only asked-for keys
+  const clean = mc.sanitizeUpdates(res.updates, targetAllowed, (k, v) => {
     const el = $("pf_" + k);
     if (el) { el.value = v; applied++; }
   });
 
-  const mergedNote = "All duplicate lines across files were deleted; the merged master (" + master.length + " chars) is saved below.";
   if (res.workedModel) {
     st.textContent =
-      "✓ " + okNames.length + " file(s) merged, duplicates removed → " + master.length + " chars master text" +
+      headNote +
       " · mapped via " + res.workedModel +
       (applied
         ? " · AI pre-filled " + applied + " field(s) — review the changed inputs, then click Save profile."
-        : " · model answered ✓ — no NEW profile fields needed (your profile already covers these facts). Review and Save profile if needed.") +
+        : " · model answered ✓ — no additional fields found. Review and Save profile if needed.") +
       (res.updates.length > clean.length ? " (" + (res.updates.length - clean.length) + " suggestion(s) skipped: unknown/empty key)" : "");
   } else {
-    const errDetail = res.firstErr && res.firstErr !== res.lastErr ? res.firstErr + " → then: " + res.lastErr : res.lastErr;
+    const detail = (res.tried || []).slice(0, 3).map((m) => {
+      const short = String(m).split("/").pop();
+      return short + ": " + String((res.errByModel && res.errByModel[m]) || "?").slice(0, 70);
+    }).join(" · ");
     st.textContent =
       mergedNote +
-      " — but AI mapping failed with " + res.tried.length + " model(s) tried" + (res.tried.length ? " [" + res.tried.slice(0, 4).join(", ") + "]" : "") + ": " + errDetail +
-      ". You can still Save profile and Fill-with-AI on real forms (answers are grounded in this text) — or retry; empty responses are often transient.";
+      " — AI mapping failed on " + (res.tried || []).length + " model(s) — " + detail + ". " +
+      (localFilled
+        ? localFilled + " field(s) were filled locally from explicit resume facts — review them, then Save profile. "
+        : "The text is saved and Save profile still works. ") +
+      "Click Retry AI mapping to try the gateway again (free endpoints are flaky).";
+    retryBtn.style.display = "";
+  }
+}
+
+/* Retry mapping against the stored master text — no need to re-pick files. */
+$("retryMapping").onclick = async () => {
+  const btn = $("retryMapping");
+  const st = $("resumeState");
+  const master = ($("resumeText").value || "").trim() || window.__OF_MASTER || "";
+  if (!master || master.length < 60) {
+    st.textContent = "No merged resume text stored — pick your files again.";
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = "⏳ Retrying…";
+  try {
+    await mapMasterIntoProfile(master, Number(btn.dataset.files || 0), st);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "🔁 Retry AI mapping";
   }
 };
 

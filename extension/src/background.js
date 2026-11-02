@@ -30,13 +30,14 @@ async function cfg() {
   return Object.assign({}, DEFAULTS, (got.settings || {}));
 }
 
-async function callLLM(messages, opts = {}) {
+async function callLLMOnce(messages, opts = {}) {
   const c = await cfg();
   const base = (c.baseUrl || "").replace(/\/+$/, "");
   if (!c.apiKey) throw new Error("No API key. Open OpenFill options and add your key.");
   if (!c.model) throw new Error("No model configured.");
+  const desiredMs = Math.max(5000, opts.timeoutMs || 45000);
   const controller = new AbortController();
-  const to = setTimeout(() => controller.abort(), 45000);
+  const to = setTimeout(() => controller.abort(), desiredMs);
   try {
     const resp = await fetch(base + "/chat/completions", {
       method: "POST",
@@ -63,11 +64,48 @@ async function callLLM(messages, opts = {}) {
     if (resp.ok && choice) {
       const m = choice.message || {};
       const content = m.content != null && String(m.content).trim() ? m.content : (m.reasoning || "");
+      if (!String(content || "").trim()) throw new Error("empty response content (model returned nothing)");
       return { content: String(content || ""), usage: inner.usage || null };
     }
     throw new Error("HTTP " + resp.status + (inner && inner.error ? " :: " + ((inner.error.message || "") + "").slice(0, 200) : text.slice(0, 150)));
+  } catch (e) {
+    if (e && e.name === "AbortError") throw new Error("timed out after " + Math.round(desiredMs / 1000) + "s — model too slow");
+    throw e;
   } finally {
     clearTimeout(to);
+  }
+}
+
+// Fill-time AI answers use the saved model with no per-call ladder. During a
+// gateway outage that would silently produce zero answers, so retry the
+// verified :free models before giving up. Mapping passes noFallback (it runs
+// its own ladder) and explicit-model calls are left alone.
+const ANSWER_FALLBACKS = [
+  "nvidia/nemotron-3-ultra-550b-a55b:free",
+  "cohere/north-mini-code:free",
+  "nvidia/nemotron-3.5-super-vl:free",
+];
+const RETRYABLE_LLM = /empty response content|timed out|failed to fetch|fetch failed|network|inference request|not found/i;
+
+async function callLLM(messages, opts = {}) {
+  try {
+    return await callLLMOnce(messages, opts);
+  } catch (e) {
+    const msg = String((e && e.message) || e);
+    if (opts.model || opts.noFallback || !RETRYABLE_LLM.test(msg)) throw e;
+    const saved = (await cfg()).model;
+    for (const m of ANSWER_FALLBACKS) {
+      if (m === saved) continue;
+      try {
+        return await callLLMOnce(
+          messages,
+          Object.assign({}, opts, { model: m, timeoutMs: Math.min(Number(opts.timeoutMs) || 30000, 30000) })
+        );
+      } catch (e2) {
+        if (!RETRYABLE_LLM.test(String((e2 && e2.message) || e2))) throw e2;
+      }
+    }
+    throw e;
   }
 }
 
