@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word">
+<head><meta charset="utf-8"><title>Sample Dev — Resume</title>
+<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
+<style>
+  body { font: 11pt 'Calibri', sans-serif; color: #111; margin: 0.7in }
+  h1 { font-size: 16pt; margin: 0 }
+  h2 { font-size: 12pt; margin: 14pt 0 4pt; border-bottom: 1px solid #444; text-transform: uppercase; letter-spacing: .5px }
+  .contact { font-size: 10pt; color: #333; margin-top: 2pt }
+  table { width: 100%; border-collapse: collapse; margin: 6pt 0 }
+  td { vertical-align: top; padding: 1pt 0 }
+  .dates { white-space: nowrap; width: 2in; color: #444 }
+  ul { margin: 2pt 0 6pt 16pt; padding: 0 }
+  li { margin: 1pt 0 }
+</style></head>
+<body>
+<h1>SAMPLE DEV</h1>
+<div class="contact">Operations Manager · Sample Nagar, India · +91 5550101234 · sample.dev@example.com · linkedin.com/in/sample-dev-ops</div>
+
+<h2>Summary</h2>
+<p>Operations professional with ~15 years across retail, e-commerce, quick-commerce and infrastructure in the Delhi NCR region. Started on the shop floor and progressed to managing an operations team of 18 across two sites, with a record of measurable cost and accuracy improvements.</p>
+
+<h2>Experience</h2>
+<table>
+  <tr><td><b>Operations Manager</b> — Gunjan Infra Pvt Ltd, Sample Nagar</td><td class="dates">Jul 2021 – Present</td></tr>
+</table>
+<ul>
+  <li>Manage end-to-end site logistics for 3 ongoing residential projects (FY23 material spend ~28 Cr INR)</li>
+  <li>Reduced material idle time 22% by re-sequencing vendor delivery windows</li>
+  <li>Lead a team of 18 (storekeepers, dispatch, security liaison)</li>
+</ul>
+
+<table>
+  <tr><td><b>Assistant Operations Manager</b> — Blinkit (Hyperlocal), Sample Nagar</td><td class="dates">Feb 2018 – Jun 2021</td></tr>
+</table>
+<ul>
+  <li>Ran dark-store operations for 2 locations; peak throughput 1,900 orders/day</li>
+  <li>Introduced shift scorecard; picked accuracy improved from 96.1% to 99.0%</li>
+  <li>Employee of the Quarter, Blinkit GGN-04, 2019</li>
+</ul>
+
+<table>
+  <tr><td><b>Operations Associate</b> — Flipkart, Sample Nagar</td><td class="dates">Aug 2015 – Jan 2018</td></tr>
+</table>
+<ul>
+  <li>Inbound QC and putaway for electronics category; Diwali surge staffing lead</li>
+</ul>
+
+<table>
+  <tr><td><b>Sales Executive</b> — BizConnect Solutions, Delhi</td><td class="dates">Jan 2013 – Jul 2015</td></tr>
+</table>
+<ul>
+  <li>B2B telecom accessories accounts; 118% of quota FY15</li>
+</ul>
+
+<table>
+  <tr><td><b>Customer Associate</b> — Spenser's Retail, Sample Nagar</td><td class="dates">Oct 2011 – Dec 2012</td></tr>
+</table>
+<ul>
+  <li>Front-end billing, inventory tagging, festive-season restocks</li>
+</ul>
+
+<table>
+  <tr><td><b>Crew Member</b> — McDonald's (Connaught Plaza Restaurants), Sample Nagar</td><td class="dates">Jul 2010 – Aug 2011</td></tr>
+</table>
+<ul>
+  <li>First job out of college: grill/fry line, drive-thru window, closing shifts</li>
+  <li>Certified in food-safety hygiene module; trained 4 new crew on the grill line</li>
+</ul>
+
+<h2>Education</h2>
+<table>
+  <tr><td><b>B.Com (Bachelor of Commerce)</b> — Delhi University</td><td class="dates">May 2010</td></tr>
+</table>
+<ul><li>GPA 7.5/10 · Commerce major</li></ul>
+
+<h2>Skills</h2>
+<p>Inventory Management · Supply Coordination · Vendor Negotiation · Google Sheets · Team Leadership · Basic SQL</p>
+
+<h2>Additional</h2>
+<ul>
+  <li>Languages: Hindi (native), English (professional)</li>
+  <li>Willing to relocate anywhere in India; open to overseas roles with visa sponsorship</li>
+</ul>
+</body></html>
