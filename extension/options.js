@@ -158,30 +158,42 @@ $("resumeFile").onchange = async (e) => {
   const current = {};
   for (const [k] of keys) { const v = $("pf_" + k).value.trim(); if (v) current[k] = v; }
   try {
-    const resp = await chrome.runtime.sendMessage({
-      type: "llmChat",
-      messages: [
-        {
-          role: "system",
-          content:
-            "You place resume facts into job-application profile fields. Return ONLY compact JSON, no prose: {\"updates\":[{\"key\":\"<field key>\",\"value\":\"<short plain string>\"}]}. " +
-            "Field keys and meanings: " + keys.map(([k, label]) => k + " = " + label).join("; ") + ". " +
-            "Rules: use ONLY facts stated in the resume; omit keys the resume does not clearly support; " +
-            "keep an existing value unless the resume contradicts it; split names correctly (first/middle/last); " +
-            "never invent employers, degrees, dates, numbers or certifications. Max 600 chars per value.",
-        },
-        {
-          role: "user",
-          content:
-            "Current profile values (JSON): " + JSON.stringify(current) +
-            "\n\nRESUME TEXT:\n" + text.slice(0, 6000),
-        },
-      ],
-      temperature: 0,
-      maxTokens: 900,
-    });
-    const content = resp && resp.ok ? resp.content : null;
-    if (!content) throw new Error((resp && resp.error) || "no response from model");
+    // Free reasoning models sometimes burn the whole output budget on hidden
+    // reasoning and return nothing (gateway error: "empty response content").
+    // Retry ladder: tighter resume input, larger output allowance.
+    const attempts = [
+      { maxTokens: 1500, chars: 3500 },
+      { maxTokens: 2400, chars: 2400 },
+    ];
+    let content = null, lastErr = "";
+    for (const a of attempts) {
+      const resp = await chrome.runtime.sendMessage({
+        type: "llmChat",
+        messages: [
+          {
+            role: "system",
+            content:
+              "You place resume facts into job-application profile fields. Return ONLY compact JSON, no prose: {\"updates\":[{\"key\":\"<field key>\",\"value\":\"<short plain string>\"}]}. " +
+              "Field keys and meanings: " + keys.map(([k, label]) => k + " = " + label).join("; ") + ". " +
+              "Rules: use ONLY facts stated in the resume; omit keys the resume does not clearly support; " +
+              "keep an existing value unless the resume contradicts it; split names correctly (first/middle/last); " +
+              "never invent employers, degrees, dates, numbers or certifications. At most 12 updates; each value under 120 chars.",
+          },
+          {
+            role: "user",
+            content:
+              "Current profile values (JSON): " + JSON.stringify(current) +
+              "\n\nRESUME TEXT:\n" + text.slice(0, a.chars),
+          },
+        ],
+        temperature: 0,
+        maxTokens: a.maxTokens,
+      });
+      if (resp && resp.ok && resp.content) { content = resp.content; break; }
+      lastErr = (resp && resp.error) || "no response from model";
+      if (!/empty response|no response/i.test(lastErr)) break;
+    }
+    if (!content) throw new Error(lastErr);
     const j = parseJsonLoose(content);
     const updates = (j && j.updates) || [];
     let applied = 0;
