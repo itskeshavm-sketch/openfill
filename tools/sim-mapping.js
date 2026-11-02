@@ -1,30 +1,30 @@
 /* End-to-end simulation of the REAL resume-mapping pipeline (extension/src/mapCore.js)
- * against the live gateway — identical code path the options page runs.
+ * against the live provider — identical code path the options page runs.
  *
  * A. Full imported profile (~30 fields): caller passes ZERO targets, so the
  *    pipeline must skip the gateway entirely and report success. This is the
  *    exact case that used to print "AI mapping failed" after 5 empty answers.
- * B. Blank core fields: the compact schema + 1,200-char chunk that live probes
- *    showed answers in 4–6s; must return real updates.
+ * B. Blank core fields: the compact schema + 1,200-char chunk; Mercury answers
+ *    in ~2s, the Cline free models in 4–6s.
  * C. Total gateway outage: deterministic parser fills 20 fields with no AI.
  *
- * Run: node tools/sim-mapping.js [--only=A|B|C] */
+ * Run: node tools/sim-mapping.js [--only=A|B|C] [--provider=mercury|cline] */
 const fs = require("fs");
 const path = require("path");
 const mapCore = require("../extension/src/mapCore.js");
+const providers = require("../extension/src/providers.js");
 const { parseResume } = require("../extension/src/parseResume.js");
 
 const root = path.join(__dirname, "..");
-const secrets = String(fs.readFileSync(path.join(root, "extension/src/secrets.js"), "utf8"));
-const baseUrl = secrets.match(/baseUrl:\s*"([^"]+)"/)[1];
-const apiKey = secrets.match(/apiKey:\s*"([^"]+)"/)[1];
-const savedModel = "nvidia/nemotron-3.5-super-vl:free";
-const alternates = [
-  "nvidia/nemotron-3.5-super-vl:free",
-  "cohere/north-mini-code:free",
-  "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
-  "nvidia/nemotron-3-ultra-550b-a55b:free",
-].filter((m) => m !== savedModel);
+require(path.join(root, "extension/src/secrets.js"));
+const SECRETS = globalThis.__OF_SECRETS || {};
+const argProvider = (process.argv.find((a) => a.indexOf("--provider=") === 0) || "").split("=")[1];
+const provider = providers.PROVIDERS[argProvider] ? argProvider : (SECRETS.provider || providers.DEFAULT_PROVIDER);
+const cfg = providers.defaultConfig(provider, SECRETS);
+const baseUrl = cfg.baseUrl;
+const apiKey = cfg.apiKey;
+const savedModel = cfg.model;
+const alternates = providers.alternatesFor(provider, savedModel, []);
 
 // same schema as the options page
 const optionsSrc = String(fs.readFileSync(path.join(root, "extension/options.js"), "utf8"));
@@ -128,7 +128,7 @@ async function offlineFallback() {
 (async () => {
   const arg = process.argv.find((a) => a.indexOf("--only=") === 0) || "";
   const only = arg ? arg.split("=")[1].toUpperCase() : "";
-  console.log("gateway: " + baseUrl + " | master chars: " + master.length + (only ? " | only=" + only : ""));
+  console.log("provider: " + provider + " | model: " + savedModel + " | base: " + baseUrl + " | master chars: " + master.length + (only ? " | only=" + only : ""));
   let a = true, b = true, c = true;
   if (!only || only === "A") {
     const cur = profileCurrent();

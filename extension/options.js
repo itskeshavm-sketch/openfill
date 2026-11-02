@@ -2,51 +2,145 @@
 
 const $ = (id) => document.getElementById(id);
 
-/* ---------- 1. Model selector (key is pre-wired in src/secrets.js) ---------- */
-const FREE_CHOICES = [
-  // VERIFIED LIVE (Node probe 2026-11: ping + real JSON mapping test) —
-  // 9 of the gateway's 14 advertised :free ids currently fail upstream;
-  // these four actually answer. Re-check with: node tools/probe-models.js
-  "nvidia/nemotron-3.5-super-vl:free",      // fastest correct mapper (2.8s)
-  "cohere/north-mini-code:free",            // 2.7s mapper
-  "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", // 4.2s mapper
-  "nvidia/nemotron-3-ultra-550b-a55b:free", // 9.1s mapper
-];
+/* ---------- 1. AI provider + model -----------------------------------------
+ * Two OpenAI-compatible providers are supported and their credentials are
+ * stored SEPARATELY (settings.providerConfigs). Switching providers never
+ * loses the other key. Mercury 3 is the default; Cline's free models remain
+ * selectable. Cline IDs must never reach Inception and vice versa. */
+const PR = window.__OF && window.__OF.providers;
+const PROVIDERS = (PR && PR.PROVIDERS) || {};
+const DEFAULT_PROVIDER = (PR && PR.DEFAULT_PROVIDER) || "mercury";
+let SETTINGS = { provider: DEFAULT_PROVIDER, providerConfigs: {} };
+
+function providerMeta(id) {
+  return PROVIDERS[id] || { id, label: id, short: id, baseUrl: "", model: "", models: [], keyHint: "" };
+}
+function providerIds() {
+  const ids = Object.keys(PROVIDERS);
+  return ids.length ? ids : [DEFAULT_PROVIDER];
+}
+function currentProvider() {
+  const id = $("provider").value;
+  return PROVIDERS[id] ? id : (PR ? PR.detectProvider($("baseUrl").value) : id);
+}
+function providerCurated(id) {
+  return (providerMeta(id).models || []).slice();
+}
+
+function fillAiFields(id, cfg) {
+  const meta = providerMeta(id);
+  $("baseUrl").value = (cfg && cfg.baseUrl) || meta.baseUrl || "";
+  $("apiKey").value = (cfg && cfg.apiKey) || "";
+  $("apiKey").placeholder = meta.keyHint || "Paste your key…";
+  $("model").value = (cfg && cfg.model) || meta.model || "";
+}
+
+function setProviderOptions(active) {
+  $("provider").innerHTML = providerIds()
+    .map((id) => `<option value="${id}"${id === active ? " selected" : ""}>${providerMeta(id).label}</option>`)
+    .join("");
+}
+
+async function fetchLiveModels(id) {
+  const r = await chrome.runtime.sendMessage({
+    type: "llmModels",
+    provider: id,
+    baseUrl: $("baseUrl").value.trim(),
+    apiKey: $("apiKey").value.trim(),
+  }).catch(() => null);
+  if (!r || !r.ok) return [];
+  const chat = Array.isArray(r.chat) ? r.chat : (Array.isArray(r.models) ? r.models : []);
+  return PR ? PR.liveModelsFor(id, chat) : chat;
+}
+
+async function refreshModelChoices(id) {
+  const live = await fetchLiveModels(id);
+  const list = [...new Set([...live, ...providerCurated(id)])];
+  $("modelOptions").innerHTML = list.map((m) => `<option value="${m}"></option>`).join("");
+  return list;
+}
 
 async function loadSettings() {
   // Ask the service worker for EFFECTIVE settings (storage merged with the
   // built-in secrets.js defaults) instead of reading raw storage ourselves.
   const eff = await chrome.runtime.sendMessage({ type: "getSettings" }).catch(() => null);
-  const s = eff && eff.ok !== false ? eff : {};
-  const sel = $("model");
-  const current = s.model || FREE_CHOICES[0];
+  SETTINGS = eff && eff.ok !== false ? eff : {};
+  if (!SETTINGS.provider) SETTINGS.provider = PR ? PR.detectProvider(SETTINGS.baseUrl) : DEFAULT_PROVIDER;
+  if (!PROVIDERS[SETTINGS.provider]) SETTINGS.provider = DEFAULT_PROVIDER;
+  const configs = SETTINGS.providerConfigs || {};
+  SETTINGS.providerConfigs = configs;
 
-  // populate from the gateway's live free list; fall back to known-good list
-  let list = FREE_CHOICES;
-  const r = await chrome.runtime.sendMessage({ type: "llmModels" }).catch(() => null);
-  if (r && r.ok && Array.isArray(r.free) && r.free.length) {
-    list = [...new Set([...r.free, ...FREE_CHOICES])];
-  }
-  sel.innerHTML = list.map((m) => `<option value="${m}"${m === current ? " selected" : ""}>${m}</option>`).join("");
+  setProviderOptions(SETTINGS.provider);
+  const active = configs[SETTINGS.provider] || {};
+  fillAiFields(SETTINGS.provider, {
+    baseUrl: active.baseUrl || SETTINGS.baseUrl,
+    apiKey: active.apiKey || SETTINGS.apiKey,
+    model: active.model || SETTINGS.model,
+  });
 
-  if (!list.includes(current)) {
-    // saved model vanished from the gateway (renamed/removed) — auto-move to
-    // the verified default so form-fills don't post to a dead id
-    const st = await chrome.storage.local.get("settings");
-    await chrome.storage.local.set({ settings: Object.assign((st && st.settings) || {}, { model: sel.value }) });
-    status($("connStatus"), "Saved model no longer on the gateway → auto-switched to " + sel.value, true);
-  }
-
-  sel.onchange = async () => {
-    const { settings: st } = await chrome.storage.local.get("settings");
-    await chrome.storage.local.set({ settings: Object.assign(st || {}, { model: sel.value }) });
-    status($("connStatus"), "Saved ✓ " + sel.value, true);
+  $("provider").onchange = async () => {
+    const next = $("provider").value;
+    const prev = SETTINGS.provider;
+    // Preserve exactly what the user typed under the provider they used.
+    if (prev && prev !== next) {
+      SETTINGS.providerConfigs[prev] = {
+        baseUrl: $("baseUrl").value.trim(),
+        apiKey: $("apiKey").value.trim(),
+        model: $("model").value.trim(),
+      };
+    }
+    SETTINGS.provider = next;
+    $("baseUrl").value = "";
+    fillAiFields(next, SETTINGS.providerConfigs[next] || {});
+    await saveAiSettings();
+    const list = await refreshModelChoices(next);
+    status(
+      $("connStatus"),
+      "Provider: " + providerMeta(next).short + " · " + (list.length ? list.length + " model(s) available" : "model list unavailable — the curated default still works"),
+      true
+    );
   };
-  if (s.apiKey) {
-    status($("connStatus"), "Key: built-in ✓ — model saved automatically.", true);
-  } else {
-    status($("connStatus"), "No API key found — add one in extension/src/secrets.js.", false);
-  }
+
+  $("apiKey").onchange = () => saveAiSettings();
+  $("model").onchange = () => saveAiSettings();
+  $("baseUrl").onchange = async () => { await saveAiSettings(); await refreshModelChoices(currentProvider()); };
+
+  const list = await refreshModelChoices(SETTINGS.provider);
+  const key = $("apiKey").value.trim();
+  status(
+    $("connStatus"),
+    key
+      ? "Key: saved ✓ · " + (list.length ? list.length + " model(s) available" : "using curated default") + " · changes save automatically."
+      : "No key for " + providerMeta(SETTINGS.provider).short + " — paste one above (saved automatically).",
+    !!key
+  );
+}
+
+async function saveAiSettings() {
+  const id = currentProvider();
+  const cfg = {
+    baseUrl: $("baseUrl").value.trim(),
+    apiKey: $("apiKey").value.trim(),
+    model: $("model").value.trim(),
+  };
+  SETTINGS.provider = id;
+  SETTINGS.baseUrl = cfg.baseUrl;
+  SETTINGS.apiKey = cfg.apiKey;
+  SETTINGS.model = cfg.model;
+  SETTINGS.providerConfigs = Object.assign({}, SETTINGS.providerConfigs);
+  SETTINGS.providerConfigs[id] = cfg;
+  const r = await chrome.runtime.sendMessage({
+    type: "saveSettings",
+    settings: {
+      provider: id,
+      baseUrl: cfg.baseUrl,
+      apiKey: cfg.apiKey,
+      model: cfg.model,
+      providerConfigs: SETTINGS.providerConfigs,
+    },
+  }).catch(() => null);
+  status($("connStatus"), r && r.ok ? "Saved ✓ " + providerMeta(id).short + " · " + (cfg.model || "no model") : "Could not save AI settings — reload the extension and retry.", !!(r && r.ok));
+  return cfg;
 }
 
 function status(el, text, ok) {
@@ -55,19 +149,20 @@ function status(el, text, ok) {
 }
 
 /* ---------- 1b. Live model test — direct fetch, NOT via the service worker ---
- * Proves the gateway/key/network in-page. If these are green but mapping still
- * fails, the problem is in the SW path; if red, it's the gateway. */
+ * Proves key/base/model/network in-page. If these are green but mapping still
+ * fails, the problem is in the SW path; if red, it's the provider. */
 $("testModels").onclick = async () => {
   const out = $("testResults"), btn = $("testModels");
   if (btn.disabled) return;
   btn.disabled = true;
   const lines = [];
   const render = () => (out.textContent = lines.join("\n"));
-  const s = await chrome.runtime.sendMessage({ type: "getSettings" }).catch(() => null);
-  const base = ((s && s.baseUrl) || "https://api.cline.bot/api/v1").replace(/\/+$/, "");
-  const key = (s && s.apiKey) || "";
-  const models = [...new Set([$("model").value, ...FREE_CHOICES])].filter(Boolean);
-  lines.push("Gateway: " + base + (key ? " · key present ✓" : " · NO KEY ✗"));
+  const provider = currentProvider();
+  const base = $("baseUrl").value.trim().replace(/\/+$/, "");
+  const key = $("apiKey").value.trim();
+  const live = await fetchLiveModels(provider).catch(() => []);
+  const models = [...new Set([$("model").value.trim(), ...live, ...providerCurated(provider)])].filter(Boolean).slice(0, 6);
+  lines.push(providerMeta(provider).label + ": " + base + (key ? " · key present ✓" : " · NO KEY ✗"));
   for (const m of models) {
     lines.push("⏳ " + m + " …"); render();
     const t0 = performance.now();
@@ -89,6 +184,7 @@ $("testModels").onclick = async () => {
       const content = ch && ch.message && String(ch.message.content || "").trim();
       const secs = ((performance.now() - t0) / 1000).toFixed(1);
       if (j && j.error) throw new Error(String(j.error.message || JSON.stringify(j.error)).slice(0, 120));
+      if (j && j.message && !ch) throw new Error(JSON.stringify(j.message).slice(0, 120)); // Inception validation shape
       if (!r.ok) throw new Error("HTTP " + r.status + " " + txt.slice(0, 80));
       if (!content) throw new Error("HTTP " + r.status + " but model returned empty content");
       lines[lines.length - 1] = "✓ " + m + " — " + secs + "s — " + content.slice(0, 24).replace(/\s+/g, " "); render();
@@ -208,7 +304,12 @@ $("resumeFile").onchange = async (e) => {
       chrome.runtime.sendMessage({ type: "saveResumeFile", name: f.name, type: f.type, data: btoa(bin) }, () => void chrome.runtime.lastError);
       const ex = zl.extract(f.name, bytes);
       const cover = /\bcover\b/i.test(f.name);
-      got.push(ex.ok ? { name: f.name, cover, text: (ex.text || "").trim() } : { name: f.name, cover, err: ex.msg || "extraction unavailable" });
+      // Repair one-line PDF text BEFORE dedupe: the same facts extracted from
+      // four resume variants must collapse to the same normalized lines.
+      const repaired = ex.ok && window.__OF && window.__OF.repairLayout
+        ? window.__OF.repairLayout(ex.text || "")
+        : (ex.text || "");
+      got.push(ex.ok ? { name: f.name, cover, text: repaired.trim() } : { name: f.name, cover, err: ex.msg || "extraction unavailable" });
     } catch (err) {
       got.push({ name: f.name, err: String(err && err.message ? err.message : err).slice(0, 110) });
     }
@@ -248,6 +349,10 @@ $("resumeFile").onchange = async (e) => {
   try {
     const r = await chrome.runtime.sendMessage({
       type: "llmChat",
+      provider: currentProvider(),
+      baseUrl: $("baseUrl").value.trim(),
+      apiKey: $("apiKey").value.trim(),
+      model: $("model").value.trim() || undefined,
       messages: [
         { role: "system", content: "You find junk lines in a merged resume text (page artifacts, repeated headers/footers, leftover file names). Return ONLY compact JSON: {\"remove\":[\"<exact text of one whole line>\"]}. At most 25 lines. NEVER remove a line that contains a name, title, employer, school, date, number, email/phone/URL, or skill. If nothing qualifies, return {\"remove\":[]}." },
         { role: "user", content: master.slice(0, 9000) },
@@ -266,7 +371,7 @@ $("resumeFile").onchange = async (e) => {
   //    The "empty response content" gateway error happens when a reasoning
   //    model burns max_tokens on hidden reasoning. Small chunks per call keep
   //    reasoning short; if the saved model still returns empty, each call can
-  //    override the model and retry on alternate :free models.
+  //    override the model and retry on the provider's alternate models.
   window.__OF_MASTER = master;
   $("retryMapping").dataset.files = String(okNames.length);
   await mapMasterIntoProfile(master, okNames.length, st);
@@ -281,7 +386,7 @@ async function mapMasterIntoProfile(master, fileCount, st) {
   const keys = PROFILE_FIELDS_JSON.filter(([k]) => k !== "resumeText");
   const allowed = new Set(keys.map(([k]) => k));
 
-  // 0) Guaranteed local pass — the free gateway can be down entirely, so fill
+  // 0) Guaranteed local pass — the AI provider can be down entirely, so fill
   //    BLANK fields from facts literally present in the merged text. Existing
   //    values are never overwritten; the AI pass below can add/refine.
   let localFilled = 0;
@@ -293,13 +398,20 @@ async function mapMasterIntoProfile(master, fileCount, st) {
     if (el && !el.value.trim()) { el.value = String(v).slice(0, 600); localFilled++; }
   }
 
-  // Only BLANK fields are targets. A fully populated profile needs no AI call
-  // at all — this is the case that used to report a false "AI mapping failed".
-  // EEO/veteran/disability and sponsorship are NEVER inferred by AI: they use
-  // the explicit "No" default and the per-country sponsorship logic instead.
-  const NO_AI_KEYS = new Set(["gender", "ethnicity", "veteran", "disability", "sponsorship"]);
+  // Only BLANK AI-MAPPABLE fields are targets. Address, birthday, preferred
+  // name, portfolio/website and work-authorization are deliberately excluded:
+  // they are either too easy to misread or must never be inferred (EEO,
+  // sponsorship, countries authorized to work). A fully populated profile
+  // needs no AI call at all — that case used to report a false failure.
+  const AI_KEYS = new Set([
+    "firstName", "lastName", "fullName", "email", "phone", "phoneCode",
+    "city", "state", "country", "linkedin", "github",
+    "school", "degree", "major", "gradYear", "gradMonth", "gpa",
+    "currentCompany", "currentTitle", "yearsExperience", "skills",
+  ]);
+  const NO_AI_KEYS = new Set(["gender", "ethnicity", "veteran", "disability", "sponsorship", "workCountries"]);
   const targets = keys.filter(([k]) => {
-    if (NO_AI_KEYS.has(k)) return false;
+    if (!AI_KEYS.has(k) || NO_AI_KEYS.has(k)) return false;
     const el = $("pf_" + k);
     return el && !el.value.trim();
   });
@@ -310,15 +422,16 @@ async function mapMasterIntoProfile(master, fileCount, st) {
     (fileCount ? "✓ " + fileCount + " file(s) merged, duplicates removed → " : "✓ ") +
     master.length + " chars master text" + localNote;
 
-  // AI is only worth calling when a CORE field is still blank. If everything
-  // important is already covered (typical after importing a full profile, or
-  // after the local parser ran), skip the gateway entirely — no false failures.
-  const CORE_KEYS = new Set([
+  // AI is only worth calling when an ESSENTIAL field is still blank. If the
+  // deterministic parser already filled name/contact/location/education/current
+  // role, the import is complete; asking AI about optional blanks caused false
+  // "AI mapping failed" reports during provider hiccups. Typical resumes skip
+  // the provider entirely.
+  const ESSENTIAL_KEYS = new Set([
     "firstName", "lastName", "fullName", "email", "phone", "city", "country",
     "school", "degree", "major", "gradYear", "currentCompany", "currentTitle",
-    "skills", "linkedin", "github",
   ]);
-  if (!targets.some(([k]) => CORE_KEYS.has(k))) {
+  if (!targets.some(([k]) => ESSENTIAL_KEYS.has(k))) {
     st.textContent =
       headNote +
       (targets.length
@@ -327,21 +440,22 @@ async function mapMasterIntoProfile(master, fileCount, st) {
     return;
   }
 
+  const provider = currentProvider();
   const savedModel = ($("model").value || "").trim();
-  // Verified-working :free models first (probed live); unvetted live-list ids
-  // go last because the gateway advertises ids its own upstream can't serve.
-  const curated = [
-    "nvidia/nemotron-3.5-super-vl:free",      // fastest healthy mapper (live probe)
-    "cohere/north-mini-code:free",
-    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
-    "nvidia/nemotron-3-ultra-550b-a55b:free", // strong, but its upstream goes down for hours
-  ].filter((m) => m !== savedModel);
+  // The provider's curated, verified models come first; live ids fill the rest.
+  // `alternatesFor` enforces the hard boundary: no Cline id ever reaches
+  // Inception Labs and no Mercury id ever reaches the Cline gateway.
   let live = [];
   try {
-    const lm = await chrome.runtime.sendMessage({ type: "llmModels" });
-    if (lm && lm.ok && Array.isArray(lm.free)) live = lm.free.filter((id) => id && id !== savedModel).slice(0, 3);
+    const lm = await chrome.runtime.sendMessage({
+      type: "llmModels",
+      provider,
+      baseUrl: $("baseUrl").value.trim(),
+      apiKey: $("apiKey").value.trim(),
+    });
+    if (lm && lm.ok) live = Array.isArray(lm.chat) ? lm.chat : (Array.isArray(lm.models) ? lm.models : []);
   } catch {}
-  const alternates = curated.concat(live.filter((id) => !curated.includes(id))).slice(0, 4);
+  const alternates = PR ? PR.alternatesFor(provider, savedModel, live) : [];
 
   // The whole pipeline lives in src/mapCore.js so Node simulation exercises
   // the EXACT same chunking, ladder, and success rules as this page.
@@ -355,6 +469,9 @@ async function mapMasterIntoProfile(master, fileCount, st) {
   const callLLM = (model, messages, maxTokens, timeoutMs) =>
     chrome.runtime.sendMessage({
       type: "llmChat", model: model || undefined, messages, temperature: 0, maxTokens, timeoutMs,
+      provider,
+      baseUrl: $("baseUrl").value.trim(),
+      apiKey: $("apiKey").value.trim(),
       noFallback: true, // mapCore owns the model ladder
     });
 
@@ -368,7 +485,7 @@ async function mapMasterIntoProfile(master, fileCount, st) {
       alternates,
       callLLM,
       // Compact target schema + the top ~1,200 chars: the shape that answers
-      // in 4–6s on every healthy free model. One attempt per model.
+      // in 4–6s on every healthy provider model. One attempt per model.
       chunkOpts: { chunk: 1200, max: 1 },
       onProgress: (txt) => { st.textContent = txt; },
     });
@@ -404,7 +521,7 @@ async function mapMasterIntoProfile(master, fileCount, st) {
       (localFilled
         ? localFilled + " field(s) were filled locally from explicit resume facts — review them, then Save profile. "
         : "The text is saved and Save profile still works. ") +
-      "Click Retry AI mapping to try the gateway again (free endpoints are flaky).";
+      "Click Retry AI mapping to try the provider again.";
     retryBtn.style.display = "";
   }
 }

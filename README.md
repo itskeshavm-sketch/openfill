@@ -5,8 +5,8 @@
 OpenFill fills job applications on any website — with particular attention to the
 URL families of common ATSs (Workday, Greenhouse, Lever, Ashby, iCIMS, Taleo,
 Avature, SuccessFactors, BambooHR, SmartRecruiters, Jobvite, Eightfold and more) —
-attaches your resume, drafts answers to open questions with **your own free AI
-models**, records every application you submit locally, and exports it all.
+attaches your resume, drafts answers to open questions with **your own AI
+provider**, records every application you submit locally, and exports it all.
 
 It is a clean-room reimplementation of the *behavior* of commercial copilots
 (Simplify Copilot was analyzed; see [`docs/ANALYSIS.md`](docs/ANALYSIS.md)) with an
@@ -18,13 +18,17 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
   label/aria/placeholder heuristics, alias matching, and an optional LLM mapping
   pass for fields it has never seen.
 - 🧠 **AI answers** for long free-text questions, using any OpenAI-compatible
-  endpoint. Defaults ship with **`:free` models only** (tested list in
-  [`docs/MODELS.md`](docs/MODELS.md)).
+  endpoint. **Mercury 3 (Inception Labs)** is the default — fast and accurate;
+  **Cline's free models** stay selectable in Settings. Credentials are stored per
+  provider, so switching never loses the other key. Tested list in
+  [`docs/MODELS.md`](docs/MODELS.md).
 - 📄 **Resume import**: pick several PDF/DOCX/DOC/TXT resumes and cover letters at
   once. Text is extracted locally (including subset-font PDFs via ToUnicode maps),
-  duplicate lines are merged into one master, and the newest resume auto-attaches
-  to application uploads. A deterministic parser fills core profile fields even
-  when every free AI model is down.
+  one-line PDF text is repaired into readable sections, duplicate lines are merged
+  into one master, and the newest resume auto-attaches to application uploads. A
+  deterministic parser fills the highest degree and core profile fields even when
+  every AI model is down. The full master text is kept as context for free-text
+  answers, so resume details without a profile field are not lost.
 - 📌 **Local application tracker**: detects submissions ("thank you" screens),
   records company/role/URL/provider, dashboard + CSV/JSON export.
 - 🔒 **Privacy**: everything lives in `chrome.storage.local`. The only network
@@ -35,18 +39,37 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
 1. Open `chrome://extensions`, enable **Developer mode**.
 2. **Load unpacked** → select the `extension/` folder.
 3. Click the puzzle piece → pin **OpenFill**.
-4. Open OpenFill **Settings** → pick a `:free` model → **Test AI models** (this
-   local build has its key pre-wired in `src/secrets.js`).
+4. Open OpenFill **Settings** → choose **Mercury 3** (default) or **Cline** →
+   paste that provider's API key → **Test AI models** (this local build has both
+   keys pre-wired in `src/secrets.js`).
 5. Fill in your profile (or **Import JSON**), pick your resume files, then visit
    any job application (e.g. pick any posting on a Greenhouse board) and press
    **Alt+Shift+F** or click **⚡ Fill fields** in the floating panel.
 
-## Defaults that respect your constraint
+## Defaults and providers
 
-Base URL: `https://api.cline.bot/api/v1` · default model
-`nvidia/nemotron-3.5-super-vl:free` · fallback picks `openrouter/free`,
-`liquid/lfm-2.5-2.6b:free`, `cohere/north-mini-code:free`. The model list button
-hides non-free models unless you explicitly unlock them in settings.
+| Provider | Base URL | Default model | Notes |
+|---|---|---|---|
+| **Mercury 3** | `https://api.inceptionlabs.ai/v1` | `mercury-3` | Default. Fast (~2s for a full profile mapping). `mercury-decide` is not a chat model and is never used. |
+| **Cline** | `https://api.cline.bot/api/v1` | `nvidia/nemotron-3.5-super-vl:free` | Free-model option. Only ids that actually answer are offered first; the gateway advertises more than its upstream serves. |
+
+Model ids are provider-scoped: Cline ids are never sent to Inception Labs and
+Mercury ids are never sent to Cline. The model field also accepts a custom id,
+so any other OpenAI-compatible endpoint can be used with its own base URL/key.
+
+## Tests
+
+```bash
+node tools/test-providers.js      # provider registry + Cline/Mercury isolation
+node tools/test-parse-resume.js   # deterministic parser, glued-PDF + PDF fixtures
+node tools/test-pdf.js            # PDF text extraction
+node tools/test-ziplite.js        # DOCX/ZIP extraction
+node tools/sim-mapping.js         # live mapping: A skip, B blank profile, C offline
+node tools/e2e-options.js         # real Chromium: provider switch, file import, save
+```
+
+`tools/e2e-options.js` uses Playwright's Chromium if present (branded Chrome 137+
+ignores `--load-extension`); set `CHROME=/path/to/chrome` to override.
 
 ## Keyboard shortcuts (commands)
 
@@ -63,9 +86,13 @@ extension/
   src/
     util.js            — DOM/storage/glob utilities
     config.js          — profile schema + label alias vocabulary
+    providers.js       — Mercury/Cline registry, provider-scoped model lists
     sites.js           — ATS URL pattern recipes (our list)
     llm.js             — content-side client (HTTP happens in the SW)
     parser.js          — form parsing + label discovery
+    parseResume.js     — layout repair + deterministic resume → profile parser
+    mapCore.js         — shared AI mapping pipeline (options page + Node sim)
+    zipLite.js         — local PDF/DOCX/ZIP text extraction
     matcher.js         — deterministic + LLM field mapping
     filler.js          — React-safe value injection
     tracker.js         — job record building + submission detection
@@ -73,14 +100,14 @@ extension/
     content.js         — orchestration, AI answers, tracking
     background.js      — service worker: BYOK LLM proxy, context menus, commands
   popup.html/js        — toolbar popup
-  options.html/js      — settings: connection, profile, resume, answers, categories
+  options.html/js      — settings: provider/key/model, profile, resume, answers, categories
   dashboard.html/js    — application list + export
   icons/               — generated (tools/gen-icons.js)
 tools/
   gen-icons.js         — regenerates icons (no binary assets in git)
 docs/
   ANALYSIS.md          — behavioral spec distilled from the analyzed product
-  MODELS.md            — free-model testing log
+  MODELS.md            — provider/model testing log
 LICENSE                — MIT
 ```
 

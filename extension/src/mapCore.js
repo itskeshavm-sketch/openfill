@@ -104,7 +104,7 @@
     const dead = new Set();      // unreachable this session (fetch/not-found/network)
     const compactFirst = new Set(); // models that answered only the compact prompt
 
-    // Measured gateway behavior (2026-11): broken :free ids return HTTP 500
+    // Measured gateway behavior (2026-11): broken ids return HTTP 500
     // {"error":"empty response content"} in 1–3s, so retrying them with a
     // smaller prompt is pointless. "failed to fetch" / not-found are permanent
     // for the session. Timeouts are slow, not dead — never mark them dead.

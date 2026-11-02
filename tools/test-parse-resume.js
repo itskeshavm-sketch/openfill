@@ -44,6 +44,33 @@ for (const [name, ok] of checks) {
   console.log((ok ? "PASS" : "FAIL") + "  " + name + (ok ? "" : "  (got: " + String(p[name]) + ")"));
 }
 
+// Real-world failure shape: a PDF whose text layer is one giant line
+// (no line breaks). Layout repair must recover sections, and education must
+// pick the HIGHEST degree with its own school/major/year.
+for (const fixture of ["resume-sample-tester-glued.txt", "resume-sample-tester-clean.txt"]) {
+  const raw = fs.readFileSync(path.join(root, "tools", fixture), "utf8");
+  const a = parseResume(raw);
+  const label = fixture.replace(/^resume-|\.txt$/g, "");
+  const samChecks = [
+    [label + ": name", a.fullName === "Sample Tester"],
+    [label + ": email", a.email === "sample.tester@example.com"],
+    [label + ": phone", a.phone === "5550212345" && a.phoneCode === "+91"],
+    [label + ": city", a.city === "Sample Nagar" && a.country === "India"],
+    [label + ": highest degree", a.degree === "M.S."],
+    [label + ": major", a.major === "Industrial Engineering/Operations"],
+    [label + ": school", /Sample Institute Mumbai/i.test(a.school || "") && /Sample Institute Advanced/i.test(a.school || "")],
+    [label + ": gradYear", a.gradYear === "2003"],
+    [label + ": current title", /Director/i.test(a.currentTitle || "") && /Supply Chain/i.test(a.currentTitle || "")],
+    [label + ": current company", /Consumer|F&B/i.test(a.currentCompany || "")],
+    [label + ": years", a.yearsExperience === "24"],
+    [label + ": no invented EEO", !("gender" in a) && !("veteran" in a) && !("disability" in a)],
+  ];
+  for (const [name, ok] of samChecks) {
+    if (!ok) fail++;
+    console.log((ok ? "PASS" : "FAIL") + "  " + name + (ok ? "" : "  (got: " + JSON.stringify(a) + ")"));
+  }
+}
+
 // Negative control: a cover letter's salutation must NOT become the name.
 const cover = parseResume("Dear Hiring Manager,\n\nI am applying for the backend role.\n\nSincerely,\nRiya Sharma\nriya@example.com");
 const coverChecks = [

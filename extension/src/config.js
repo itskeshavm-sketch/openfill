@@ -6,24 +6,31 @@
   if (window.__OF && window.__OF.config) return;
 
   const CONFIG = {
-    // Free-model-only defaults (user requirement: `:free` models only out of the box;
-    // verified working 2026-11 via the OpenAI-compatible gateway below):
-    defaultBaseUrl: "https://api.cline.bot/api/v1",
-    defaultModel: "nvidia/nemotron-3.5-super-vl:free",
+    // Provider defaults. Mercury 3 (Inception Labs) is the recommended default:
+    // it answers a full mapping prompt in ~2s and only has one chat model.
+    // The Cline gateway stays selectable; its model list is separate, so ids
+    // must never be sent across providers.
+    defaultProvider: "mercury",
+    defaultBaseUrl: "https://api.inceptionlabs.ai/v1",
+    defaultModel: "mercury-3",
+    providerModels: {
+      mercury: ["mercury-3"],
+      cline: [
+        "nvidia/nemotron-3.5-super-vl:free",
+        "cohere/north-mini-code:free",
+        "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+        "nvidia/nemotron-3-ultra-550b-a55b:free",
+      ],
+    },
     freeFallbackModels: [
-      "openrouter/free",
-      "liquid/lfm-2.5-2.6b:free",
       "cohere/north-mini-code:free",
+      "nvidia/nemotron-3.5-super-vl:free",
     ],
     knownFreeModels: [
       "nvidia/nemotron-3.5-super-vl:free",
-      "openrouter/free",
-      "liquid/lfm-2.5-2.6b:free",
       "cohere/north-mini-code:free",
-      "google/gemma-4-31b-it:free",
-      "recursive/flint-v1.0:free",
-      "thinkingmachines/inkling-small:free",
-      "xingchen-agi/xing4.0-29b-a4b:free",
+      "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "nvidia/nemotron-3-ultra-550b-a55b:free",
     ],
     requestTimeoutMs: 45000,
     maxTokens: 900, // reasoning models need room; empty content at tiny budgets (see docs/MODELS.md)

@@ -3,47 +3,122 @@
  * base URL the user configures. */
 "use strict";
 
-// Local pre-wired key (src/secrets.js, gitignored). Optional — normal BYOK flow
-// via the options page still takes precedence once the user saves settings.
+// Local pre-wired keys (src/secrets.js, gitignored). Optional — normal BYOK
+// flow via the options page still takes precedence once the user saves settings.
 // NOTE: importScripts resolves relative to this SW script's URL (/src/), so the
-// correct relative target is "secrets.js", not "src/secrets.js".
+// correct relative targets are "providers.js" and "secrets.js".
 try {
-  importScripts("secrets.js");
+  importScripts("providers.js", "secrets.js");
 } catch {
   /* secrets.js not present (public build) — first-run setup via options page */
 }
 const LB_SECRETS = (typeof self !== "undefined" && self.__OF_SECRETS) || {};
+const PROVIDERS = (typeof self !== "undefined" && self.__OF && self.__OF.providers) || {
+  PROVIDERS: {},
+  DEFAULT_PROVIDER: "mercury",
+  detectProvider: () => "custom",
+  defaultConfig: () => ({ baseUrl: "", apiKey: "", model: "" }),
+  alternatesFor: () => [],
+  liveModelsFor: (id, ids) => ids || [],
+};
+
+const DEFAULT_PROVIDER = LB_SECRETS.provider || PROVIDERS.DEFAULT_PROVIDER || "mercury";
+const MERCURY_CFG = PROVIDERS.defaultConfig("mercury", LB_SECRETS);
+const CLINE_CFG = PROVIDERS.defaultConfig("cline", LB_SECRETS);
+const DEFAULT_CONFIGS = { mercury: MERCURY_CFG, cline: CLINE_CFG };
 
 const DEFAULTS = {
-  baseUrl: LB_SECRETS.baseUrl || "https://api.cline.bot/api/v1",
-  model: LB_SECRETS.model || "nvidia/nemotron-3.5-super-vl:free",
-  apiKey: LB_SECRETS.apiKey || "",
+  provider: DEFAULT_PROVIDER,
+  baseUrl: LB_SECRETS.baseUrl || (providerDefault(DEFAULT_PROVIDER).baseUrl || MERCURY_CFG.baseUrl),
+  model: LB_SECRETS.model || (providerDefault(DEFAULT_PROVIDER).model || MERCURY_CFG.model),
+  apiKey: LB_SECRETS.apiKey || (providerDefault(DEFAULT_PROVIDER).apiKey || ""),
+  providerConfigs: DEFAULT_CONFIGS,
   aiAnswersEnabled: true,
-  allowNonFree: false,
+  // Mercury is a paid API; the Cline ":free" filter is per-provider, not a
+  // global requirement anymore.
+  allowNonFree: DEFAULT_PROVIDER !== "cline",
 };
+
+function providerDefault(id) {
+  return DEFAULT_CONFIGS[id] || { baseUrl: "", apiKey: "", model: "" };
+}
 
 // In-memory tab fill reports (service-worker lifetime is fine for panel polling)
 const state = { fillReports: new Map() };
 
+function mergeConfigs(...sets) {
+  const out = {};
+  for (const set of sets) {
+    if (!set) continue;
+    for (const id of Object.keys(set)) {
+      out[id] = Object.assign({}, out[id] || {}, set[id] || {});
+    }
+  }
+  return out;
+}
+
 async function cfg() {
   const got = await new Promise((r) => chrome.storage.local.get(["settings"], (v) => r(v || {})));
-  return Object.assign({}, DEFAULTS, (got.settings || {}));
+  let stored = got.settings || {};
+
+  // Migration from the single-provider (Cline) builds: keep the old key/model
+  // under providerConfigs.cline, then make Mercury the active default.
+  if (!stored.provider) {
+    const oldBase = String(stored.baseUrl || "");
+    const detected = PROVIDERS.detectProvider(oldBase);
+    const configs = mergeConfigs(DEFAULT_CONFIGS);
+    if (detected === "cline" || (!detected && oldBase)) {
+      configs.cline = {
+        baseUrl: oldBase || configs.cline.baseUrl,
+        apiKey: stored.apiKey || configs.cline.apiKey,
+        model: stored.model || configs.cline.model,
+      };
+    } else if (detected === "mercury") {
+      configs.mercury = {
+        baseUrl: oldBase || configs.mercury.baseUrl,
+        apiKey: stored.apiKey || configs.mercury.apiKey,
+        model: stored.model || configs.mercury.model,
+      };
+    }
+    stored = Object.assign({}, stored, {
+      provider: DEFAULTS.provider,
+      baseUrl: DEFAULTS.baseUrl,
+      model: DEFAULTS.model,
+      apiKey: DEFAULTS.apiKey,
+      providerConfigs: configs,
+      allowNonFree: DEFAULTS.allowNonFree,
+    });
+    await new Promise((r) => chrome.storage.local.set({ settings: stored }, r));
+  }
+
+  const configs = mergeConfigs(DEFAULT_CONFIGS, stored.providerConfigs);
+  // Make sure the active provider has a usable key/base/model even when the
+  // user only saved a provider switch.
+  const active = configs[stored.provider];
+  if (active) {
+    if (!stored.baseUrl) stored.baseUrl = active.baseUrl;
+    if (!stored.apiKey) stored.apiKey = active.apiKey;
+    if (!stored.model) stored.model = active.model;
+  }
+  return Object.assign({}, DEFAULTS, stored, { providerConfigs: configs });
 }
 
 async function callLLMOnce(messages, opts = {}) {
   const c = await cfg();
-  const base = (c.baseUrl || "").replace(/\/+$/, "");
-  if (!c.apiKey) throw new Error("No API key. Open OpenFill options and add your key.");
-  if (!c.model) throw new Error("No model configured.");
+  const base = String(opts.baseUrl || c.baseUrl || "").replace(/\/+$/, "");
+  const key = opts.apiKey != null && String(opts.apiKey).trim() ? String(opts.apiKey).trim() : c.apiKey;
+  const model = opts.model || c.model;
+  if (!key) throw new Error("No API key. Open OpenFill options and add your key.");
+  if (!model) throw new Error("No model configured.");
   const desiredMs = Math.max(5000, opts.timeoutMs || 45000);
   const controller = new AbortController();
   const to = setTimeout(() => controller.abort(), desiredMs);
   try {
     const resp = await fetch(base + "/chat/completions", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + c.apiKey },
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
       body: JSON.stringify({
-        model: opts.model || c.model,
+        model,
         messages,
         temperature: opts.temperature ?? 0.2,
         max_tokens: opts.maxTokens ?? 900,
@@ -59,8 +134,10 @@ async function callLLMOnce(messages, opts = {}) {
     }
     // Some gateways (e.g. Cline's) wrap the standard shape in { data: {...} }
     const inner = j && j.data ? j.data : j;
-    if (j && j.error) throw new Error((j.error.message ? (j.error.message + "") : JSON.stringify(j.error)).slice(0, 250));
     const choice = inner && inner.choices && inner.choices[0];
+    if (j && j.error) throw new Error((j.error.message ? (j.error.message + "") : JSON.stringify(j.error)).slice(0, 250));
+    // Inception Labs uses {"message":[...]} for validation errors.
+    if (!choice && j && j.message) throw new Error("HTTP " + resp.status + " :: " + JSON.stringify(j.message).slice(0, 250));
     if (resp.ok && choice) {
       const m = choice.message || {};
       const content = m.content != null && String(m.content).trim() ? m.content : (m.reasoning || "");
@@ -77,15 +154,10 @@ async function callLLMOnce(messages, opts = {}) {
 }
 
 // Fill-time AI answers use the saved model with no per-call ladder. During a
-// gateway outage that would silently produce zero answers, so retry the
-// verified :free models before giving up. Mapping passes noFallback (it runs
-// its own ladder) and explicit-model calls are left alone.
-const ANSWER_FALLBACKS = [
-  "nvidia/nemotron-3-ultra-550b-a55b:free",
-  "cohere/north-mini-code:free",
-  "nvidia/nemotron-3.5-super-vl:free",
-];
-const RETRYABLE_LLM = /empty response content|timed out|failed to fetch|fetch failed|network|inference request|not found/i;
+// Cline gateway outage that would silently produce zero answers, so retry the
+// verified :free models before giving up. Mercury has a single chat model, so
+// its fallback list is empty (never send a Cline id to Inception).
+const RETRYABLE_LLM = /empty response content|timed out|failed to fetch|fetch failed|network|inference request|not found|rate limit|429/i;
 
 async function callLLM(messages, opts = {}) {
   try {
@@ -93,8 +165,11 @@ async function callLLM(messages, opts = {}) {
   } catch (e) {
     const msg = String((e && e.message) || e);
     if (opts.model || opts.noFallback || !RETRYABLE_LLM.test(msg)) throw e;
-    const saved = (await cfg()).model;
-    for (const m of ANSWER_FALLBACKS) {
+    const c = await cfg();
+    const provider = opts.provider || PROVIDERS.detectProvider(opts.baseUrl || c.baseUrl);
+    const saved = opts.model || c.model;
+    const fallbacks = PROVIDERS.alternatesFor(provider, saved, []);
+    for (const m of fallbacks) {
       if (m === saved) continue;
       try {
         return await callLLMOnce(
@@ -109,16 +184,23 @@ async function callLLM(messages, opts = {}) {
   }
 }
 
-async function listModels() {
+async function listModels(baseUrl, apiKey) {
   const c = await cfg();
-  const base = (c.baseUrl || "").replace(/\/+$/, "");
+  const base = String(baseUrl || c.baseUrl || "").replace(/\/+$/, "");
+  const key = apiKey != null && String(apiKey).trim() ? String(apiKey).trim() : c.apiKey;
   const resp = await fetch(base + "/models", {
-    headers: c.apiKey ? { Authorization: "Bearer " + c.apiKey } : {},
+    headers: key ? { Authorization: "Bearer " + key } : {},
   });
-  if (!resp.ok) throw new Error("HTTP " + resp.status + " fetching model list");
-  const j = await resp.json();
+  const text = await resp.text();
+  let j = null;
+  try { j = JSON.parse(text); } catch {}
+  if (!resp.ok) {
+    const detail = j && (j.error || j.message) ? JSON.stringify(j.error || j.message) : text.slice(0, 160);
+    throw new Error("HTTP " + resp.status + " fetching model list :: " + detail.slice(0, 220));
+  }
+  if (!j) throw new Error("Model list was not JSON: " + text.slice(0, 160));
   const models = (j && (j.data || j.models)) || [];
-  return models.map((m) => m.id).filter(Boolean);
+  return models.map((m) => m.id || m.name).filter(Boolean);
 }
 
 /* ---------- message routing ---------- */
@@ -137,10 +219,21 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
       case "llmModels": {
         try {
-          const ids = await listModels();
           const c = await cfg();
-          const free = ids.filter((id) => id.endsWith(":free"));
-          sendResponse({ ok: true, models: ids, free, allowNonFree: !!c.allowNonFree });
+          const baseUrl = msg.baseUrl || c.baseUrl;
+          const apiKey = msg.apiKey != null && String(msg.apiKey).trim() ? String(msg.apiKey).trim() : c.apiKey;
+          const provider = msg.provider || PROVIDERS.detectProvider(baseUrl);
+          const ids = await listModels(baseUrl, apiKey);
+          const chat = PROVIDERS.liveModelsFor(provider, ids);
+          const free = provider === "cline" ? ids.filter((id) => /:free$/i.test(id)) : [];
+          sendResponse({
+            ok: true,
+            provider,
+            models: provider === "mercury" ? chat : ids,
+            chat,
+            free,
+            allowNonFree: provider !== "cline",
+          });
         } catch (e) {
           sendResponse({ ok: false, error: String(e.message || e).slice(0, 300) });
         }
@@ -195,8 +288,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         return true;
       }
       case "saveSettings": {
-        const { settings } = msg;
-        await new Promise((r) => chrome.storage.local.set({ settings }, r));
+        const prev = await new Promise((r) => chrome.storage.local.get(["settings"], (v) => r(v || {})));
+        const next = Object.assign({}, prev.settings || {}, msg.settings || {});
+        next.providerConfigs = mergeConfigs(DEFAULT_CONFIGS, prev.settings && prev.settings.providerConfigs, msg.settings && msg.settings.providerConfigs);
+        await new Promise((r) => chrome.storage.local.set({ settings: next }, r));
         sendResponse({ ok: true });
         return true;
       }

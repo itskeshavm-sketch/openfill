@@ -32,16 +32,33 @@
   <h1>OpenFill settings</h1>
   <div class="sub">Local-first job application autofill. Your profile and key never leave this browser except AI requests to the base URL you configure.</div>
 
-  <h2>1 · Model</h2>
+  <h2>1 · AI provider &amp; model</h2>
   <div class="card">
-    <label for="model">Model (free models, fetched automatically)</label>
-    <select id="model" style="width:100%"></select>
+    <div class="grid">
+      <div>
+        <label for="provider">Provider</label>
+        <select id="provider"></select>
+      </div>
+      <div>
+        <label for="apiKey">API key</label>
+        <input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key…" />
+      </div>
+      <div>
+        <label for="baseUrl">Base URL (OpenAI-compatible)</label>
+        <input id="baseUrl" type="text" spellcheck="false" placeholder="https://…/v1" />
+      </div>
+      <div>
+        <label for="model">Model</label>
+        <input id="model" type="text" list="modelOptions" spellcheck="false" placeholder="model id" />
+        <datalist id="modelOptions"></datalist>
+      </div>
+    </div>
     <div class="row" style="margin-top:10px">
       <button id="testModels" class="alt">Test AI models</button>
-      <span id="connStatus" class="status">Selected model is saved automatically.</span>
+      <span id="connStatus" class="status">Changes are saved automatically.</span>
     </div>
     <div id="testResults" class="hint" style="white-space:pre-wrap;margin-top:6px"></div>
-    <div class="hint">Your API key is built into this local build (see <code>src/secrets.js</code>).</div>
+    <div class="hint">Mercury 3 is the default and fastest mapper. The Cline gateway's free models remain selectable. Keys/base URLs are stored per provider, so switching never loses the other one. A pre-wired key for a local build lives in <code>src/secrets.js</code>.</div>
   </div>
 
   <h2>2 · Profile</h2>
@@ -84,6 +101,7 @@
 
   <script src="src/zipLite.js"></script>
   <script src="src/parseResume.js"></script>
+  <script src="src/providers.js"></script>
   <script src="src/mapCore.js"></script>
   <script src="options.js"></script>
 </body>
