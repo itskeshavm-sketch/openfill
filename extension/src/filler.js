@@ -74,6 +74,28 @@
     return { year, month, day };
   }
 
+  // ---- phone variants ---------------------------------------------------------
+  // profile.phone = national number as typed (e.g. "5550101234");
+  // profile.phoneCode = optional dial code (e.g. "+91").
+  // Per field: include the code when the form signals it needs it
+  // (placeholder starting with "+", "country code" in the label, …).
+  // Fields with a separate country-code dropdown get the plain number here and
+  // have the dropdown filled from the phoneCode profile field.
+  function phoneVariant(d, profile) {
+    const national = String((profile && profile.phone) || "").trim();
+    if (!national) return null;
+    let code = String((profile && profile.phoneCode) || "").trim();
+    if (code && !code.startsWith("+")) code = "+" + code.replace(/[^0-9]/g, "");
+    if (!code) return national;
+
+    if (national.startsWith(code)) return national; // user typed code themselves
+    const hay = u.norm([d.label, d.placeholder, d.name, d.id].join(" "));
+    const wantsCode =
+      hay.includes("country code") ||
+      (d.placeholder || "").trim().startsWith("+");
+    return wantsCode ? code + " " + national : national;
+  }
+
   async function fillField(d, value, opts = {}) {
     try {
       d.el.scrollIntoView({ block: "center", behavior: "instant" });
@@ -126,7 +148,10 @@
     for (const d of fields) {
       let value = undefined;
       let source = "profile";
-      if (d.profileKey === "workAuth") {
+      if (d.profileKey === "phone") {
+        value = phoneVariant(d, profile);
+        source = value && value.indexOf("+") === 0 ? "phone-with-code" : "profile";
+      } else if (d.profileKey === "workAuth") {
         value = deriveWorkAuthValue(d, profile);
         source = "work-countries";
       } else if (d.profileKey === "sponsorship") {

@@ -47,6 +47,7 @@ function status(el, text, ok) {
 const PROFILE_FIELDS_JSON = [
   ["firstName", "First Name"], ["lastName", "Last Name"], ["fullName", "Full Name"],
   ["preferredName", "Preferred Name"], ["email", "Email"], ["phone", "Phone"],
+  ["phoneCode", "Phone country code (e.g. +91 — auto-formats phone fields that require it, fills country-code dropdowns)"],
   ["birthday", "Birthday (MM/DD/YYYY)"],
   ["address1", "Address"], ["address2", "Address 2"], ["city", "City"],
   ["state", "State / Province"], ["zip", "Postal Code"], ["country", "Country"],

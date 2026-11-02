@@ -49,6 +49,7 @@
     { key: "preferredName", label: "Preferred Name", cat: "personal", type: "text" },
     { key: "email", label: "Email", cat: "personal", type: "email" },
     { key: "phone", label: "Phone", cat: "personal", type: "tel" },
+    { key: "phoneCode", label: "Phone Country Code", cat: "personal", type: "text" },
     { key: "birthday", label: "Birthday", cat: "personal", type: "date" },
     // Location
     { key: "address1", label: "Address", cat: "location", type: "text" },
@@ -78,8 +79,7 @@
     { key: "skills", label: "Skills", cat: "experience", type: "text" },
     { key: "resumeText", label: "Resume Text", cat: "experience", type: "textarea", internal: true },
     // Work authorization
-    { key: "workCountries", label: "Countries Authorized to Work In", cat: "workauth", type: "text" },
-    { key: "workAuth", label: "Work Authorization (derived per-country)", cat: "workauth", type: "bool" },
+    { key: "workCountries", label: "Countries Authorized to Work In", cat: "workauth", type: "text" },    { key: "workAuth", label: "Work Authorization (derived per-country)", cat: "workauth", type: "bool" },
     { key: "sponsorship", label: "Needs Sponsorship", cat: "workauth", type: "bool" },
     // EEO (empty by default; user opts in)
     { key: "gender", label: "Gender", cat: "eeo", type: "text" },
@@ -125,6 +125,10 @@
     phone: "phone",
     telephone: "phone",
     "mobile number": "phone",
+    "country code": "phoneCode",
+    "phone country code": "phoneCode",
+    "dial code": "phoneCode",
+    "phone country": "phoneCode",
     birthday: "birthday",
     "date of birth": "birthday",
     dob: "birthday",
