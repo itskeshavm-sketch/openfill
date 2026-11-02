@@ -39,6 +39,12 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
   **Previous Employer / Education** blocks are filled from the matching row
   (company, title, dates, contributions); fields the resume does not state
   (CTC, reporting manager, reason for leaving) stay blank.
+- 💬 **Assistant in Settings**: chat naturally to add or correct facts ("I
+  started college in May 1817 and finished in December 1819"). It sees your
+  profile, structured history, saved answers and the full merged resume text,
+  applies updates to the forms immediately, auto-saves, and asks for
+  high-value gaps such as date of birth. It never accepts EEO fields from the
+  model and only changes work authorization when you state it yourself.
 - 📌 **Local application tracker**: detects submissions ("thank you" screens),
   records company/role/URL/provider, dashboard + CSV/JSON export.
 - 🔒 **Privacy**: everything lives in `chrome.storage.local`. The only network
@@ -54,7 +60,9 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
    keys pre-wired in `src/secrets.js`).
 5. Fill in your profile (or **Import JSON**), pick your resume files, then visit
    any job application (e.g. pick any posting on a Greenhouse board) and press
-   **Alt+Shift+F** or click **⚡ Fill fields** in the floating panel.
+   **Alt+Shift+F** or click **⚡ Fill fields** in the floating panel. The
+   **Assistant** tab in Settings can also collect missing facts and update your
+   history from a sentence.
 
 ## Defaults and providers
 
@@ -75,9 +83,11 @@ node tools/test-parse-resume.js   # deterministic parser, glued-PDF + PDF fixtur
 node tools/test-history.js        # AI history grounding: no invented rows/dates
 node tools/test-pdf.js            # PDF text extraction
 node tools/test-ziplite.js        # DOCX/ZIP extraction
+node tools/test-assistant.js      # assistant gaps, context, JSON/date validation
 node tools/sim-mapping.js         # live mapping: A skip, B blank profile, C offline
 node tools/e2e-options.js         # real Chromium: provider switch, file import, save
 node tools/e2e-form.js            # real Chromium: 143 checks across the full sandbox form
+node tools/e2e-assistant.js       # real Chromium + fake provider: chat auto-apply
 ```
 
 `tools/test-form.html` is the localhost sandbox: run
@@ -90,6 +100,10 @@ separate manual **✨ Fill with AI answers** pass.
 
 `tools/e2e-options.js` uses Playwright's Chromium if present (branded Chrome 137+
 ignores `--load-extension`); set `CHROME=/path/to/chrome` to override.
+`tools/e2e-assistant.js` runs fully offline with a local fake
+OpenAI-compatible server, so it never burns a provider key: it checks the gap
+greeting, resume context in the system prompt, chat-driven profile/history
+updates, persistence and EEO rejection.
 
 ## Keyboard shortcuts (commands)
 
@@ -113,6 +127,7 @@ extension/
     parseResume.js     — layout repair + deterministic resume → profile parser
     history.js         — work/education history grounding, keys and sanitizers
     historyFill.js     — fills repeated Previous Employer / Education blocks
+    assistant.js       — assistant gaps, context, strict reply parsing, dates
     mapCore.js         — shared AI mapping pipeline (options page + Node sim)
     zipLite.js         — local PDF/DOCX/ZIP text extraction
     matcher.js         — deterministic + LLM field mapping
@@ -122,7 +137,7 @@ extension/
     content.js         — orchestration, AI answers, tracking
     background.js      — service worker: BYOK LLM proxy, context menus, commands
   popup.html/js        — toolbar popup
-  options.html/js      — settings: provider/key/model, profile, resume, answers, categories
+  options.html/js      — sidebar settings + Assistant chat, profile, resume, answers
   dashboard.html/js    — application list + export
   icons/               — generated (tools/gen-icons.js)
 tools/

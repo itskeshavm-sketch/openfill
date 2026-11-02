@@ -1,39 +1,90 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OpenFill</title>
   <style>
-    body { width: 300px; margin: 0; font: 13px/1.45 -apple-system,'Segoe UI',Roboto,sans-serif; background:#0f172a; color:#e2e8f0 }
-    header { padding: 12px 14px; border-bottom: 1px solid #1e293b; display:flex; gap:8px; align-items:center }
-    header b { font-size: 14px }
-    .dot { width:9px; height:9px; border-radius:50%; background:#f59e0b; display:inline-block }
-    .dot.ok { background:#10b981 }
-    section { padding: 12px 14px; display:flex; flex-direction:column; gap:8px }
-    button { background:#2563eb; color:#fff; border:0; border-radius:8px; padding:9px 10px; font-weight:600; cursor:pointer; font-size:13px; text-align:left }
-    button.alt { background:#1e293b; color:#cbd5e1 }
-    .row { display:flex; gap:8px }
-    .row > * { flex:1 }
-    .meta { color:#94a3b8; font-size:11.5px }
-    a { color:#60a5fa; text-decoration:none }
+    :root { color-scheme: dark; --bg:#070b14; --surface:#111b2e; --border:#1e2a44; --text:#e8eefc; --muted:#8b9bb8; --accent:#6d8dff; --accent2:#35d0ba; --ok:#34d399; --warn:#fbbf24; }
+    * { box-sizing: border-box; }
+    body {
+      width: 330px; margin: 0; color: var(--text);
+      font: 13px/1.5 ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background:
+        radial-gradient(420px 260px at 100% 0%, rgba(109,141,255,.18), transparent 65%),
+        var(--bg);
+    }
+    button, a { font: inherit; }
+    .head { display: flex; align-items: center; gap: 10px; padding: 14px 15px; border-bottom: 1px solid rgba(148,163,184,.14); }
+    .brand {
+      width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; flex: none;
+      background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #06111f;
+      font-size: 11px; font-weight: 900; letter-spacing: -.4px; box-shadow: 0 8px 22px rgba(109,141,255,.35);
+    }
+    .head-copy { flex: 1; min-width: 0; }
+    .head-copy b { display: block; font-size: 14px; letter-spacing: -.2px; }
+    .head-copy span { display: block; color: var(--muted); font-size: 10.5px; margin-top: 1px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); flex: none; box-shadow: 0 0 0 4px rgba(251,191,36,.12); }
+    .dot.ok { background: var(--ok); box-shadow: 0 0 0 4px rgba(52,211,153,.12); }
+    main { padding: 13px 14px 14px; display: flex; flex-direction: column; gap: 9px; }
+    .site {
+      display: flex; align-items: center; gap: 7px; padding: 8px 10px; border: 1px solid var(--border);
+      border-radius: 10px; background: rgba(255,255,255,.025); color: var(--muted); font-size: 11.5px;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .site::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; }
+    .first-run {
+      display: none; padding: 11px 12px; border: 1px solid rgba(251,191,36,.28);
+      border-radius: 11px; background: rgba(251,191,36,.07); color: #fde68a; font-size: 11.5px;
+    }
+    .first-run b { display: block; color: #fbbf24; margin-bottom: 3px; }
+    .first-run button { margin-top: 8px; width: 100%; }
+    .actions { display: flex; flex-direction: column; gap: 7px; margin-top: 1px; }
+    .btn {
+      width: 100%; border: 1px solid transparent; border-radius: 10px; padding: 10px 12px;
+      cursor: pointer; font-size: 12.5px; font-weight: 700; text-align: left; color: #fff;
+      transition: filter .15s, background .15s, transform .1s;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn.primary { background: linear-gradient(135deg, #5878ff, #6d8dff); box-shadow: 0 8px 22px rgba(109,141,255,.24); }
+    .btn.primary:hover { filter: brightness(1.07); }
+    .btn.ai { background: rgba(167,139,250,.12); border-color: rgba(167,139,250,.28); color: #ddd6fe; }
+    .btn.ai:hover { background: rgba(167,139,250,.2); }
+    .btn.ghost { background: rgba(255,255,255,.04); border-color: var(--border); color: #cbd5e1; }
+    .btn.ghost:hover { background: rgba(255,255,255,.075); }
+    .links { display: flex; align-items: center; gap: 13px; padding-top: 4px; }
+    .links a { color: #9db4ff; text-decoration: none; font-size: 11.5px; }
+    .links a:hover { text-decoration: underline; }
+    .links .assistant-link { margin-left: auto; color: #a7f3e4; }
+    .notice { color: var(--muted); font-size: 10.5px; line-height: 1.45; min-height: 14px; }
+    .notice b { color: var(--text); }
   </style>
 </head>
 <body>
-  <header><span id="dot" class="dot"></span><b>OpenFill</b></header>
-  <section>
-    <div id="firstRun" style="display:none;background:#451a03;border:1px solid #f59e0b;border-radius:8px;padding:8px 10px">
-      <b style="color:#fbbf24">First step:</b> OpenFill only fills what YOU enter. Add your real name, email, phone etc. first — unadded fields stay blank.
-      <button id="goProfile" style="margin-top:6px;width:100%">① Enter my name, email, phone…</button>
+  <header class="head">
+    <div class="brand">OF</div>
+    <div class="head-copy"><b>OpenFill</b><span>Local-first autofill</span></div>
+    <span id="dot" class="dot" title="Provider status"></span>
+  </header>
+  <main>
+    <div id="site" class="site"></div>
+    <div id="firstRun" class="first-run">
+      <b>First step</b>
+      OpenFill only fills what you enter. Add your real name, email, phone and history first — unadded fields stay blank.
+      <button id="goProfile" class="btn ghost" type="button">Enter my details →</button>
     </div>
-    <div id="site" class="meta"></div>
-    <button id="fill">⚡ Fill fields on this page</button>
-    <button id="fillai">✨ Fill with AI answers</button>
-    <button id="track" class="alt">📌 Track this job</button>
-    <div class="row">
+    <div class="actions">
+      <button id="fill" class="btn primary" type="button">⚡ Fill fields on this page</button>
+      <button id="fillai" class="btn ai" type="button">✨ Fill with AI answers</button>
+      <button id="track" class="btn ghost" type="button">📌 Track this job</button>
+    </div>
+    <div class="links">
       <a id="dashboard" href="#" target="_blank">Applications</a>
       <a id="settings" href="#" target="_blank">Settings</a>
+      <a id="assistant" class="assistant-link" href="#" target="_blank">Assistant →</a>
     </div>
-    <div id="notice" class="meta"></div>
-  </section>
+    <div id="notice" class="notice"></div>
+  </main>
   <script src="popup.js"></script>
 </body>
 </html>

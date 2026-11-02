@@ -9,48 +9,176 @@
   let root = null;
   let collapsed = true;
 
+  const CSS = `
+    #openfill-panel-root {
+      --of-bg: #0b1220;
+      --of-surface: #111b2e;
+      --of-surface-2: #162238;
+      --of-border: rgba(148, 163, 184, .18);
+      --of-text: #e8eefc;
+      --of-muted: #8b9bb8;
+      --of-accent: #6d8dff;
+      --of-accent-2: #35d0ba;
+      --of-ok: #34d399;
+      --of-warn: #fbbf24;
+      position: fixed;
+      z-index: 2147483546;
+      right: 18px;
+      bottom: 18px;
+      width: 344px;
+      max-width: calc(100vw - 24px);
+      color: var(--of-text);
+      background:
+        radial-gradient(420px 220px at 100% 0%, rgba(109, 141, 255, .16), transparent 65%),
+        linear-gradient(180deg, #111b2e, #0b1220);
+      border: 1px solid var(--of-border);
+      border-radius: 18px;
+      box-shadow: 0 22px 60px rgba(2, 6, 23, .55), 0 2px 0 rgba(255, 255, 255, .04) inset;
+      font: 13px/1.45 ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      overflow: hidden;
+      opacity: .97;
+      transition: opacity .15s, transform .15s;
+    }
+    #openfill-panel-root:hover { opacity: 1; }
+    #openfill-panel-root * { box-sizing: border-box; }
+    #openfill-panel-root .of-head {
+      display: flex; align-items: center; gap: 10px; padding: 11px 12px;
+      cursor: pointer; user-select: none; border-bottom: 1px solid transparent;
+    }
+    #openfill-panel-root.of-open .of-head { border-bottom-color: var(--of-border); }
+    #openfill-panel-root .of-brand {
+      width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center;
+      flex: none; font-size: 11px; font-weight: 900; letter-spacing: -.4px; color: #06111f;
+      background: linear-gradient(135deg, var(--of-accent), var(--of-accent-2));
+      box-shadow: 0 6px 18px rgba(109, 141, 255, .35);
+    }
+    #openfill-panel-root .of-title { min-width: 0; flex: 1; }
+    #openfill-panel-root .of-title b { display: block; font-size: 13px; letter-spacing: -.1px; }
+    #openfill-panel-root .of-title span { display: block; font-size: 10.5px; color: var(--of-muted); margin-top: 1px; }
+    #openfill-panel-root .of-count {
+      color: var(--of-muted); font-size: 10.5px; padding: 3px 8px; border-radius: 999px;
+      border: 1px solid var(--of-border); background: rgba(255, 255, 255, .03); white-space: nowrap;
+    }
+    #openfill-panel-root .of-tog {
+      all: unset; cursor: pointer; width: 26px; height: 26px; border-radius: 8px;
+      display: grid; place-items: center; color: var(--of-muted); font-size: 15px; line-height: 1;
+    }
+    #openfill-panel-root .of-tog:hover { background: rgba(255, 255, 255, .06); color: var(--of-text); }
+    #openfill-panel-root .of-body { display: none; padding: 12px; flex-direction: column; gap: 10px; }
+    #openfill-panel-root.of-open .of-body { display: flex; }
+    #openfill-panel-root .of-status-row {
+      display: flex; gap: 8px; align-items: flex-start; padding: 9px 10px;
+      border: 1px solid var(--of-border); border-radius: 11px; background: rgba(7, 11, 20, .45);
+    }
+    #openfill-panel-root .of-live {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--of-ok); margin-top: 5px; flex: none;
+      box-shadow: 0 0 0 4px rgba(52, 211, 153, .1);
+    }
+    #openfill-panel-root .of-busy .of-live {
+      background: var(--of-warn); box-shadow: 0 0 0 4px rgba(251, 191, 36, .12);
+      animation: of-pulse 1.1s ease-in-out infinite;
+    }
+    #openfill-panel-root .of-status { color: var(--of-muted); font-size: 11.5px; line-height: 1.45; min-width: 0; }
+    #openfill-panel-root .of-status b { color: var(--of-text); }
+    #openfill-panel-root .of-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    #openfill-panel-root .of-fill, #openfill-panel-root .of-fillai {
+      border: 1px solid transparent; border-radius: 10px; padding: 9px 10px; cursor: pointer;
+      font: inherit; font-size: 11.5px; font-weight: 700; color: #fff; text-align: center;
+      transition: transform .1s, filter .15s, opacity .15s;
+    }
+    #openfill-panel-root .of-fill {
+      background: linear-gradient(135deg, #5878ff, #6d8dff);
+      box-shadow: 0 8px 20px rgba(109, 141, 255, .24);
+    }
+    #openfill-panel-root .of-fill:hover { filter: brightness(1.08); }
+    #openfill-panel-root .of-fillai {
+      background: rgba(167, 139, 250, .12); border-color: rgba(167, 139, 250, .28); color: #ddd6fe;
+    }
+    #openfill-panel-root .of-fillai:hover { background: rgba(167, 139, 250, .2); }
+    #openfill-panel-root .of-fill:active, #openfill-panel-root .of-fillai:active { transform: translateY(1px); }
+    #openfill-panel-root .of-busy .of-fill, #openfill-panel-root .of-busy .of-fillai {
+      opacity: .55; pointer-events: none; cursor: wait;
+    }
+    #openfill-panel-root .of-progress {
+      height: 3px; border-radius: 999px; overflow: hidden; background: rgba(148, 163, 184, .14);
+      display: none;
+    }
+    #openfill-panel-root.of-busy .of-progress { display: block; }
+    #openfill-panel-root .of-progress span {
+      display: block; width: 42%; height: 100%; border-radius: inherit;
+      background: linear-gradient(90deg, transparent, var(--of-accent), var(--of-accent-2), transparent);
+      animation: of-slide 1.15s ease-in-out infinite;
+    }
+    #openfill-panel-root .of-report {
+      max-height: 210px; overflow: auto; display: flex; flex-direction: column; gap: 2px;
+      font-size: 11px; padding-right: 2px;
+    }
+    #openfill-panel-root .of-report:empty { display: none; }
+    #openfill-panel-root .of-report > div {
+      display: flex; justify-content: space-between; gap: 8px; padding: 4px 6px;
+      border-radius: 6px; color: #cbd5e1;
+    }
+    #openfill-panel-root .of-report > div:nth-child(odd) { background: rgba(255, 255, 255, .025); }
+    #openfill-panel-root .of-report span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #openfill-panel-root .of-foot {
+      display: flex; align-items: center; gap: 12px; padding-top: 9px;
+      border-top: 1px solid var(--of-border); margin-top: 1px;
+    }
+    #openfill-panel-root .of-foot a { color: #9db4ff; font-size: 11px; text-decoration: none; cursor: pointer; }
+    #openfill-panel-root .of-foot a:hover { text-decoration: underline; }
+    #openfill-panel-root .of-privacy { margin-left: auto; color: #64748b; font-size: 10px; }
+    #openfill-panel-root .of-spin {
+      display: inline-block; width: 11px; height: 11px; border: 2px solid #7c9aff;
+      border-top-color: transparent; border-radius: 50%; animation: of-spin .7s linear infinite;
+      vertical-align: -2px; margin-right: 5px;
+    }
+    @keyframes of-spin { to { transform: rotate(360deg); } }
+    @keyframes of-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+    @keyframes of-slide { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
+  `;
+
   function mount(fields, provider) {
     if (root) return updateCounts(fields, provider);
+    injectCss();
     root = le("div");
     root.id = "openfill-panel-root";
-    root.style.cssText = `position:fixed;z-index:2147483546;bottom:18px;right:18px;width:330px;
-      background:#0f172a;color:#e2e8f0;border:1px solid #1e293b;border-radius:14px;
-      font:13px/1.45 -apple-system,'Segoe UI',Roboto,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.35);
-      opacity:.95;transition:opacity .15s;border-radius:16px;overflow:hidden`;
     root.innerHTML = innerHTML();
     document.documentElement.appendChild(root);
     wire(fields, provider);
     if (collapsed) collapse();
-    styleHover(root);
+    else expand();
+  }
+
+  function injectCss() {
+    if (document.getElementById("openfill-panel-css")) return;
+    const style = document.createElement("style");
+    style.id = "openfill-panel-css";
+    style.textContent = CSS;
+    document.documentElement.appendChild(style);
   }
 
   function innerHTML() {
     return `
-      <div class="of-head" style="display:flex;align-items:center;gap:8px;padding:10px 12px;cursor:pointer;background:#111a33">
-        <span style="width:10px;height:10px;border-radius:50%;background:#10b981;display:inline-block"></span>
-        <b style="flex:1;font-size:13px">OpenFill</b>
-        <span class="of-count" style="color:#94a3b8;font-size:11px"></span>
-        <button class="of-tog" style="all:unset;cursor:pointer;color:#64748b;font-size:15px;line-height:1">•••</button>
+      <div class="of-head">
+        <span class="of-brand">OF</span>
+        <div class="of-title"><b>OpenFill</b><span>Local-first autofill</span></div>
+        <span class="of-count"></span>
+        <button class="of-tog" type="button" title="Collapse">−</button>
       </div>
-      <div class="of-body" style="padding:12px;display:flex;flex-direction:column;gap:8px">
-        <div class="of-status" style="color:#94a3b8;font-size:12px">Scanning form…</div>
-        <button class="of-fill" style="${btnStyle}">⚡ Fill fields</button>
-        <button class="of-fillai" style="${btnStyle}">✨ Fill with AI answers</button>
-        <div class="of-report" style="max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:3px;font-size:11.5px"></div>
-        <div class="of-foot" style="display:flex;gap:10px;margin-top:4px">
-          <a class="of-profile-link" style="${linkStyle}" href="#">Settings</a>
-          <a class="of-dash" style="${linkStyle}" href="#">Applications</a>
+      <div class="of-body">
+        <div class="of-status-row"><span class="of-live"></span><div class="of-status">Scanning form…</div></div>
+        <div class="of-actions">
+          <button class="of-fill" type="button">⚡ Fill fields</button>
+          <button class="of-fillai" type="button">✨ AI answers</button>
+        </div>
+        <div class="of-progress"><span></span></div>
+        <div class="of-report"></div>
+        <div class="of-foot">
+          <a class="of-profile-link" href="#">Settings</a>
+          <a class="of-dash" href="#">Applications</a>
+          <span class="of-privacy">Profile stays local</span>
         </div>
       </div>`;
-  }
-
-  const btnStyle = `background:#2563eb;color:#fff;border:0;border-radius:8px;padding:8px 10px;
-      cursor:pointer;font-size:12.5px;font-weight:600;text-align:left`;
-  const linkStyle = `color:#60a5fa;font-size:11.5px;text-decoration:none;cursor:pointer`;
-
-  function styleHover(root) {
-    root.addEventListener("mouseenter", () => (root.style.opacity = "1"));
-    root.addEventListener("mouseleave", () => (root.style.opacity = ".93"));
   }
 
   function wire(fields, provider) {
@@ -104,8 +232,8 @@
     setBusy(true);
     const st = root.querySelector(".of-status");
     st.innerHTML =
-      spinnerHTML() +
-      " <b>Processing…</b> " + (fields && fields.length ? "filling " + fields.length + " fields" : "filling fields") +
+      '<span class="of-spin"></span>' +
+      "<b>Processing…</b> " + (fields && fields.length ? "filling " + fields.length + " fields" : "filling fields") +
       " — AI answers may take up to a minute.";
     collapsed = false;
     expand();
@@ -115,30 +243,15 @@
   // showFillReport/setStatus re-enable them when the run completes.
   function setBusy(busy) {
     if (!root) return;
+    root.classList.toggle("of-busy", !!busy);
     for (const b of root.querySelectorAll(".of-fill,.of-fillai")) {
       if (busy) {
         if (!b.dataset.txt) b.dataset.txt = b.textContent;
         b.textContent = "⏳ Processing…";
-        b.style.opacity = "0.55";
-        b.style.pointerEvents = "none";
-        b.style.cursor = "wait";
       } else if (b.dataset.txt) {
         b.textContent = b.dataset.txt;
-        b.style.opacity = "";
-        b.style.pointerEvents = "";
-        b.style.cursor = "";
       }
     }
-  }
-
-  function spinnerHTML() {
-    if (!document.getElementById("of-spin-css")) {
-      const s = document.createElement("style");
-      s.id = "of-spin-css";
-      s.textContent = "@keyframes of-spin{to{transform:rotate(360deg)}}";
-      document.documentElement.appendChild(s);
-    }
-    return '<span style="display:inline-block;width:11px;height:11px;border:2px solid #38bdf8;border-top-color:transparent;border-radius:50%;animation:of-spin .7s linear infinite;vertical-align:-2px;margin-right:5px"></span>';
   }
 
   function setStatus(html) {
@@ -155,17 +268,17 @@
     let filled = 0;
     for (const r of report.slice(0, 40)) {
       const row = le("div", "", "");
-      row.style.cssText = "display:flex;justify-content:space-between;gap:6px;color:#cbd5e1";
       const left = le("span", "", (r.label || "(unlabeled)").slice(0, 40));
-      left.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
       const right = le("span", "", mark(r.status));
-      right.style.color = r.status === "filled" ? "#10b981" : r.status === "manual" ? "#f59e0b" : "#64748b";
+      right.style.color = r.status === "filled" ? "#34d399" : r.status === "manual" ? "#fbbf24" : "#64748b";
       row.append(left, right);
       rep.appendChild(row);
       if (r.status === "filled") filled++;
     }
     const st = root.querySelector(".of-status");
-    st.innerHTML = "Filled <b style='color:#10b981'>" + filled + "</b> / " + report.length + " fields. Review before submitting.";
+    st.innerHTML = "Filled <b style='color:#34d399'>" + filled + "</b> / " + report.length + " fields. Review before submitting.";
+    collapsed = false;
+    expand();
   }
 
   function mark(status) {
@@ -179,10 +292,16 @@
   }
 
   function collapse() {
-    root.querySelector(".of-body").style.display = collapsed ? "none" : "flex";
+    if (!root) return;
+    root.classList.remove("of-open");
+    const tog = root.querySelector(".of-tog");
+    if (tog) { tog.textContent = "+"; tog.title = "Expand"; }
   }
   function expand() {
-    root.querySelector(".of-body").style.display = collapsed ? "none" : "flex";
+    if (!root) return;
+    root.classList.add("of-open");
+    const tog = root.querySelector(".of-tog");
+    if (tog) { tog.textContent = "−"; tog.title = "Collapse"; }
   }
 
   const w = window.__OF || (window.__OF = {});

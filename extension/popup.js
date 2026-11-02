@@ -2,6 +2,7 @@
 
 document.getElementById("dashboard").href = chrome.runtime.getURL("dashboard.html");
 document.getElementById("settings").href = chrome.runtime.getURL("options.html");
+document.getElementById("assistant").href = chrome.runtime.getURL("options.html#assistant");
 
 (async () => {
   // effective settings from the SW (storage merged with built-in secrets.js)
@@ -10,9 +11,9 @@ document.getElementById("settings").href = chrome.runtime.getURL("options.html")
   const hasKey = !!s.apiKey;
   document.getElementById("dot").classList.toggle("ok", hasKey);
   if (!hasKey) {
-    document.getElementById("notice").textContent = "No API key — add one in extension/src/secrets.js (built-in builds) or Settings.";
+    document.getElementById("notice").textContent = "No API key yet — open Settings → AI & models, or add one in extension/src/secrets.js for a built-in build.";
   } else {
-    document.getElementById("notice").textContent = "Model: " + (s.model || "default");
+    document.getElementById("notice").textContent = "Model: " + (s.model || "default") + " · only AI requests leave this browser.";
   }
   // first-run banner until the user has entered basic info
   const { profile } = await chrome.storage.local.get("profile");
@@ -22,7 +23,7 @@ document.getElementById("settings").href = chrome.runtime.getURL("options.html")
   }
 })();
 document.getElementById("goProfile").onclick = () => {
-  chrome.runtime.openOptionsPage();
+  chrome.tabs.create({ url: chrome.runtime.getURL("options.html#profile") });
 };
 
 async function activeTab() {
@@ -46,7 +47,7 @@ async function activeTab() {
     try {
       await chrome.scripting.executeScript({
         target: { tabId: tab.id, allFrames: true },
-        files: ["src/util.js", "src/config.js", "src/sites.js", "src/llm.js", "src/parser.js", "src/matcher.js", "src/filler.js", "src/tracker.js", "src/panel.js", "src/content.js"],
+        files: ["src/util.js", "src/config.js", "src/sites.js", "src/llm.js", "src/parser.js", "src/matcher.js", "src/filler.js", "src/historyFill.js", "src/tracker.js", "src/panel.js", "src/content.js"],
       });
     } catch {}
   }

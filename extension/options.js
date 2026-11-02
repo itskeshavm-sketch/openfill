@@ -11,7 +11,35 @@ const PR = window.__OF && window.__OF.providers;
 const PROVIDERS = (PR && PR.PROVIDERS) || {};
 const DEFAULT_PROVIDER = (PR && PR.DEFAULT_PROVIDER) || "mercury";
 const HIST = window.__OF && window.__OF.history;
+const AS = window.__OF && window.__OF.assistant;
 let SETTINGS = { provider: DEFAULT_PROVIDER, providerConfigs: {} };
+let DIRTY = false;
+
+function esc(v) {
+  return String(v == null ? "" : v)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function toast(text, ok) {
+  const el = $("toast");
+  if (!el) return;
+  el.textContent = text;
+  el.className = "toast show " + (ok === false ? "err" : "ok");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { el.className = "toast"; }, 3200);
+}
+
+function setDirty(v) {
+  DIRTY = !!v;
+  const el = $("saveState");
+  if (!el) return;
+  el.classList.toggle("dirty", DIRTY);
+  el.innerHTML = '<span class="save-dot"></span> ' + (DIRTY ? "Unsaved changes" : "Saved locally");
+}
+
 
 function providerMeta(id) {
   return PROVIDERS[id] || { id, label: id, short: id, baseUrl: "", model: "", models: [], keyHint: "" };
@@ -218,19 +246,62 @@ $("testModels").onclick = async () => {
 const PROFILE_FIELDS_JSON = [
   ["firstName", "First Name"], ["lastName", "Last Name"], ["fullName", "Full Name"],
   ["preferredName", "Preferred Name"], ["email", "Email"], ["phone", "Phone"],
-  ["phoneCode", "Phone country code (e.g. +91 — auto-formats phone fields that require it, fills country-code dropdowns)"],
-  ["birthday", "Birthday (MM/DD/YYYY)"],
-  ["address1", "Address"], ["address2", "Address 2"], ["city", "City"],
+  ["phoneCode", "Phone Country Code"], ["birthday", "Date of Birth"],
+  ["address1", "Address"], ["address2", "Address Line 2"], ["city", "City"],
   ["state", "State / Province"], ["zip", "Postal Code"], ["country", "Country"],
   ["linkedin", "LinkedIn URL"], ["github", "GitHub URL"], ["portfolio", "Portfolio"], ["website", "Website"],
   ["school", "School"], ["degree", "Highest Degree"], ["major", "Major"],
   ["gradYear", "Graduation Year"], ["gradMonth", "Graduation Month"], ["gpa", "GPA"],
   ["currentCompany", "Current Company"], ["currentTitle", "Current Role"],
-  ["yearsExperience", "Years of Experience"], ["skills", "Skills (comma-separated)"],
-  ["workCountries", "Countries you're allowed to work in (comma-separated — e.g. United States, India)"],
-  ["sponsorship", "Needs sponsorship? (yes/no — leave blank and OpenFill answers per-country from the work-countries list)"],
-  ["gender", "Gender"], ["ethnicity", "Ethnicity"], ["veteran", "Veteran status (yes/no)"], ["disability", "Disability status (yes/no)"],
+  ["yearsExperience", "Years of Experience"], ["skills", "Skills"],
+  ["workCountries", "Countries Authorized to Work In"],
+  ["sponsorship", "Needs Sponsorship?"],
+  ["gender", "Gender"], ["ethnicity", "Ethnicity"], ["veteran", "Veteran Status"], ["disability", "Disability Status"],
 ];
+
+const PROFILE_LABELS = Object.fromEntries(PROFILE_FIELDS_JSON);
+const PROFILE_HINTS = {
+  phoneCode: "Auto-formats phone fields that need a country code, e.g. +91.",
+  birthday: "MM/DD/YYYY — only used on date-of-birth fields.",
+  address1: "Street address used by location fields.",
+  skills: "Comma-separated, e.g. SQL, Python, supply chain planning.",
+  workCountries: "Comma-separated, e.g. India, United States. Never inferred from a resume.",
+  sponsorship: "Leave blank to answer per-country from the list above.",
+  gender: "Only used when demographic fields are enabled. Never AI-inferred.",
+  ethnicity: "Only used when demographic fields are enabled. Never AI-inferred.",
+  veteran: "Only used when demographic fields are enabled. Defaults to No.",
+  disability: "Only used when demographic fields are enabled. Defaults to No.",
+};
+
+const PROFILE_GROUPS = [
+  { title: "Identity", note: "How applications reach you", fields: ["firstName", "lastName", "fullName", "preferredName", "email", "phone", "phoneCode", "birthday"] },
+  { title: "Location", note: "Used by address and location questions", fields: ["address1", "address2", "city", "state", "zip", "country"] },
+  { title: "Links", note: "Social and portfolio fields", fields: ["linkedin", "github", "portfolio", "website"] },
+  { title: "Education summary", note: "Highest degree · history rows below stay authoritative", fields: ["school", "degree", "major", "gradYear", "gradMonth", "gpa"] },
+  { title: "Current role & skills", note: "The first work-history row can fill these automatically", fields: ["currentCompany", "currentTitle", "yearsExperience", "skills"] },
+  { title: "Work authorization", note: "Only changed by you, never inferred", fields: ["workCountries", "sponsorship"] },
+  { title: "Demographic (EEO)", note: "Never inferred · veteran/disability default to No", fields: ["gender", "ethnicity", "veteran", "disability"] },
+];
+
+const PROFILE_WIDE = new Set(["address1", "skills", "workCountries"]);
+
+function renderProfileFields(p) {
+  const grid = $("profileGrid");
+  if (!grid) return;
+  grid.innerHTML = PROFILE_GROUPS.map((group) => {
+    const fields = group.fields.map((key) => {
+      const label = PROFILE_LABELS[key] || key;
+      const hint = PROFILE_HINTS[key] || "";
+      const value = esc(p[key] || "");
+      return `<div class="field${PROFILE_WIDE.has(key) ? " wide" : ""}">` +
+        `<label for="pf_${key}">${esc(label)}</label>` +
+        `<input id="pf_${key}" type="text" value="${value}" spellcheck="false" />` +
+        (hint ? `<div class="hint">${esc(hint)}</div>` : "") +
+        `</div>`;
+    }).join("");
+    return `<div class="field-group"><div class="field-group-head"><h3>${esc(group.title)}</h3><span>${esc(group.note)}</span></div><div class="grid">${fields}</div></div>`;
+  }).join("");
+}
 
 /* ---------- 2a. Structured work + education history ---------------------- */
 const HISTORY_DEFS = {
@@ -432,11 +503,7 @@ async function aiExtractHistory(master) {
 async function loadProfile() {
   const { profile } = await chrome.storage.local.get("profile");
   const p = profile || {};
-  const grid = $("profileGrid");
-  grid.innerHTML = PROFILE_FIELDS_JSON.map(
-    ([k, label]) =>
-      `<div><label for="pf_${k}">${label}</label><input id="pf_${k}" type="text" value="${(p[k] || "").replace(/"/g, "&quot;")}" /></div>`
-  ).join("");
+  renderProfileFields(p);
   renderHistory("work", p.workHistory);
   renderHistory("education", p.educationHistory);
   // resume text
@@ -452,6 +519,8 @@ async function loadProfile() {
   const rf = resumeFiles || {};
   const newest = Object.entries(rf).sort((a, b) => (b[1].savedAt || "").localeCompare(a[1].savedAt || ""))[0];
   $("resumeState").textContent = newest ? "Attached file: " + newest[1].name : "No file attached yet.";
+  ASSISTANT_FILES = Object.values(rf).sort((a, b) => String(b.savedAt || "").localeCompare(String(a.savedAt || "")));
+  await loadAssistant();
 }
 
 $("addWork").onclick = () => addHistoryRow("work", {});
@@ -501,37 +570,75 @@ $("aiHistory").onclick = async () => {
   }
 };
 
-$("saveProfile").onclick = async () => {
+/* Collect the whole page into the same profile shape the filler reads. Flat
+ * current-company / education fields are derived from history only when they
+ * are blank, so a manual override is never overwritten. */
+function collectProfileFromForm() {
   const profile = {};
-  for (const [k] of PROFILE_FIELDS_JSON) profile[k] = $("pf_" + k).value.trim();
+  for (const [k] of PROFILE_FIELDS_JSON) {
+    const el = $("pf_" + k);
+    profile[k] = el ? el.value.trim() : "";
+  }
   profile.resumeText = $("resumeText").value;
   profile.workHistory = readHistory("work");
   profile.educationHistory = readHistory("education");
 
-  // Keep the flat fields usable even when the user only filled the rows: the
-  // first company is the current one, the highest degree is the summary.
   const w0 = profile.workHistory[0];
   if (w0) {
-    if (!profile.currentCompany && w0.company) { profile.currentCompany = w0.company; $("pf_currentCompany").value = w0.company; }
-    if (!profile.currentTitle && w0.title) { profile.currentTitle = w0.title; $("pf_currentTitle").value = w0.title; }
+    if (!profile.currentCompany && w0.company) {
+      profile.currentCompany = w0.company;
+      if ($("pf_currentCompany")) $("pf_currentCompany").value = w0.company;
+    }
+    if (!profile.currentTitle && w0.title) {
+      profile.currentTitle = w0.title;
+      if ($("pf_currentTitle")) $("pf_currentTitle").value = w0.title;
+    }
   }
   const edu = highestEducation(profile.educationHistory);
   if (edu) {
     for (const [flat, key] of [["school", "school"], ["degree", "degree"], ["major", "major"], ["gradYear", "endYear"], ["gpa", "gpa"]]) {
-      if (!profile[flat] && edu[key]) { profile[flat] = edu[key]; $("pf_" + flat).value = edu[key]; }
+      if (!profile[flat] && edu[key]) {
+        profile[flat] = edu[key];
+        if ($("pf_" + flat)) $("pf_" + flat).value = edu[key];
+      }
     }
   }
+  return profile;
+}
 
-  // persist answers + category toggles in the same click
+function collectAnswersFromForm() {
   const answers = {};
   for (const div of $("answersGrid").children) {
-    const k = div.querySelector(".a-key").value.trim();
-    const v = div.querySelector(".a-val").value.trim();
-    if (k) answers[k] = v;
+    const keyEl = div.querySelector(".a-key");
+    const valEl = div.querySelector(".a-val");
+    if (!keyEl || !valEl) continue;
+    const k = keyEl.value.trim();
+    if (k) answers[k] = valEl.value.trim();
   }
+  return answers;
+}
+
+async function persistProfile(profile) {
+  await chrome.storage.local.set({ profile });
+  return profile;
+}
+
+async function saveProfileData(opts = {}) {
+  const profile = collectProfileFromForm();
+  const answers = collectAnswersFromForm();
   await chrome.storage.local.set({ profile, answers, fillCategories: readCats() });
-  status($("profileStatus"), "Saved profile, answers and categories.", true);
-};
+  setDirty(false);
+  updateAssistantHealth();
+  updateAssistantContext();
+  if (!opts.silent) {
+    status($("profileStatus"), "Saved profile, answers and categories.", true);
+    toast("Saved locally", true);
+  }
+  return { profile, answers };
+}
+
+$("saveProfile").onclick = () => saveProfileData();
+if ($("topSave")) $("topSave").onclick = () => saveProfileData();
 
 $("exportProfile").onclick = async () => {
   const { profile } = await chrome.storage.local.get("profile");
@@ -659,6 +766,8 @@ $("resumeFile").onchange = async (e) => {
   window.__OF_MASTER = master;
   $("retryMapping").dataset.files = String(okNames.length);
   await mapMasterIntoProfile(master, okNames.length, st);
+  updateAssistantContext();
+  renderSuggestions();
 };
 
 /* Map the saved master resume text into profile fields. Kept separate from the
@@ -865,25 +974,47 @@ function parseJsonLoose(s) {
 function renderAnswers(obj) {
   const grid = $("answersGrid");
   grid.innerHTML = "";
-  for (const [k, v] of Object.entries(obj)) grid.appendChild(answerRow(k, v));
+  const entries = Object.entries(obj || {});
+  if (!entries.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    empty.textContent = "No saved answers yet. Add one below — matching is case-insensitive and works inside longer questions.";
+    grid.appendChild(empty);
+    return;
+  }
+  for (const [k, v] of entries) grid.appendChild(answerRow(k, v));
 }
 function answerRow(k = "", v = "") {
   const div = document.createElement("div");
-  div.innerHTML = `<input class="a-key" type="text" placeholder="match text (e.g. why us)" value="${k.replace(/"/g, "&quot;")}" /><input class="a-val" type="text" placeholder="saved answer" value="${v.replace(/"/g, "&quot;")}" />`;
-  div.classList.add("card");
-  div.style.padding = "8px";
+  div.className = "answer-row";
+  div.innerHTML =
+    `<div><label>Question phrase</label><input class="a-key" type="text" placeholder="e.g. why do you want to join" value="${esc(k)}" /></div>` +
+    `<div><label>Saved answer</label><input class="a-val" type="text" placeholder="answer OpenFill should use" value="${esc(v)}" /></div>` +
+    `<button class="btn ghost small a-del" type="button" title="Remove answer">Remove</button>`;
+  div.querySelector(".a-del").onclick = () => div.remove();
   return div;
 }
-$("addAnswer").onclick = () => $("answersGrid").appendChild(answerRow());
+$("addAnswer").onclick = () => {
+  const grid = $("answersGrid");
+  const empty = grid.querySelector(".empty-state");
+  if (empty) empty.remove();
+  grid.appendChild(answerRow());
+};
 
 /* ---------- 5. Categories ---------- */
 const CATS = [
-  ["personal", "Personal"], ["location", "Location"], ["links", "Social & Links"],
-  ["education", "Education"], ["experience", "Experience"], ["workauth", "Work Authorization"].slice(0), ["eeo", "Demographic (EEO)"],
+  ["personal", "Personal", "Name, email, phone, birthday"],
+  ["location", "Location", "Address and location questions"],
+  ["links", "Social & Links", "LinkedIn, GitHub, portfolio, website"],
+  ["education", "Education", "School, degree, major, graduation"],
+  ["experience", "Experience", "Current role and work history"],
+  ["workauth", "Work Authorization", "Countries authorized to work in"],
+  ["eeo", "Demographic (EEO)", "Never AI-inferred · veteran/disability default to No"],
 ];
 function renderCats(state) {
-  $("catGrid").innerHTML = CATS.map(([id, label]) =>
-    `<div class="cat"><input type="checkbox" id="cat_${id}" ${state[id] !== false ? "checked" : ""} style="width:auto" /><label for="cat_${id}" style="margin:0">${label}</label></div>`
+  $("catGrid").innerHTML = CATS.map(([id, label, desc]) =>
+    `<div class="cat"><input type="checkbox" id="cat_${id}" ${state[id] !== false ? "checked" : ""} />` +
+    `<div><label for="cat_${id}">${esc(label)}</label><span class="cat-desc">${esc(desc)}</span></div></div>`
   ).join("");
 }
 function readCats() {
@@ -892,9 +1023,420 @@ function readCats() {
   return out;
 }
 
+/* ---------- 6. Assistant chat ------------------------------------------------
+ * The assistant sees the same profile/history/answers/resume text the filler
+ * uses. Its reply is parsed by src/assistant.js (strict key allow-list, EEO
+ * rejected) and applied to the forms immediately, then auto-saved. Nothing is
+ * sent until the user types; the welcome message is generated locally. */
+const CHAT_STORE_KEY = "assistantChat";
+const CHAT_MAX = 80;
+let ASSISTANT_CHAT = [];
+let ASSISTANT_BUSY = false;
+let ASSISTANT_FILES = [];
+
+const TAB_META = {
+  assistant: ["Assistant", "Tell the assistant what to add, correct, or explain."],
+  profile: ["Profile", "Your facts, work history, and education history."],
+  resume: ["Resume & cover letters", "Upload once; text is extracted locally and merged."],
+  ai: ["AI provider & model", "Bring your own OpenAI-compatible endpoint."],
+  answers: ["Saved answers", "Reusable answers matched before AI is called."],
+  categories: ["Fill categories", "Choose what OpenFill may fill on a form."],
+};
+
+function showTab(name, opts = {}) {
+  const tab = TAB_META[name] ? name : "assistant";
+  document.querySelectorAll(".nav-item[data-tab]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.tab === tab);
+  });
+  document.querySelectorAll(".tab-panel").forEach((panel) => {
+    const on = panel.dataset.panel === tab;
+    panel.hidden = !on;
+    panel.classList.toggle("active", on);
+  });
+  const meta = TAB_META[tab];
+  if ($("pageTitle")) $("pageTitle").textContent = meta[0];
+  if ($("pageSubtitle")) $("pageSubtitle").textContent = meta[1];
+  if (opts.hash !== false && location.hash !== "#" + tab) {
+    try { history.replaceState(null, "", "#" + tab); } catch {}
+  }
+  if (tab === "assistant") {
+    updateAssistantHealth();
+    updateAssistantContext();
+    renderSuggestions();
+    setTimeout(scrollChat, 30);
+  }
+}
+
+function normText(v) {
+  return String(v == null ? "" : v).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function chatTime(ts) {
+  try {
+    return new Date(ts || Date.now()).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  } catch { return ""; }
+}
+
+function renderChat() {
+  const box = $("assistantMessages");
+  if (!box) return;
+  const list = ASSISTANT_CHAT.length
+    ? ASSISTANT_CHAT
+    : [{ role: "assistant", content: AS ? AS.greeting(collectProfileFromForm()) : "Hi — tell me what you'd like to add.", welcome: true, at: Date.now() }];
+  box.innerHTML = list.map((m) => {
+    const isUser = m.role === "user";
+    const updates = Array.isArray(m.updates) ? m.updates : [];
+    const questions = Array.isArray(m.questions) ? m.questions : [];
+    return `<div class="msg ${isUser ? "user" : "assistant"}">` +
+      `<div class="avatar ${isUser ? "user" : ""}">${isUser ? "YOU" : "OF"}</div>` +
+      `<div><div class="bubble">${esc(m.content)}</div>` +
+      (updates.length ? `<div class="updates">${updates.map((u) => `<span class="chip">✓ ${esc(u)}</span>`).join("")}</div>` : "") +
+      (questions.length ? `<div class="followups">${questions.map((q) => `<div class="followup">${esc(q)}</div>`).join("")}</div>` : "") +
+      `<div class="meta">${esc(chatTime(m.at))}${m.error ? " · not sent" : ""}</div></div></div>`;
+  }).join("");
+  scrollChat();
+}
+
+function scrollChat() {
+  const box = $("assistantMessages");
+  if (box) box.scrollTop = box.scrollHeight;
+}
+
+function showTyping() {
+  const box = $("assistantMessages");
+  if (!box) return;
+  const el = document.createElement("div");
+  el.id = "assistantTyping";
+  el.className = "msg assistant";
+  el.innerHTML = `<div class="avatar">OF</div><div class="bubble"><span class="typing"><span></span><span></span><span></span></span></div>`;
+  box.appendChild(el);
+  scrollChat();
+}
+
+function saveChat() {
+  const data = {};
+  data[CHAT_STORE_KEY] = ASSISTANT_CHAT.slice(-CHAT_MAX);
+  return chrome.storage.local.set(data).catch(() => {});
+}
+
+function appendMessage(role, content, extra) {
+  const msg = Object.assign({ role, content: String(content || ""), at: Date.now() }, extra || {});
+  ASSISTANT_CHAT.push(msg);
+  if (ASSISTANT_CHAT.length > CHAT_MAX) ASSISTANT_CHAT = ASSISTANT_CHAT.slice(-CHAT_MAX);
+  saveChat();
+  return msg;
+}
+
+async function loadAssistant() {
+  const st = await chrome.storage.local.get(CHAT_STORE_KEY).catch(() => ({}));
+  const raw = Array.isArray(st[CHAT_STORE_KEY]) ? st[CHAT_STORE_KEY] : [];
+  ASSISTANT_CHAT = raw
+    .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
+    .slice(-CHAT_MAX)
+    .map((m) => ({ role: m.role, content: m.content, at: m.at, updates: m.updates, questions: m.questions, error: m.error }));
+  renderChat();
+  updateAssistantHealth();
+  updateAssistantContext();
+  renderSuggestions();
+}
+
+function updateAssistantHealth() {
+  if (!AS) return;
+  const h = AS.profileHealth(collectProfileFromForm());
+  const ring = $("assistantRing");
+  if (ring) ring.style.background = `conic-gradient(var(--accent) ${h.percent * 3.6}deg, var(--border) 0deg)`;
+  if ($("assistantScore")) $("assistantScore").textContent = h.percent + "%";
+  if ($("assistantScoreLabel")) {
+    $("assistantScoreLabel").textContent = h.percent >= 90 ? "Ready to fill" : h.percent >= 60 ? "Almost there" : h.percent >= 30 ? "Making progress" : "Getting started";
+  }
+  if ($("assistantScoreHint")) {
+    $("assistantScoreHint").textContent = h.gaps.length ? h.gaps.length + " detail(s) would make autofill stronger." : "Core profile looks complete.";
+  }
+  const gaps = $("assistantGaps");
+  if (!gaps) return;
+  const top = h.gaps.slice(0, 4);
+  gaps.innerHTML = top.length
+    ? top.map((g) => `<div class="health-item"><span class="dot"></span><div><b>${esc(g.label)}</b><span>${esc(String(g.question).slice(0, 110))}</span></div></div>`).join("")
+    : `<div class="empty-state">No core gaps — tell me about a new role, degree or correction.</div>`;
+}
+
+function updateAssistantContext() {
+  const profile = collectProfileFromForm();
+  const work = profile.workHistory.length;
+  const edu = profile.educationHistory.length;
+  const answers = Object.keys(collectAnswersFromForm()).length;
+  const chars = ($("resumeText").value || "").trim().length;
+  const files = ASSISTANT_FILES.length;
+  const health = AS ? AS.profileHealth(profile) : { filled: 0, total: 0 };
+  if ($("assistantContext")) {
+    $("assistantContext").textContent = work + " role(s) · " + edu + " degree(s) · " + (chars ? chars.toLocaleString() + " resume chars" : "no resume text yet");
+  }
+  const sources = $("assistantSources");
+  if (sources) {
+    sources.innerHTML = [
+      ["Profile", health.filled + "/" + health.total + " core fields"],
+      ["Work history", work + " row(s)"],
+      ["Education", edu + " row(s)"],
+      ["Saved answers", answers + " answer(s)"],
+      ["Resume text", chars ? chars.toLocaleString() + " chars" : "not added"],
+      ["Uploaded files", files + " stored"],
+    ].map(([label, value]) => `<div class="source-row"><span>${esc(label)}</span><b>${esc(value)}</b></div>`).join("");
+  }
+}
+
+function starterFor(gap) {
+  switch (gap && gap.key) {
+    case "birthday": return "My date of birth is ";
+    case "phone": return "My phone number is ";
+    case "email": return "My email is ";
+    case "address": return "My address is ";
+    case "workCountries": return "I'm authorized to work in ";
+    case "education": return "I studied ";
+    case "currentRole": return "I work as ";
+    case "workHistory": return "I have a role: ";
+    case "educationHistory": return "I also studied ";
+    case "skills": return "My skills include ";
+    case "linkedin": return "My LinkedIn is ";
+    case "yearsExperience": return "I have years of experience: ";
+    default: return "";
+  }
+}
+
+function renderSuggestions() {
+  const box = $("assistantSuggestions");
+  if (!box) return;
+  if (ASSISTANT_CHAT.length) { box.innerHTML = ""; return; }
+  const items = [{ label: "What's missing?", send: "What's missing in my profile?" }];
+  if (AS) {
+    for (const gap of AS.missingProfileItems(collectProfileFromForm(), { limit: 3 })) {
+      items.push({ label: "Add " + gap.label.toLowerCase(), fill: starterFor(gap) });
+    }
+  }
+  items.push({ label: "Add a role", fill: "I have a new role: " });
+  items.push({ label: "Add a degree", fill: "I studied " });
+  box.innerHTML = items.map((item, i) => `<button class="suggestion" type="button" data-i="${i}">${esc(item.label)}</button>`).join("");
+  box.querySelectorAll(".suggestion").forEach((btn) => {
+    btn.onclick = () => {
+      const item = items[Number(btn.dataset.i)];
+      if (!item) return;
+      if (item.send) { sendChat(item.send); return; }
+      const input = $("assistantInput");
+      if (!input) return;
+      input.value = item.fill || "";
+      input.focus();
+      autoGrow(input);
+    };
+  });
+}
+
+function autoGrow(el) {
+  if (!el) return;
+  el.style.height = "auto";
+  el.style.height = Math.min(el.scrollHeight, 140) + "px";
+}
+
+function setAssistantBusy(busy, text) {
+  ASSISTANT_BUSY = !!busy;
+  const send = $("assistantSend");
+  if (send) send.disabled = !!busy;
+  if ($("assistantStatus")) $("assistantStatus").textContent = text || (busy ? "Thinking…" : "Ready");
+}
+
+/* Update rows returned by the assistant. Matching is by company/school (or
+ * title/degree), then by a single non-empty row for date-only corrections. A
+ * blank spare row is reused before appending so the form does not grow junk. */
+function applyHistoryPatch(kind, list) {
+  if (!Array.isArray(list) || !list.length) return 0;
+  const def = HISTORY_DEFS[kind];
+  const box = $(def.box);
+  if (!box) return 0;
+  const rows = () => Array.from(box.querySelectorAll(".hist-row"));
+  const fieldNames = def.fields.map((f) => f[0]);
+  let touched = 0;
+  for (const patch of list) {
+    if (!patch || typeof patch !== "object") continue;
+    const clean = {};
+    for (const f of fieldNames) {
+      const v = String(patch[f] == null ? "" : patch[f]).trim();
+      if (v) clean[f] = v;
+    }
+    if (!Object.keys(clean).length) continue;
+    const ident = kind === "work" ? (clean.company || clean.title) : (clean.school || clean.degree);
+    const identNorm = normText(ident);
+    let target = null;
+    if (identNorm) {
+      const keys = kind === "work" ? ["company", "title"] : ["school", "degree"];
+      target = rows().find((row) => keys.some((f) => {
+        const el = row.querySelector(`[data-f="${f}"]`);
+        const v = normText(el && el.value);
+        return v && (v === identNorm || v.includes(identNorm) || identNorm.includes(v));
+      })) || null;
+    }
+    if (!target) {
+      const blank = rows().find((row) => fieldNames.every((f) => {
+        const el = row.querySelector(`[data-f="${f}"]`);
+        return !String((el && el.value) || "").trim();
+      }));
+      if (blank && identNorm) target = blank;
+    }
+    if (!target && !identNorm) {
+      const filled = rows().filter((row) => fieldNames.some((f) => {
+        const el = row.querySelector(`[data-f="${f}"]`);
+        return String((el && el.value) || "").trim();
+      }));
+      if (filled.length === 1) target = filled[0];
+    }
+    if (target) {
+      for (const [f, v] of Object.entries(clean)) {
+        const el = target.querySelector(`[data-f="${f}"]`);
+        if (el && el.value.trim() !== v) { el.value = v; touched++; }
+      }
+    } else {
+      addHistoryRow(kind, clean);
+      touched++;
+    }
+  }
+  if (touched) renumberHistory(kind);
+  return touched;
+}
+
+async function applyAssistantPayload(payload) {
+  const chips = [];
+  let changed = false;
+  for (const [key, rawValue] of Object.entries(payload.profile || {})) {
+    const value = String(rawValue == null ? "" : rawValue).trim();
+    const el = $("pf_" + key);
+    if (!el || !value || el.value.trim() === value) continue;
+    el.value = value;
+    changed = true;
+    chips.push((AS && AS.PROFILE_LABELS[key]) || PROFILE_LABELS[key] || key);
+  }
+  const work = applyHistoryPatch("work", payload.workHistory);
+  if (work) { chips.push("Work history"); changed = true; }
+  const edu = applyHistoryPatch("education", payload.educationHistory);
+  if (edu) { chips.push("Education history"); changed = true; }
+
+  let answersChanged = false;
+  const answers = collectAnswersFromForm();
+  for (const [key, rawValue] of Object.entries(payload.answers || {})) {
+    const value = String(rawValue == null ? "" : rawValue).trim();
+    if (!key || !value) continue;
+    const existing = Object.keys(answers).find((k) => AS && AS.normKey(k) === AS.normKey(key));
+    if (existing) {
+      if (answers[existing] !== value) { answers[existing] = value; answersChanged = true; }
+    } else {
+      answers[key] = value;
+      answersChanged = true;
+    }
+  }
+  if (answersChanged) {
+    renderAnswers(answers);
+    chips.push("Saved answer");
+    changed = true;
+  }
+  if (changed) await saveProfileData({ silent: true });
+  updateAssistantHealth();
+  updateAssistantContext();
+  return { chips: Array.from(new Set(chips)), changed };
+}
+
+async function sendChat(textArg) {
+  if (ASSISTANT_BUSY) return;
+  const input = $("assistantInput");
+  const text = String(textArg != null ? textArg : (input && input.value) || "").trim();
+  if (!text) return;
+  appendMessage("user", text);
+  if (input) { input.value = ""; autoGrow(input); }
+  renderChat();
+  showTyping();
+  setAssistantBusy(true, "Thinking…");
+  const prior = ASSISTANT_CHAT.slice(0, -1);
+  try {
+    const profile = collectProfileFromForm();
+    const answers = collectAnswersFromForm();
+    const messages = AS.buildMessages({
+      profile,
+      answers,
+      resumeText: $("resumeText").value || "",
+      resumeFiles: ASSISTANT_FILES,
+      chat: prior,
+      userText: text,
+    });
+    const r = await chrome.runtime.sendMessage({
+      type: "llmChat",
+      provider: currentProvider(),
+      baseUrl: $("baseUrl").value.trim(),
+      apiKey: $("apiKey").value.trim(),
+      model: $("model").value.trim() || undefined,
+      messages,
+      temperature: 0.4,
+      maxTokens: 900,
+      timeoutMs: 60000,
+    });
+    if (!r || r.ok === false || !r.content) {
+      throw new Error((r && r.error) || "The provider returned no text.");
+    }
+    const payload = AS.parseAssistantPayload(r.content, { userText: text });
+    const applied = await applyAssistantPayload(payload);
+    appendMessage("assistant", payload.reply, { updates: applied.chips, questions: payload.questions });
+    setAssistantBusy(false, applied.changed ? "Updated & saved" : "Ready");
+  } catch (err) {
+    const msg = String((err && err.message) || err).slice(0, 220);
+    appendMessage("assistant", "I couldn't reach the AI provider just now. " + msg + " Your profile is unchanged — try again, or check AI & models.", { error: true });
+    setAssistantBusy(false, "Provider error");
+  } finally {
+    const typing = $("assistantTyping");
+    if (typing) typing.remove();
+    renderChat();
+    renderSuggestions();
+    updateAssistantHealth();
+    updateAssistantContext();
+    if (input) input.focus();
+  }
+}
+
+if ($("assistantSend")) $("assistantSend").onclick = () => sendChat();
+if ($("assistantInput")) {
+  $("assistantInput").addEventListener("input", (e) => autoGrow(e.target));
+  $("assistantInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      sendChat();
+    }
+  });
+}
+if ($("assistantClear")) {
+  $("assistantClear").onclick = async () => {
+    if (ASSISTANT_BUSY) return;
+    ASSISTANT_CHAT = [];
+    await chrome.storage.local.remove(CHAT_STORE_KEY).catch(() => {});
+    renderChat();
+    renderSuggestions();
+    updateAssistantHealth();
+    updateAssistantContext();
+    if ($("assistantStatus")) $("assistantStatus").textContent = "Chat cleared";
+    if ($("assistantInput")) $("assistantInput").focus();
+  };
+}
+
+document.querySelectorAll(".nav-item[data-tab]").forEach((btn) => {
+  btn.addEventListener("click", () => showTab(btn.dataset.tab));
+});
+window.addEventListener("hashchange", () => showTab((location.hash || "#assistant").slice(1), { hash: false }));
+
+for (const id of ["profileGrid", "workHistory", "educationHistory", "resumeText", "answersGrid", "catGrid"]) {
+  const el = $(id);
+  if (!el) continue;
+  el.addEventListener("input", () => setDirty(true));
+  el.addEventListener("change", () => setDirty(true));
+}
+showTab((location.hash || "#assistant").slice(1), { hash: false });
+
 async function loadAll() {
   await loadSettings();
   await loadProfile();
+  updateAssistantHealth();
+  updateAssistantContext();
 }
 
 loadAll();
