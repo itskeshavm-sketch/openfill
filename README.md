@@ -58,6 +58,10 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
 - 🎯 **Click a fill result to jump to it**: every row in the panel's fill report
   scrolls the page to that control and flashes it, so fields OpenFill could not
   answer are easy to finish by hand.
+- 🫧 **Close and reopen the panel**: the **×** in the panel header folds it into
+  a small OpenFill bubble at the same corner (Escape also closes it). Click the
+  bubble to unfold the panel with the same report, correction prompt, size and
+  position; the bubble gets a dot when a correction is waiting.
 - 💬 **Assistant in Settings**: chat naturally to add or correct facts ("I
   started college in May 1817 and finished in December 1819"). It sees your
   profile, structured history, saved answers, learned additional fields and the
@@ -109,9 +113,9 @@ node tools/test-assistant.js      # assistant gaps, context, JSON/date validatio
 node tools/test-site-memory.js    # per-host field keys, merge/forget, option reuse, learned fields
 node tools/sim-mapping.js         # live mapping: A skip, B blank profile, C offline
 node tools/e2e-options.js         # real Chromium: provider switch, file import, save
-node tools/e2e-form.js            # real Chromium: 145 checks across the full sandbox form
+node tools/e2e-form.js            # real Chromium: 158 checks across the full sandbox form
 node tools/e2e-form-hard.js       # real Chromium: 143 checks on the hard-mode layout
-node tools/e2e-site-memory.js     # real Chromium: 69 checks for jump-to-field, remember -> reuse -> forget
+node tools/e2e-site-memory.js     # real Chromium: 72 checks for jump-to-field, remember -> reuse -> forget
 node tools/e2e-assistant.js       # real Chromium + fake provider: 56 checks for chat auto-apply
 ```
 

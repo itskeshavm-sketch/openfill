@@ -18,7 +18,11 @@
     showMemoryNotice,
   };
   let root = null;
+  let launcher = null;
   let collapsed = true;
+  let closed = false;
+  let closeTimer = null;
+  let launcherTimer = null;
   let suppressClickUntil = 0;
   let memoryCount = 0;
   let memoryPrompt = [];
@@ -58,10 +62,18 @@
       font: 13px/1.45 ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       overflow: hidden;
       opacity: .97;
-      transition: opacity .15s, transform .15s;
+      transform-origin: 100% 100%;
+      transition: opacity .2s ease, transform .3s cubic-bezier(.2, .9, .3, 1.1);
     }
     #openfill-panel-root:hover { opacity: 1; }
     #openfill-panel-root.of-dragging { opacity: 1; }
+    #openfill-panel-root.of-closing,
+    #openfill-panel-root.of-entering {
+      opacity: 0 !important;
+      transform: translateY(10px) scale(.86);
+      pointer-events: none;
+    }
+    #openfill-panel-root.of-closed { display: none; }
     #openfill-panel-root * { box-sizing: border-box; }
     #openfill-panel-root .of-head {
       display: flex; align-items: center; gap: 10px; padding: 11px 12px;
@@ -82,11 +94,26 @@
       color: var(--of-muted); font-size: 10.5px; padding: 3px 8px; border-radius: 999px;
       border: 1px solid var(--of-border); background: rgba(255, 255, 255, .03); white-space: nowrap;
     }
-    #openfill-panel-root .of-tog {
+    #openfill-panel-root .of-tog, #openfill-panel-root .of-close {
       all: unset; cursor: pointer; width: 26px; height: 26px; border-radius: 8px;
       display: grid; place-items: center; color: var(--of-muted); font-size: 15px; line-height: 1;
+      flex: none; transition: background .15s, color .15s, transform .12s;
     }
     #openfill-panel-root .of-tog:hover { background: rgba(255, 255, 255, .06); color: var(--of-text); }
+    #openfill-panel-root .of-close { font-size: 0; }
+    #openfill-panel-root .of-close svg {
+      width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8;
+      stroke-linecap: round;
+    }
+    #openfill-panel-root .of-close:hover { background: rgba(248, 113, 113, .14); color: #fca5a5; }
+    #openfill-panel-root .of-tog:active, #openfill-panel-root .of-close:active { transform: scale(.9); }
+    #openfill-panel-root .of-tog:focus-visible,
+    #openfill-panel-root .of-close:focus-visible,
+    #openfill-panel-root .of-fill:focus-visible,
+    #openfill-panel-root .of-fillai:focus-visible,
+    #openfill-panel-root .of-remember:focus-visible {
+      outline: 2px solid rgba(124, 168, 255, .72); outline-offset: 2px;
+    }
     #openfill-panel-root .of-body { display: none; padding: 12px; flex-direction: column; gap: 10px; }
     #openfill-panel-root.of-open .of-body { display: flex; }
     #openfill-panel-root .of-status-row {
@@ -227,6 +254,100 @@
     #openfill-panel-root.of-peek {
       opacity: .1 !important; pointer-events: none !important;
     }
+
+    /* The launcher is the panel's resting state: it appears at the panel's
+       bottom-right corner, then morphs back into the panel when clicked. */
+    #openfill-launcher-root {
+      --of-muted: #8b9bb8;
+      --of-accent: #6d8dff;
+      --of-accent-2: #35d0ba;
+      position: fixed;
+      z-index: 2147483546;
+      right: 18px;
+      bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 6px 13px 6px 6px;
+      border: 1px solid rgba(148, 163, 184, .22);
+      border-radius: 999px;
+      background:
+        radial-gradient(90px 60px at 0% 0%, rgba(109, 141, 255, .22), transparent 70%),
+        linear-gradient(180deg, rgba(17, 27, 46, .98), rgba(11, 18, 32, .98));
+      box-shadow: 0 16px 38px rgba(2, 6, 23, .5), 0 1px 0 rgba(255, 255, 255, .05) inset;
+      color: #e8eefc;
+      font: 13px/1.2 ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      cursor: pointer;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(12px) scale(.72);
+      transform-origin: 100% 100%;
+      pointer-events: none;
+      transition:
+        opacity .18s ease,
+        transform .32s cubic-bezier(.2, .9, .3, 1.15),
+        visibility 0s linear .32s,
+        box-shadow .2s,
+        border-color .2s;
+    }
+    #openfill-launcher-root.show {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+      transition:
+        opacity .18s ease,
+        transform .32s cubic-bezier(.2, .9, .3, 1.15),
+        visibility 0s,
+        box-shadow .2s,
+        border-color .2s;
+    }
+    #openfill-launcher-root.show:hover {
+      transform: translateY(-2px) scale(1.01);
+      border-color: rgba(109, 141, 255, .5);
+      box-shadow: 0 20px 44px rgba(2, 6, 23, .58), 0 0 0 1px rgba(109, 141, 255, .16) inset;
+    }
+    #openfill-launcher-root.show:active { transform: translateY(0) scale(.96); }
+    #openfill-launcher-root:focus-visible {
+      outline: 2px solid rgba(124, 168, 255, .75); outline-offset: 3px;
+    }
+    #openfill-launcher-root .of-launcher-brand {
+      width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+      flex: none; font-size: 10.5px; font-weight: 900; letter-spacing: -.4px; color: #06111f;
+      background: linear-gradient(135deg, var(--of-accent), var(--of-accent-2));
+      box-shadow: 0 6px 16px rgba(109, 141, 255, .38);
+    }
+    #openfill-launcher-root .of-launcher-copy {
+      display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+    }
+    #openfill-launcher-root .of-launcher-copy b {
+      font-size: 12.5px; letter-spacing: -.1px; line-height: 1.1;
+    }
+    #openfill-launcher-root .of-launcher-copy span {
+      font-size: 8.5px; font-weight: 700; letter-spacing: .9px; text-transform: uppercase;
+      color: var(--of-muted); line-height: 1.1;
+    }
+    #openfill-launcher-root .of-launcher-dot {
+      position: absolute; top: 5px; right: 6px; width: 8px; height: 8px; border-radius: 50%;
+      background: var(--of-accent-2);
+      box-shadow: 0 0 0 3px #0b1220, 0 0 12px rgba(53, 208, 186, .8);
+      opacity: 0; transform: scale(.3); transition: opacity .18s, transform .22s;
+    }
+    #openfill-launcher-root.of-attention .of-launcher-dot {
+      opacity: 1; transform: scale(1); animation: of-dot 1.6s ease-in-out infinite;
+    }
+    @keyframes of-dot {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 3px #0b1220, 0 0 10px rgba(53, 208, 186, .65); }
+      50% { transform: scale(.78); box-shadow: 0 0 0 3px #0b1220, 0 0 16px rgba(53, 208, 186, .95); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #openfill-panel-root,
+      #openfill-launcher-root,
+      #openfill-launcher-root .of-launcher-dot {
+        transition-duration: .01ms !important;
+        animation-duration: .01ms !important;
+      }
+    }
   `;
 
   function mount(fields, provider) {
@@ -236,11 +357,15 @@
     root.id = "openfill-panel-root";
     root.innerHTML = innerHTML();
     document.documentElement.appendChild(root);
+    createLauncher();
     wire(fields, provider);
     if (collapsed) collapse();
     else expand();
     restorePanelPosition();
-    window.addEventListener("resize", () => requestAnimationFrame(clampPanel));
+    window.addEventListener("resize", () => requestAnimationFrame(() => {
+      clampPanel();
+      clampLauncher();
+    }));
   }
 
   function injectCss() {
@@ -258,6 +383,9 @@
         <div class="of-title"><b>OpenFill</b><span>Local-first autofill</span></div>
         <span class="of-count"></span>
         <button class="of-tog" type="button" title="Collapse">−</button>
+        <button class="of-close" type="button" title="Close" aria-label="Close OpenFill panel">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+        </button>
       </div>
       <div class="of-body">
         <div class="of-status-row"><span class="of-live"></span><div class="of-status">Scanning form…</div></div>
@@ -287,6 +415,27 @@
       </div>`;
   }
 
+  function createLauncher() {
+    if (launcher) return;
+    launcher = document.createElement("button");
+    launcher.id = "openfill-launcher-root";
+    launcher.type = "button";
+    launcher.title = "Open OpenFill";
+    launcher.setAttribute("aria-label", "Open OpenFill panel");
+    launcher.setAttribute("aria-controls", "openfill-panel-root");
+    launcher.setAttribute("aria-hidden", "true");
+    launcher.innerHTML =
+      '<span class="of-launcher-brand">OF</span>' +
+      '<span class="of-launcher-copy"><b>OpenFill</b><span>Autofill</span></span>' +
+      '<span class="of-launcher-dot" aria-hidden="true"></span>';
+    launcher.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openPanel();
+    });
+    document.documentElement.appendChild(launcher);
+  }
+
   function wire(fields, provider) {
     const pl = root.querySelector(".of-profile-link");
     const dash = root.querySelector(".of-dash");
@@ -299,6 +448,17 @@
       collapsed = !collapsed;
       collapsed ? collapse() : expand();
     };
+    root.querySelector(".of-close").onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      closePanel();
+    };
+    root.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !closed) {
+        e.stopPropagation();
+        closePanel();
+      }
+    });
     wireDrag(root.querySelector(".of-head"));
 
     // Broadcasting goes through the background SW so every frame of the tab
@@ -420,6 +580,9 @@
     if (memoryPrompt.length && root) {
       collapsed = false;
       expand();
+      if (closed) setLauncherAttention(true, "correction ready");
+    } else if (closed) {
+      setLauncherAttention(false);
     }
   }
 
@@ -427,6 +590,7 @@
     memoryPrompt = [];
     memoryGapLabels = [];
     renderMemoryPrompt();
+    if (closed) setLauncherAttention(false);
   }
 
   function renderMemoryPrompt() {
@@ -475,7 +639,7 @@
     let drag = null;
 
     head.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0 || e.target.closest(".of-tog")) return;
+      if (e.button !== 0 || e.target.closest(".of-tog, .of-close")) return;
       const rect = root.getBoundingClientRect();
       drag = {
         id: e.pointerId,
@@ -526,6 +690,127 @@
     });
   }
 
+  /* Closing hides the entire card without changing whether its body was
+     collapsed. The launcher takes its place at the same corner, so reopening
+     feels like the card folds into a bubble and unfolds again. */
+  function closePanel() {
+    if (!root || closed) return;
+    closed = true;
+    const focusWasInside = root.contains(document.activeElement);
+    if (peekTimer) {
+      clearTimeout(peekTimer);
+      peekTimer = null;
+    }
+    root.classList.remove("of-peek");
+    if (launcherTimer) {
+      clearTimeout(launcherTimer);
+      launcherTimer = null;
+    }
+    if (closeTimer) {
+      clearTimeout(closeTimer);
+      closeTimer = null;
+    }
+    positionLauncher();
+    root.classList.remove("of-entering");
+    root.classList.add("of-closing");
+    closeTimer = setTimeout(() => {
+      closeTimer = null;
+      if (!closed || !root) return;
+      root.classList.add("of-closed");
+      root.classList.remove("of-closing");
+      root.setAttribute("aria-hidden", "true");
+    }, 280);
+    launcherTimer = setTimeout(() => {
+      launcherTimer = null;
+      if (!closed || !launcher) return;
+      launcher.classList.add("show");
+      launcher.removeAttribute("aria-hidden");
+      setLauncherAttention(memoryPrompt.length > 0, "correction ready");
+      if (focusWasInside) {
+        try { launcher.focus({ preventScroll: true }); } catch {}
+      }
+    }, 130);
+  }
+
+  function openPanel() {
+    if (!root || !closed) return;
+    closed = false;
+    if (launcherTimer) {
+      clearTimeout(launcherTimer);
+      launcherTimer = null;
+    }
+    if (closeTimer) {
+      clearTimeout(closeTimer);
+      closeTimer = null;
+    }
+    if (launcher) {
+      launcher.classList.remove("show");
+      launcher.setAttribute("aria-hidden", "true");
+      setLauncherAttention(false);
+    }
+    root.classList.remove("of-closed");
+    root.removeAttribute("aria-hidden");
+    root.classList.remove("of-closing");
+    root.classList.add("of-entering");
+    // Paint the start state once so removing it animates instead of snapping.
+    void root.offsetWidth;
+    requestAnimationFrame(() => {
+      if (!root || closed) return;
+      root.classList.remove("of-entering");
+      const btn = root.querySelector(".of-close");
+      if (btn) {
+        try { btn.focus({ preventScroll: true }); } catch {}
+      }
+    });
+    requestAnimationFrame(clampPanel);
+  }
+
+  function positionLauncher() {
+    if (!root || !launcher) return;
+    const r = root.getBoundingClientRect();
+    // getBoundingClientRect includes the close/open scale, so prefer the
+    // untransformed layout box when the panel has an explicit position.
+    const width = root.offsetWidth || r.width;
+    const height = root.offsetHeight || r.height;
+    const panelLeft = parseFloat(root.style.left);
+    const panelTop = parseFloat(root.style.top);
+    const right = Number.isFinite(panelLeft) ? panelLeft + width : r.right;
+    const bottom = Number.isFinite(panelTop) ? panelTop + height : r.bottom;
+    const lw = launcher.offsetWidth || 132;
+    const lh = launcher.offsetHeight || 44;
+    const margin = 8;
+    const maxLeft = Math.max(margin, window.innerWidth - lw - margin);
+    const maxTop = Math.max(margin, window.innerHeight - lh - margin);
+    const left = Math.min(Math.max(right - lw, margin), maxLeft);
+    const top = Math.min(Math.max(bottom - lh, margin), maxTop);
+    launcher.style.left = Math.round(left) + "px";
+    launcher.style.top = Math.round(top) + "px";
+    launcher.style.right = "auto";
+    launcher.style.bottom = "auto";
+  }
+
+  function clampLauncher() {
+    if (!launcher || !launcher.classList.contains("show")) return;
+    const margin = 8;
+    const rect = launcher.getBoundingClientRect();
+    const maxLeft = Math.max(margin, window.innerWidth - rect.width - margin);
+    const maxTop = Math.max(margin, window.innerHeight - rect.height - margin);
+    const left = Math.min(Math.max(rect.left, margin), maxLeft);
+    const top = Math.min(Math.max(rect.top, margin), maxTop);
+    launcher.style.left = Math.round(left) + "px";
+    launcher.style.top = Math.round(top) + "px";
+    launcher.style.right = "auto";
+    launcher.style.bottom = "auto";
+  }
+
+  function setLauncherAttention(on, reason) {
+    if (!launcher) return;
+    launcher.classList.toggle("of-attention", !!on);
+    const suffix = on && reason ? " — " + reason : "";
+    launcher.title = "Open OpenFill" + suffix;
+    launcher.setAttribute("aria-label", "Open OpenFill panel" + suffix);
+  }
+
   function movePanel(left, top, width, height) {
     if (!root) return;
     const margin = 8;
@@ -540,9 +825,13 @@
   }
 
   function clampPanel() {
-    if (!root || !root.style.left) return;
-    const rect = root.getBoundingClientRect();
-    movePanel(rect.left, rect.top, rect.width, rect.height);
+    if (!root || closed || root.classList.contains("of-closed") || !root.style.left) return;
+    const left = parseFloat(root.style.left);
+    const top = parseFloat(root.style.top);
+    if (!Number.isFinite(left) || !Number.isFinite(top)) return;
+    // offsetWidth/Height ignore the open/close transform, so clamping during
+    // the animation cannot bake a scaled position into the panel.
+    movePanel(left, top, root.offsetWidth, root.offsetHeight);
   }
 
   function savePanelPosition() {
@@ -653,6 +942,7 @@
     st.innerHTML = "Filled <b style='color:#34d399'>" + filled + "</b> / " + report.length + " fields. Review, or click a row to jump to it.";
     collapsed = false;
     expand();
+    if (closed) setLauncherAttention(true, "fill report ready");
   }
 
   // Scroll a page control into view, keeping it clear of the floating panel,

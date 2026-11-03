@@ -279,6 +279,30 @@ const settings = {
     const rememberLabel = await evaluate(`(document.querySelector('#openfill-panel-root .of-remember') || {}).textContent || ""`);
     eq("remember action uses the requested wording", rememberLabel, "Remember");
 
+    // Closing the panel must not lose a pending correction; the launcher gets a
+    // dot so the prompt is still discoverable.
+    await evaluate(`document.querySelector('#openfill-panel-root .of-close').click()`);
+    await waitEval(`(() => {
+      const l = document.getElementById('openfill-launcher-root');
+      return !!(l && l.classList.contains('show') && l.classList.contains('of-attention'));
+    })()`, 5000, "launcher attention");
+    await sleep(200);
+    const launcherDot = await evaluate(`Number(getComputedStyle(document.querySelector('#openfill-launcher-root .of-launcher-dot')).opacity)`);
+    check("closing with a pending correction marks the launcher", launcherDot > .5, launcherDot);
+    await evaluate(`document.getElementById('openfill-launcher-root').click()`);
+    await waitEval(`(() => {
+      const p = document.getElementById('openfill-panel-root');
+      return !!(p && !p.classList.contains('of-closed'));
+    })()`, 5000, "panel reopen");
+    await sleep(350);
+    check(
+      "reopening keeps the pending correction prompt",
+      await evaluate(`(() => { const b = document.querySelector('#openfill-panel-root .of-memory'); return !!(b && b.classList.contains('show')); })()`),
+      "prompt shown"
+    );
+    const reopenedPrompt = await evaluate(`(document.querySelector('#openfill-panel-root .of-memory-text') || {}).textContent || ""`);
+    check("reopened prompt still names the field", /First Name/.test(reopenedPrompt), reopenedPrompt);
+
     await remember();
     await waitEval(`/1 saved correction/.test((document.querySelector('#openfill-panel-root .of-site-count') || {}).textContent || "")`, 5000, "saved count");
     eq("panel reports one saved correction", await siteCount(), "1 saved correction for this site.");

@@ -238,6 +238,117 @@ const resumeFiles = {
     await sleep(400);
   }
 
+  const panelState = () => evaluate(`(() => {
+    const root = document.getElementById('openfill-panel-root');
+    const rect = root.getBoundingClientRect();
+    return {
+      open: root.classList.contains('of-open'),
+      closed: root.classList.contains('of-closed'),
+      rows: root.querySelectorAll('.of-report .of-row').length,
+      status: (root.querySelector('.of-status') || {}).textContent || '',
+      right: rect.right,
+      bottom: rect.bottom,
+    };
+  })()`);
+
+  async function closePanel() {
+    await evaluate(`document.querySelector('#openfill-panel-root .of-close').click()`);
+    await waitEval(`(() => {
+      const root = document.getElementById('openfill-panel-root');
+      const launcher = document.getElementById('openfill-launcher-root');
+      return !!(root && root.classList.contains('of-closed') &&
+        launcher && launcher.classList.contains('show') &&
+        getComputedStyle(launcher).visibility !== 'hidden');
+    })()`, 5000, "panel close");
+    await sleep(350);
+  }
+
+  async function openLauncher() {
+    await evaluate(`document.getElementById('openfill-launcher-root').click()`);
+    await waitEval(`(() => {
+      const root = document.getElementById('openfill-panel-root');
+      return !!(root && !root.classList.contains('of-closed') &&
+        getComputedStyle(root).display !== 'none');
+    })()`, 5000, "panel reopen");
+    await sleep(400);
+  }
+
+  async function closeReopenPanel() {
+    const before = await panelState();
+    check("panel starts expanded with a fill report", before.open && before.rows > 0, before);
+    await closePanel();
+    const closedState = await panelState();
+    check("close button hides the entire panel", closedState.closed, closedState);
+    check("close button does not collapse the panel body", closedState.open === before.open, closedState);
+    const launcherState = await evaluate(`(() => {
+      const l = document.getElementById('openfill-launcher-root');
+      const r = l.getBoundingClientRect();
+      return {
+        show: l.classList.contains('show'),
+        visible: getComputedStyle(l).visibility !== 'hidden',
+        opacity: Number(getComputedStyle(l).opacity),
+        right: r.right,
+        bottom: r.bottom,
+        viewportWidth: innerWidth,
+        viewportHeight: innerHeight,
+      };
+    })()`);
+    check("launcher appears and is visible", launcherState.show && launcherState.visible && launcherState.opacity > .8, launcherState);
+    const expectedRight = Math.min(before.right, launcherState.viewportWidth - 8);
+    const expectedBottom = Math.min(before.bottom, launcherState.viewportHeight - 8);
+    check(
+      "launcher stays at the panel's visible corner",
+      Math.abs(launcherState.right - expectedRight) < 5 && Math.abs(launcherState.bottom - expectedBottom) < 5,
+      { before, launcherState, expectedRight, expectedBottom }
+    );
+    await openLauncher();
+    const after = await panelState();
+    check("reopen restores the expanded panel", after.open && !after.closed, after);
+    check(
+      "reopen keeps the panel position",
+      Math.abs(after.right - before.right) < 2 && Math.abs(after.bottom - before.bottom) < 2,
+      { before, after }
+    );
+    check(
+      "reopen keeps the fill report",
+      after.rows === before.rows && after.status === before.status,
+      { before, after }
+    );
+  }
+
+  async function verifyFillAfterReopen() {
+    await evaluate(`document.getElementById('first_name').value = ''`);
+    await evaluate(`document.querySelector('#openfill-panel-root .of-fill').click()`);
+    const refilled = await waitEval(
+      `document.getElementById('first_name').value === 'Sample'`,
+      90000,
+      "fill after reopen"
+    );
+    check("fill still works after reopening", refilled, refilled);
+    await waitFilled("fill completion after reopen");
+    await sleep(350);
+  }
+
+  async function collapsedCloseReopen() {
+    await evaluate(`document.querySelector('#openfill-panel-root .of-tog').click()`);
+    await sleep(150);
+    const before = await panelState();
+    check("panel can collapse before closing", !before.open && before.rows > 0, before);
+    await closePanel();
+    await openLauncher();
+    const after = await panelState();
+    check("reopen preserves the collapsed state", !after.open && !after.closed, after);
+    await evaluate(`document.querySelector('#openfill-panel-root .of-head').click()`);
+    await sleep(200);
+    const expanded = await panelState();
+    check("header expands the reopened panel", expanded.open, expanded);
+    check(
+      "collapsed close/reopen keeps the fill report",
+      expanded.rows === before.rows && expanded.status === before.status,
+      { before, expanded }
+    );
+  }
+
   async function dragPanel() {
     await waitEval("!!document.getElementById('openfill-panel-root')", 20000, "OpenFill panel");
     const rectExpr = `(() => { const r = document.querySelector('#openfill-panel-root').getBoundingClientRect(); return { left: r.left, top: r.top, x: r.left + 24, y: r.top + 20 }; })()`;
@@ -277,6 +388,8 @@ const resumeFiles = {
     await openPage(BASE, "document.readyState==='complete' && !!document.getElementById('prev4_company')", "test form load");
     await dragPanel();
     await clickFill();
+    await closeReopenPanel();
+    await collapsedCloseReopen();
 
     const got = await evaluate(`(() => {
       const v = (id) => (document.getElementById(id) || {}).value || "";
@@ -529,6 +642,8 @@ const resumeFiles = {
     blanks("unlabelled mystery text field stays blank", got.edge.mystery);
     blanks("custom combobox untouched", got.edge.combo);
     blanks("contenteditable untouched", got.edge.contenteditable);
+
+    await verifyFillAfterReopen();
 
     /* ---------- category gating: Links off ---------- */
     await openPage(
