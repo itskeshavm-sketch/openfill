@@ -170,10 +170,12 @@ function findChromium() {
           const planned = window.__OF.historyFill ? window.__OF.historyFill.plan(fields, profile) : 0;
           const provider = window.__OF.sites && window.__OF.sites.detect ? window.__OF.sites.detect() : null;
           const clean = (s) => String(s == null ? "" : s).replace(/\\s+/g, " ").trim().slice(0, 120);
-          const headings = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6,legend,[role=heading]')]
-            .filter((h) => (h.innerText || '').trim())
-            .filter((h) => window.__OF.historyFill && window.__OF.historyFill.headingInfo(clean(h.innerText)))
-            .map((h) => ({ el: h, text: clean(h.innerText) }));
+          const headings = window.__OF.historyFill && window.__OF.historyFill.boundaries
+            ? window.__OF.historyFill.boundaries().map((b) => ({ el: b.el, text: b.text }))
+            : [...document.querySelectorAll('h1,h2,h3,h4,h5,h6,legend,[role=heading]')]
+              .filter((h) => (h.innerText || '').trim())
+              .filter((h) => window.__OF.historyFill && window.__OF.historyFill.headingInfo(clean(h.innerText)))
+              .map((h) => ({ el: h, text: clean(h.innerText) }));
           const headingFor = (el) => {
             let last = "";
             for (const h of headings) {
@@ -213,7 +215,7 @@ function findChromium() {
     const unmatched = all.filter((f) => !f.key && !f.history);
 
     if (asJson) {
-      console.log(JSON.stringify({ url, frames: frames.map((f) => ({ href: f.href, title: f.title, provider: f.provider })), fields: all }, null, 2));
+      console.log(JSON.stringify({ url, frames: frames.map((f) => ({ href: f.href, title: f.title, provider: f.provider, planned: f.planned || 0 })), fields: all }, null, 2));
     } else {
       console.log("LIVE AUDIT (read-only) — " + url);
       console.log("Title: " + ((frames[0] && frames[0].title) || "(none)"));
@@ -259,8 +261,14 @@ function findChromium() {
             const clean = (s) => String(s == null ? '' : s).replace(/\\s+/g, ' ').trim().slice(0, 120);
             const heads = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6,legend,[role=heading]')].map((h) => ({
               tag: h.tagName, text: clean(h.innerText), cls: String(h.className || '').slice(0, 100),
-              info: window.__OF.historyFill ? window.__OF.historyFill.headingInfo(clean(h.innerText)) : null,
+              info: window.__OF.historyFill
+                ? (window.__OF.historyFill.headingInfo(clean(h.innerText)) || window.__OF.historyFill.sectionHeadingInfo(clean(h.innerText)))
+                : null,
             }));
+            const sections = [...document.querySelectorAll('label,span')].map((el) => ({
+              tag: el.tagName, text: clean(el.innerText), cls: String(el.className || '').slice(0, 100),
+              info: window.__OF.historyFill ? window.__OF.historyFill.sectionHeadingInfo(clean(el.innerText)) : null,
+            })).filter((s) => s.info);
             const pick = [...document.querySelectorAll('input,select,textarea')]
               .filter((el) => /school|degree|field of study|start date|end date|company/i.test(
                 [el.name, el.id, el.getAttribute('aria-label'), el.previousElementSibling && el.previousElementSibling.innerText].join(' ')
@@ -273,7 +281,7 @@ function findChromium() {
                 }
                 return { name: el.name, id: el.id, tag: el.tagName, chain };
               });
-            return { heads, pick };
+            return { heads, sections, pick };
           })()`, id);
           console.log("\n-- dom --");
           console.log(JSON.stringify(dom, null, 1));

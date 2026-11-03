@@ -361,6 +361,7 @@ const resumeFiles = {
       edu1: { school: v("edu1_school"), degree: s("edu1_degree"), major: v("edu1_major"), gpa: v("edu1_gpa") },
       edu2: { school: v("edu2_school"), degree: s("edu2_degree"), major: v("edu2_major"), gpa: v("edu2_gpa") },
       edu3: { school: v("edu3_school"), degree: s("edu3_degree") },
+      eduU: { school: v("edu_u_school"), degree: s("edu_u_degree"), start: s("edu_u_start_year"), end: s("edu_u_end_year") },
       p1: { company: v("prev1_company"), title: v("prev1_title"), from: v("prev1_company_from"), to: v("prev1_company_to"), summary: v("prev1_company_summary"), startMonth: s("prev1_start_month"), startYear: s("prev1_start_year"), endMonth: s("prev1_end_month"), endYear: s("prev1_end_year") },
       p2: { company: v("prev2_company"), title: v("prev2_title") },
       p3: { company: v("prev3_company"), title: v("prev3_title") },
@@ -377,6 +378,12 @@ const resumeFiles = {
     eq("second fill keeps education 2 degree", again.edu2.degree, "Bachelor's Degree");
     blanks("second fill keeps education 2 GPA blank", again.edu2.gpa);
     blanks("second fill keeps education 3 blank", again.edu3.school);
+    check(
+      "second fill keeps the unnumbered education block",
+      /Sample Institute/.test(again.eduU.school) && again.eduU.degree === "Master's Degree" &&
+        again.eduU.start === "2000" && again.eduU.end === "2003",
+      again.eduU
+    );
     eq("second fill keeps previous employer 1", again.p1.company, "McCain Foods");
     check("second fill keeps previous employer 1 dates", again.p1.from === "2023-02" && again.p1.to === "2025-12", again.p1);
     check(
@@ -508,6 +515,8 @@ const resumeFiles = {
           school: v("university"), degree: s("level_of_education"), major: v("field_of_study"),
           year: v("passing_year"), month: v("grad_month"), gpa: v("cgpa"),
           board: v("education_board_manual"),
+          uSchool: v("edu_u_school"), uDegree: s("edu_u_degree"),
+          uStart: s("edu_u_start_year"), uEnd: s("edu_u_end_year"),
         },
         edu1: { school: v("edu1_school"), degree: s("edu1_degree"), major: v("edu1_major"), from: v("edu1_from"), to: v("edu1_to"), gpa: v("edu1_gpa") },
         edu2: { school: v("edu2_school"), degree: s("edu2_degree"), major: v("edu2_major"), from: v("edu2_from"), to: v("edu2_to"), gpa: v("edu2_gpa") },
@@ -612,6 +621,10 @@ const resumeFiles = {
     blanks("education 3 has no stored row (school)", got.edu3.school);
     blanks("education 3 has no stored row (degree)", got.edu3.degree);
     blanks("education 3 has no stored row (major)", got.edu3.major);
+    check("unnumbered education block school", /Sample Institute/.test(got.edu.uSchool), got.edu.uSchool);
+    eq("unnumbered education block degree", got.edu.uDegree, "Master's Degree");
+    eq("unnumbered education block start year", got.edu.uStart, "2000");
+    eq("unnumbered education block end year", got.edu.uEnd, "2003");
 
     /* ---------- current employment ---------- */
     eq("current employer", got.current.company, workHistory[0].company);

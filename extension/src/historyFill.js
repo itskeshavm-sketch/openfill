@@ -82,22 +82,74 @@
     return workHeading(text) || eduHeading(text);
   }
 
+  // Section titles are not always real headings. Ashby, for example, renders
+  // "Education History" as a plain <label> and each repeated entry's "Education"
+  // as a <span>. Match those only when the whole text is a section title, so a
+  // field label such as "Level of Education" is not mistaken for one.
+  function sectionHeadingInfo(text) {
+    const t = u.norm(text);
+    if (!t) return null;
+    let m = t.match(/^(?:education|academic|qualifications?)(?: (?:history|background|details))?(?: (\d+))?$/);
+    if (m) return { type: "edu", explicit: m[1] ? Number(m[1]) : null, rank: null };
+    if (/^(?:work|employment|professional) (?:experience|history)$/.test(t)) {
+      return { type: "work", current: false, explicit: null };
+    }
+    m = t.match(/^(?:previous|prior|past) (?:employer|company|organi[sz]ation|employment)(?: (\d+))?$/);
+    if (m) return { type: "work", current: false, explicit: m[1] ? Number(m[1]) : null };
+    m = t.match(/^(?:employer|company|organi[sz]ation) (\d+)$/);
+    if (m) return { type: "work", current: false, explicit: Number(m[1]) };
+    if (/^current (?:employer|company|organi[sz]ation|employment|role|position|job)$/.test(t)) {
+      return { type: "work", current: true, explicit: null };
+    }
+    if (/^post-?graduation$/.test(t)) return { type: "edu", explicit: null, rank: "post" };
+    if (/^graduation$/.test(t)) return { type: "edu", explicit: null, rank: "grad" };
+    return null;
+  }
+
+  // A section label is a standalone title, not a label attached to a visible
+  // control. The latter is a field label and belongs to the matcher.
+  function standaloneLabel(el) {
+    const lab = el.closest && el.closest("label");
+    if (lab) {
+      if (lab !== el && u.norm(textOf(lab)) !== u.norm(textOf(el))) return false;
+      const c = lab.control;
+      if (c && visible(c)) return false;
+    }
+    // A tag/badge that follows a real heading in the same block is decoration,
+    // not a second section boundary.
+    const p = el.parentElement;
+    if (p) {
+      for (const c of p.children) {
+        if (c === el) break;
+        if (c.matches && c.matches(BOUNDARY)) return false;
+      }
+    }
+    return true;
+  }
+
   // All visible block headings in DOM order. Nested nodes with the same text
   // (h3 > b, legend > span) are collapsed to the outermost one.
   function boundaries() {
     const out = [];
-    const push = (el) => {
+    const push = (el, info) => {
       if (!el || !visible(el)) return;
       const text = textOf(el);
       if (!text) return;
       if (out.some((b) => b.el === el || b.el.contains(el))) return;
-      out.push({ el, text, info: headingInfo(text) });
+      out.push({ el, text, info: info || headingInfo(text) });
     };
     for (const el of document.querySelectorAll(BOUNDARY)) push(el);
     // Bold pseudo-headings used by some forms, but only employer/education ones.
     for (const el of document.querySelectorAll("strong,b")) {
       const text = textOf(el);
       if (text && headingInfo(text)) push(el);
+    }
+    // Plain-text section titles (Ashby-style labels and repeated-entry spans).
+    for (const el of document.querySelectorAll("label,span")) {
+      const info = sectionHeadingInfo(textOf(el));
+      if (!info) continue;
+      if (!standaloneLabel(el)) continue;
+      push(el, info);
     }
     out.sort((a, b) => {
       const pos = a.el.compareDocumentPosition(b.el);
@@ -222,6 +274,7 @@
     const hasCurrent = hasCurrentRole(work) || heads.some((h) => h.info && h.info.type === "work" && h.info.current);
     const offset = hasCurrent ? 1 : 0;
     let seq = offset;
+    const eduSeq = new Map();
     let hi = -1;
     let planned = 0;
 
@@ -264,7 +317,10 @@
           idx = offset + h.info.explicit - 1;
           seq = Math.max(seq, idx + 1);
         } else {
-          idx = seq++;
+          // One row per block, not per field: a single "Previous Employer"
+          // section contains company, title, dates and a summary.
+          if (h.row == null) h.row = seq++;
+          idx = h.row;
         }
         const row = work[idx];
         if (!row) {
@@ -287,7 +343,20 @@
         f.historySource = idx === 0 ? "current-role-history" : "work-history";
         planned++;
       } else if (h.info.type === "edu") {
-        const row = pickEdu(edu, h.info);
+        let row;
+        if (h.info.explicit || h.info.rank) {
+          row = pickEdu(edu, h.info);
+        } else {
+          // Repeated education entries often all say just "Education". Assign
+          // one row per block, keyed by the block title so a separate summary
+          // section ("Education (highest summary)") still starts at row 0.
+          if (h.row == null) {
+            const key = u.norm(h.text) || h.text;
+            h.row = eduSeq.get(key) || 0;
+            eduSeq.set(key, h.row + 1);
+          }
+          row = edu[h.row] || null;
+        }
         if (!row) {
           f.historyBlocked = true;
           continue;
@@ -306,7 +375,7 @@
     return planned;
   }
 
-  const api = { plan, monthYear, dateValue, workField, eduField, headingInfo, noteWritten };
+  const api = { plan, monthYear, dateValue, workField, eduField, headingInfo, sectionHeadingInfo, boundaries, noteWritten };
   const w = window.__OF || (window.__OF = {});
   w.historyFill = api;
 })();

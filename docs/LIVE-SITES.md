@@ -23,7 +23,7 @@ extension's storage is temporary and deleted when the run ends.
 |---|---|---:|---:|---|
 | Greenhouse | Figma — Distribution Partner Manager | 19 | 13 | 6 |
 | Lever | 90 Seconds — General Application | 10 | 9 | 1 |
-| Ashby | Plaid — Software Engineer, Full Stack | 19 | 12 | 7 |
+| Ashby | Plaid — Software Engineer, Full Stack | 19 | 14 | 5 |
 | Workday | Applied Materials — Software Engineer | 0 | 0 | account wall |
 
 What the manual fields were:
@@ -37,12 +37,14 @@ What the manual fields were:
   Seconds?"). Every identity, contact, company and URL field mapped.
 - **Ashby**: resume upload, an optional text-message consent radio, and the
   education start/end month+year dropdown pairs. Ashby renders those as
-  unlabelled paired `<select>` elements; the parser now recognises the month and
+  unlabelled paired `<select>` elements; the parser recognises the month and
   year option lists and labels them **Start Date month/year** and **End Date
   month/year**. The education section title is a plain label rather than a
-  heading, so the repeated-block planner still plans 0 history rows on this
-  page and the date pair stays manual. Name, Location, GitHub, school, degree,
-  major, company, LinkedIn, portfolio and website all mapped.
+  heading; a label-aware boundary pass now recognises it, so the planner fills
+  School, Degree, Field of Study, Start Date year and End Date year from
+  education row 1. The month selects stay manual because education history
+  stores years, not months. Name, Location, GitHub, school, degree, major,
+  company, LinkedIn, portfolio and website all mapped.
 - **Workday**: the public application URL opens at step 1 of 6, "Create
   Account/Sign In". OpenFill does not create accounts or touch credentials, so
   there is nothing to parse until the candidate signs in. Once the actual form
@@ -63,15 +65,16 @@ What the manual fields were:
 - Paired month/year `<select>`s are detected by their option lists, not by
   vendor markup, so the year select no longer inherits the month select's option
   text as its label. Work-history dates fill the month and year separately.
+- Plain-text section titles (`label`/`span`) are recognised as history
+  boundaries, and unnumbered repeated education entries get sequential rows.
+  This unlocks Ashby's education block without vendor-specific selectors.
 
 ## Known gaps
 
 - **Workday's account wall** is a product boundary, not a selector bug. The
   extension should not create accounts or handle passwords.
-- **Ashby-style education sections** expose their title as a plain label rather
-  than a heading, so repeated-block planning still plans 0 rows there. The date
-  pair itself is now parsed; a label-aware section boundary is the remaining
-  piece.
+- **Education month selects** stay manual because structured education rows
+  store start/end years only.
 - **Employer-specific free-text questions** are intentionally left for the
   candidate or the AI-answers pass. They are not profile facts.
 - **File uploads** are attached by the stored-resume path, not by the text
