@@ -23,8 +23,12 @@ extension's storage is temporary and deleted when the run ends.
 |---|---|---:|---:|---|
 | Greenhouse | Figma — Distribution Partner Manager | 19 | 13 | 6 |
 | Lever | 90 Seconds — General Application | 10 | 9 | 1 |
-| Ashby | Plaid — Software Engineer, Full Stack | 19 | 14 | 5 |
+| Ashby | Plaid — Software Engineer, Full Stack | 19 | 12 | 7 |
 | Workday | Applied Materials — Software Engineer | 0 | 0 | account wall |
+
+The default audit profile is resume-derived and has no structured history, so
+the Ashby row counts the two year selects as manual. With a profile that has
+education history, both year selects are planned as well (14 mapped / 5 manual).
 
 What the manual fields were:
 
