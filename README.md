@@ -118,9 +118,9 @@ separate manual **✨ Fill with AI answers** pass.
 `tools/test-form-hard.html` is the hard-mode variant at
 `http://localhost:8788/hard`: the same questions, but the sections and repeated
 employer/education blocks are deliberately out of order, the address block sits
-in a sidebar, and labels use wrapping `<label>`, `aria-label`,
-`aria-labelledby`, preceding text and table cells instead of one consistent
-pattern. `tools/e2e-form-hard.js` seeds the same profile and verifies all 143
+in a sidebar, Apply/Clear live in the header instead of below the form, and
+labels use wrapping `<label>`, `aria-label`, `aria-labelledby`, preceding text
+and table cells instead of one consistent pattern. `tools/e2e-form-hard.js` seeds the same profile and verifies all 143
 checks against that layout, including Previous Employer 3 → Dyson, Employer 2 →
 Welspun, Previous Employer 1 → McCain, and Previous Employer 4 staying blank.
 
