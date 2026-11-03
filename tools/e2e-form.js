@@ -238,6 +238,31 @@ const resumeFiles = {
     await sleep(400);
   }
 
+  async function dragPanel() {
+    await waitEval("!!document.getElementById('openfill-panel-root')", 20000, "OpenFill panel");
+    const rectExpr = `(() => { const r = document.querySelector('#openfill-panel-root').getBoundingClientRect(); return { left: r.left, top: r.top, x: r.left + 24, y: r.top + 20 }; })()`;
+    const before = await evaluate(rectExpr);
+    const targetX = Math.max(40, before.left - 180);
+    const targetY = Math.max(40, before.top - 120);
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", x: before.x, y: before.y, button: "left", buttons: 1, clickCount: 1 });
+    await sleep(30);
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: before.x - 20, y: before.y - 10, button: "left", buttons: 1 });
+    await sleep(30);
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: targetX, y: targetY, button: "left", buttons: 1 });
+    await sleep(30);
+    await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: targetX, y: targetY, button: "left", buttons: 0, clickCount: 1 });
+    await sleep(350);
+    const after = await evaluate(rectExpr);
+    check("panel can be dragged", after.left < before.left - 40 || after.top < before.top - 40, { before, after });
+
+    await send("Page.reload", { ignoreCache: true });
+    const restored = await waitFor(async () => {
+      const r = await evaluate(rectExpr);
+      return Math.abs(r.left - after.left) < 4 && Math.abs(r.top - after.top) < 4 ? r : null;
+    }, 10000, "panel position restore");
+    check("panel position restored after reload", Math.abs(restored.left - after.left) < 4 && Math.abs(restored.top - after.top) < 4, { after, restored });
+  }
+
   try {
     await send("Runtime.enable");
     await send("Page.enable");
@@ -250,6 +275,7 @@ const resumeFiles = {
     await seed();
 
     await openPage(BASE, "document.readyState==='complete' && !!document.getElementById('prev4_company')", "test form load");
+    await dragPanel();
     await clickFill();
 
     const got = await evaluate(`(() => {

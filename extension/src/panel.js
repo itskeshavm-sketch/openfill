@@ -8,6 +8,7 @@
   const panel = { mount, showFillStart, showFillReport, notifyTracked, setStatus };
   let root = null;
   let collapsed = true;
+  let suppressClickUntil = 0;
 
   const CSS = `
     #openfill-panel-root {
@@ -40,11 +41,13 @@
       transition: opacity .15s, transform .15s;
     }
     #openfill-panel-root:hover { opacity: 1; }
+    #openfill-panel-root.of-dragging { opacity: 1; }
     #openfill-panel-root * { box-sizing: border-box; }
     #openfill-panel-root .of-head {
       display: flex; align-items: center; gap: 10px; padding: 11px 12px;
-      cursor: pointer; user-select: none; border-bottom: 1px solid transparent;
+      cursor: grab; touch-action: none; user-select: none; border-bottom: 1px solid transparent;
     }
+    #openfill-panel-root.of-dragging .of-head { cursor: grabbing; }
     #openfill-panel-root.of-open .of-head { border-bottom-color: var(--of-border); }
     #openfill-panel-root .of-brand {
       width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center;
@@ -147,6 +150,8 @@
     wire(fields, provider);
     if (collapsed) collapse();
     else expand();
+    restorePanelPosition();
+    window.addEventListener("resize", () => requestAnimationFrame(clampPanel));
   }
 
   function injectCss() {
@@ -159,7 +164,7 @@
 
   function innerHTML() {
     return `
-      <div class="of-head">
+      <div class="of-head" title="Drag to move · click to expand">
         <span class="of-brand">OF</span>
         <div class="of-title"><b>OpenFill</b><span>Local-first autofill</span></div>
         <span class="of-count"></span>
@@ -193,10 +198,7 @@
       collapsed = !collapsed;
       collapsed ? collapse() : expand();
     };
-    root.querySelector(".of-head").onclick = () => {
-      collapsed = !collapsed;
-      collapsed ? collapse() : expand();
-    };
+    wireDrag(root.querySelector(".of-head"));
 
     // Broadcasting goes through the background SW so every frame of the tab
     // (including this one) fills exactly once.
@@ -212,6 +214,104 @@
     });
 
     updateCounts(fields, provider);
+  }
+
+  /* Drag the panel by its header. A short click still toggles the body; a
+   * press-and-move positions the panel anywhere in the viewport. */
+  function wireDrag(head) {
+    if (!head) return;
+    let drag = null;
+
+    head.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || e.target.closest(".of-tog")) return;
+      const rect = root.getBoundingClientRect();
+      drag = {
+        id: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        offsetX: e.clientX - rect.left,
+        offsetY: e.clientY - rect.top,
+        width: rect.width,
+        height: rect.height,
+        moved: false,
+      };
+      try { head.setPointerCapture(e.pointerId); } catch {}
+    });
+
+    head.addEventListener("pointermove", (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.startX;
+      const dy = e.clientY - drag.startY;
+      if (!drag.moved && Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
+      drag.moved = true;
+      root.classList.add("of-dragging");
+      movePanel(e.clientX - drag.offsetX, e.clientY - drag.offsetY, drag.width, drag.height);
+      e.preventDefault();
+    });
+
+    const end = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const moved = drag.moved;
+      drag = null;
+      root.classList.remove("of-dragging");
+      try { head.releasePointerCapture(e.pointerId); } catch {}
+      if (moved) {
+        suppressClickUntil = performance.now() + 500;
+        savePanelPosition();
+      }
+    };
+    head.addEventListener("pointerup", end);
+    head.addEventListener("pointercancel", end);
+
+    head.addEventListener("click", (e) => {
+      if (performance.now() < suppressClickUntil) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      collapsed = !collapsed;
+      collapsed ? collapse() : expand();
+    });
+  }
+
+  function movePanel(left, top, width, height) {
+    if (!root) return;
+    const margin = 8;
+    const w = width || root.offsetWidth;
+    const h = height || root.offsetHeight;
+    const maxLeft = Math.max(margin, window.innerWidth - w - margin);
+    const maxTop = Math.max(margin, window.innerHeight - h - margin);
+    root.style.left = Math.round(Math.min(Math.max(left, margin), maxLeft)) + "px";
+    root.style.top = Math.round(Math.min(Math.max(top, margin), maxTop)) + "px";
+    root.style.right = "auto";
+    root.style.bottom = "auto";
+  }
+
+  function clampPanel() {
+    if (!root || !root.style.left) return;
+    const rect = root.getBoundingClientRect();
+    movePanel(rect.left, rect.top, rect.width, rect.height);
+  }
+
+  function savePanelPosition() {
+    if (!root || !root.style.left) return;
+    const rect = root.getBoundingClientRect();
+    u.set({ panelPosition: { left: Math.round(rect.left), top: Math.round(rect.top) } }).catch(() => {});
+  }
+
+  function restorePanelPosition() {
+    u.get("panelPosition").then((v) => {
+      const pos = v && v.panelPosition;
+      if (!root || !pos) return;
+      const left = Number(pos.left);
+      const top = Number(pos.top);
+      if (!Number.isFinite(left) || !Number.isFinite(top)) return;
+      root.style.left = left + "px";
+      root.style.top = top + "px";
+      root.style.right = "auto";
+      root.style.bottom = "auto";
+      clampPanel();
+    }).catch(() => {});
   }
 
   async function updateCounts(fields, provider) {
@@ -295,13 +395,19 @@
     if (!root) return;
     root.classList.remove("of-open");
     const tog = root.querySelector(".of-tog");
+    const head = root.querySelector(".of-head");
     if (tog) { tog.textContent = "+"; tog.title = "Expand"; }
+    if (head) head.title = "Drag to move · click to expand";
+    requestAnimationFrame(clampPanel);
   }
   function expand() {
     if (!root) return;
     root.classList.add("of-open");
     const tog = root.querySelector(".of-tog");
+    const head = root.querySelector(".of-head");
     if (tog) { tog.textContent = "−"; tog.title = "Collapse"; }
+    if (head) head.title = "Drag to move · click to collapse";
+    requestAnimationFrame(clampPanel);
   }
 
   const w = window.__OF || (window.__OF = {});

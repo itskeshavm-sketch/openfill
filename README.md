@@ -60,9 +60,9 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
    keys pre-wired in `src/secrets.js`).
 5. Fill in your profile (or **Import JSON**), pick your resume files, then visit
    any job application (e.g. pick any posting on a Greenhouse board) and press
-   **Alt+Shift+F** or click **⚡ Fill fields** in the floating panel. The
-   **Assistant** tab in Settings can also collect missing facts and update your
-   history from a sentence.
+   **Alt+Shift+F** or click **⚡ Fill fields** in the floating panel (drag its
+   header to move it anywhere). The **Assistant** tab in Settings can also
+   collect missing facts and update your history from a sentence.
 
 ## Defaults and providers
 
@@ -86,7 +86,7 @@ node tools/test-ziplite.js        # DOCX/ZIP extraction
 node tools/test-assistant.js      # assistant gaps, context, JSON/date validation
 node tools/sim-mapping.js         # live mapping: A skip, B blank profile, C offline
 node tools/e2e-options.js         # real Chromium: provider switch, file import, save
-node tools/e2e-form.js            # real Chromium: 143 checks across the full sandbox form
+node tools/e2e-form.js            # real Chromium: 145 checks across the full sandbox form
 node tools/e2e-assistant.js       # real Chromium + fake provider: chat auto-apply
 ```
 
