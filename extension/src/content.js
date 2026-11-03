@@ -252,20 +252,35 @@
       window.__OF.siteMemory.init({
         host: location.hostname,
         onCorrection: (list) => {
-          if (list && list.length) window.__OF.panel.showMemoryPrompt(list);
-          else window.__OF.panel.hideMemoryPrompt();
+          if (!list || !list.length) {
+            window.__OF.panel.hideMemoryPrompt();
+            return;
+          }
+          // Tell the panel when Remember will also fill a blank profile field
+          // (the AI had nothing for it, so the user typed it by hand).
+          window.__OF.siteMemory
+            .profileGaps(list)
+            .then((gaps) => window.__OF.panel.showMemoryPrompt(list, gaps))
+            .catch(() => window.__OF.panel.showMemoryPrompt(list, []));
         },
       });
       window.__OF.panel.wireSiteMemory({
         onRemember: async () => {
-          const n = await window.__OF.siteMemory.rememberPending();
+          const res = await window.__OF.siteMemory.rememberPending();
+          const n = (res && res.saved) || 0;
+          const added = (res && res.profileAdded) || [];
           const count = await window.__OF.siteMemory.count();
           window.__OF.panel.setSiteMemory(count);
-          window.__OF.panel.showMemoryNotice(
-            n
-              ? "Saved " + n + " correction" + (n === 1 ? "" : "s") + " for this site."
-              : "No corrections to save."
-          );
+          let msg = n
+            ? "Saved " + n + " correction" + (n === 1 ? "" : "s") + " for this site."
+            : "No corrections to save.";
+          if (added.length) {
+            msg +=
+              " Added " +
+              added.map((g) => g.label).join(", ") +
+              " to your profile.";
+          }
+          window.__OF.panel.showMemoryNotice(msg);
           return n;
         },
         onDismiss: () => {

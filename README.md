@@ -40,11 +40,15 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
   (company, title, dates, contributions); fields the resume does not state
   (CTC, reporting manager, reason for leaving) stay blank.
 - **Site correction memory**: after you fix a field OpenFill filled — or type
-  into one it recognised but left blank, such as a GPA missing from your profile
-  — the panel offers **Remember this for this site**. The correction is stored
-  locally per hostname (field label/selector -> value) and reused on your next
-  visit, with the exact select/radio option kept. **Forget this site's mappings**
-  clears them, and category switches still apply.
+  into one it recognised but left blank, such as a GPA or postal code missing
+  from your profile — the panel offers **Remember this for this site**. The
+  correction is stored locally per hostname (field label/selector -> value) and
+  reused on your next visit, with the exact select/radio option kept. When the
+  profile has no value for that field yet, Remember also adds it to your
+  profile, so other sites and the Settings assistant know it too; existing
+  profile values are never overwritten and EEO / work-authorization answers
+  stay site-only. **Forget this site's mappings** clears the site entries, and
+  category switches still apply.
 - 🎯 **Click a fill result to jump to it**: every row in the panel's fill report
   scrolls the page to that control and flashes it, so fields OpenFill could not
   answer are easy to finish by hand.

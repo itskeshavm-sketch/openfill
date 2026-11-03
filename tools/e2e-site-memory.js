@@ -48,7 +48,8 @@ const profile = {
   address2: "Tower B, Apt 504",
   city: "Sample Nagar",
   state: "Haryana",
-  zip: "122002",
+  // zip intentionally omitted: the postal-code field is recognised but blank,
+  // so remembering a hand-typed value proves it is added to the profile.
   country: "India",
   linkedin: "https://www.linkedin.com/in/sample-tester",
   school: "Sample Institute Mumbai (now Sample Institute Advanced)",
@@ -224,6 +225,13 @@ const settings = {
     return (raw && raw.siteMemory) || null;
   }
 
+  async function readProfile() {
+    await openPage(popupUrl, popupReady, "popup profile");
+    await sleep(250);
+    const raw = await evaluate(`new Promise(r => chrome.storage.local.get("profile", r))`);
+    return (raw && raw.profile) || null;
+  }
+
   async function setCategories(categories) {
     await openPage(popupUrl, popupReady, "popup categories");
     await evaluate(`new Promise(r => chrome.storage.local.set({ fillCategories: ${JSON.stringify(categories)} }, r))`);
@@ -281,6 +289,8 @@ const settings = {
     const firstEntry = fields && Object.values(fields).find((e) => e.label === "First Name");
     check("stored entry keeps the corrected value", !!firstEntry && firstEntry.value === "Sample Site", firstEntry);
     check("stored entry keeps a selector", !!firstEntry && /first_name/.test(firstEntry.selector || ""), firstEntry);
+    const firstProfile = await readProfile();
+    eq("remembering does not overwrite an existing profile value", firstProfile.firstName, "Sample");
 
     // Reuse after a full reload.
     await openPage(BASE + "?pass=reuse", formReady, "test form reload");
@@ -384,16 +394,37 @@ const settings = {
     await promptShown();
     const gpaPrompt = await evaluate(`(document.querySelector('#openfill-panel-root .of-memory-text') || {}).textContent || ""`);
     check("editing a recognised-but-blank field offers to remember it", /GPA/.test(gpaPrompt), gpaPrompt);
+    check("GPA prompt offers to add it to the profile", /profile/.test(gpaPrompt), gpaPrompt);
     await remember();
     await waitEval(`/1 saved correction/.test((document.querySelector('#openfill-panel-root .of-site-count') || {}).textContent || "")`, 5000, "GPA saved count");
+    const gpaNotice = await evaluate(`(document.querySelector('#openfill-panel-root .of-memory-note') || {}).textContent || ""`);
+    check("notice confirms the GPA was added to the profile", /GPA/.test(gpaNotice) && /profile/.test(gpaNotice), gpaNotice);
     store = await readStore();
     fields = store && store.hosts && store.hosts["127.0.0.1"] && store.hosts["127.0.0.1"].fields;
     const gpaEntry = fields && Object.values(fields).find((e) => e.label === "GPA");
     check("hand-typed GPA is stored for the site", !!gpaEntry && gpaEntry.value === "6.7", gpaEntry);
+    const gpaProfile = await readProfile();
+    eq("hand-typed GPA is added to the profile", gpaProfile.gpa, "6.7");
 
     await openPage(BASE + "?pass=gpa", formReady, "test form reload for GPA");
     await clickFill();
     eq("remembered GPA is reused on the next visit", await evaluate(`(document.getElementById('cgpa') || {}).value || ''`), "6.7");
+
+    // Postal code: the profile has no zip either, so remembering the value the
+    // user typed adds "Postal Code 138382" to the profile itself.
+    blanks("postal code starts blank", await evaluate(`(document.getElementById('pincode') || {}).value || ''`));
+    await replaceText("#pincode", "138382");
+    await promptShown();
+    const zipPrompt = await evaluate(`(document.querySelector('#openfill-panel-root .of-memory-text') || {}).textContent || ""`);
+    check("postal code prompt offers to add it to the profile", /profile/.test(zipPrompt), zipPrompt);
+    await remember();
+    const zipNotice = await evaluate(`(document.querySelector('#openfill-panel-root .of-memory-note') || {}).textContent || ""`);
+    check("notice confirms the postal code was added to the profile", /Postal Code/.test(zipNotice) && /profile/.test(zipNotice), zipNotice);
+    const zipProfile = await readProfile();
+    eq("hand-typed postal code is added to the profile", zipProfile.zip, "138382");
+    await openPage(BASE + "?pass=zip", formReady, "test form reload for postal code");
+    await clickFill();
+    eq("remembered postal code is reused on the next visit", await evaluate(`(document.getElementById('pincode') || {}).value || ''`), "138382");
 
     // Very short windows: the panel covers nearly everything, so it fades out
     // for a moment instead of hiding the field it just jumped to.

@@ -290,6 +290,54 @@
     return applied;
   }
 
+  // ---- corrections -> profile gaps ------------------------------------------
+  // Remembering a correction also fills the matching profile field when the
+  // profile has no value for it yet (the AI had nothing to fill, the user typed
+  // it by hand). Existing profile values are never overwritten, and voluntary
+  // self-ID / work-authorization answers stay site-only.
+  const NO_PROFILE_WRITE = new Set(["workAuth", "sponsorship", "veteran", "disability", "gender", "ethnicity"]);
+
+  function profileFieldFor(key) {
+    const cfg = global && global.__OF && global.__OF.config;
+    const list = (cfg && cfg.PROFILE_FIELDS) || [];
+    for (const f of list) if (f && f.key === key) return f;
+    return null;
+  }
+
+  function profileValueFor(key, entry) {
+    const v = String(entry && entry.value != null ? entry.value : "").trim();
+    if (!v) return "";
+    if (key === "birthday") {
+      const m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (m) return m[2] + "/" + m[3] + "/" + m[1];
+    }
+    return v;
+  }
+
+  // Returns the profile writes implied by these corrections: only blank
+  // factual fields, and only when two corrections do not disagree.
+  function planProfileUpdates(profile, items) {
+    const seen = new Map();
+    const out = [];
+    for (const item of items || []) {
+      const key = item && item.profileKey;
+      if (!key || NO_PROFILE_WRITE.has(key)) continue;
+      const f = profileFieldFor(key);
+      if (!f || f.internal || f.cat === "eeo" || f.cat === "workauth") continue;
+      const current = String(profile && profile[key] != null ? profile[key] : "").trim();
+      if (current) continue; // never overwrite what the user already has
+      const value = profileValueFor(key, item);
+      if (!value) continue;
+      if (seen.has(key)) {
+        if (seen.get(key) !== value) seen.set(key, null); // conflicting corrections
+        continue;
+      }
+      seen.set(key, value);
+      out.push({ key, label: f.label || key, value });
+    }
+    return out.filter((g) => seen.get(g.key) === g.value);
+  }
+
   // ---- browser runtime ------------------------------------------------------
   const state = {
     host: "",
@@ -325,6 +373,28 @@
       try {
         if (typeof chrome === "undefined" || !chrome.storage || !chrome.storage.local) return resolve();
         chrome.storage.local.set({ [STORAGE_KEY]: store }, () => resolve());
+      } catch {
+        resolve();
+      }
+    });
+  }
+
+  function storageGetProfile() {
+    return new Promise((resolve) => {
+      try {
+        if (typeof chrome === "undefined" || !chrome.storage || !chrome.storage.local) return resolve({});
+        chrome.storage.local.get("profile", (v) => resolve((v && v.profile) || {}));
+      } catch {
+        resolve({});
+      }
+    });
+  }
+
+  function storageSetProfile(profile) {
+    return new Promise((resolve) => {
+      try {
+        if (typeof chrome === "undefined" || !chrome.storage || !chrome.storage.local) return resolve();
+        chrome.storage.local.set({ profile }, () => resolve());
       } catch {
         resolve();
       }
@@ -459,12 +529,25 @@
     const items = Array.from(state.pending.values()).filter(
       (x) => x && String(x.value == null ? "" : x.value).trim() !== ""
     );
-    if (!items.length) return 0;
+    if (!items.length) return { saved: 0, profileAdded: [] };
     const host = currentHost();
-    if (!host) return 0;
+    if (!host) return { saved: 0, profileAdded: [] };
     const store = normalizeStore(await storageGet());
     for (const item of items) upsertEntry(store, host, item);
     await storageSet(store);
+
+    // Also add missing factual details to the profile, so the same answer is
+    // available on other sites and to the Settings assistant.
+    let profileAdded = [];
+    try {
+      const profile = await storageGetProfile();
+      profileAdded = planProfileUpdates(profile, items);
+      if (profileAdded.length) {
+        for (const gap of profileAdded) profile[gap.key] = gap.value;
+        await storageSetProfile(profile);
+      }
+    } catch {}
+
     for (const item of items) {
       for (const rec of state.tracked.values()) {
         if (rec.key === item.key) rec.expected = snapshotOf(rec.d);
@@ -472,7 +555,11 @@
     }
     state.pending.clear();
     emit();
-    return items.length;
+    return { saved: items.length, profileAdded };
+  }
+
+  async function profileGaps(items) {
+    return planProfileUpdates(await storageGetProfile(), items);
   }
 
   async function forgetHost() {
@@ -510,6 +597,9 @@
     countEntries,
     findEntry,
     applyEntries,
+    planProfileUpdates,
+    profileValueFor,
+    profileGaps,
     init,
     resetTracking,
     trackField,

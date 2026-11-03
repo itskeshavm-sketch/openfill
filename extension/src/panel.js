@@ -22,6 +22,7 @@
   let suppressClickUntil = 0;
   let memoryCount = 0;
   let memoryPrompt = [];
+  let memoryGapLabels = [];
   let memoryHandlers = {};
   let memoryNoticeTimer = null;
   let forgetArmed = false;
@@ -404,8 +405,11 @@
     }
   }
 
-  function showMemoryPrompt(corrections) {
+  function showMemoryPrompt(corrections, gaps) {
     memoryPrompt = Array.isArray(corrections) ? corrections.filter(Boolean) : [];
+    memoryGapLabels = (Array.isArray(gaps) ? gaps : [])
+      .map((g) => (g && g.label) || "")
+      .filter(Boolean);
     renderMemoryPrompt();
     if (memoryPrompt.length && root) {
       collapsed = false;
@@ -415,6 +419,7 @@
 
   function hideMemoryPrompt() {
     memoryPrompt = [];
+    memoryGapLabels = [];
     renderMemoryPrompt();
   }
 
@@ -429,10 +434,17 @@
       return;
     }
     bar.classList.add("show");
+    const addsToProfile = memoryGapLabels.length > 0;
     if (memoryPrompt.length === 1) {
-      text.innerHTML = "Changed <b>" + u.esc(memoryPrompt[0].label || "this field") + "</b> — remember your correction?";
+      text.innerHTML =
+        "Changed <b>" + u.esc(memoryPrompt[0].label || "this field") + "</b> — " +
+        (addsToProfile ? "remember it and add it to your profile?" : "remember your correction?");
     } else {
-      text.innerHTML = "Changed <b>" + memoryPrompt.length + " fields</b> — remember your corrections?";
+      text.innerHTML =
+        "Changed <b>" + memoryPrompt.length + " fields</b> — " +
+        (addsToProfile
+          ? "remember your corrections and add the missing details to your profile?"
+          : "remember your corrections?");
     }
   }
 

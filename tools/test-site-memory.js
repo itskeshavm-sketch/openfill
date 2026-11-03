@@ -192,5 +192,54 @@ for (let i = 0; i < 300; i++) {
 }
 eq("field cap enforced", S.countEntries(store, "many.example"), 250);
 
+/* ---------- corrections that fill blank profile fields ---------- */
+global.__OF = {
+  config: {
+    PROFILE_FIELDS: [
+      { key: "firstName", label: "First Name", cat: "personal", type: "text" },
+      { key: "zip", label: "Postal Code", cat: "location", type: "text" },
+      { key: "gpa", label: "GPA", cat: "education", type: "text" },
+      { key: "birthday", label: "Birthday", cat: "personal", type: "date" },
+      { key: "gender", label: "Gender", cat: "eeo", type: "text" },
+      { key: "workAuth", label: "Work Authorization", cat: "workauth", type: "bool" },
+      { key: "resumeText", label: "Resume Text", cat: "experience", type: "textarea", internal: true },
+    ],
+  },
+};
+
+const gaps = S.planProfileUpdates({}, [
+  { key: "name:pincode", label: "Postal Code", profileKey: "zip", value: "138382", cat: "location" },
+  { key: "name:cgpa", label: "GPA", profileKey: "gpa", value: "6.7", cat: "education" },
+]);
+eq("blank profile gaps are added", gaps.length, 2);
+eq("postal code gap value", gaps.find((g) => g.key === "zip").value, "138382");
+eq("gap uses the profile label", gaps.find((g) => g.key === "zip").label, "Postal Code");
+
+const kept = S.planProfileUpdates({ zip: "122002" }, [
+  { key: "name:pincode", profileKey: "zip", value: "138382" },
+]);
+eq("existing profile value is never overwritten", kept.length, 0);
+
+const selfId = S.planProfileUpdates({}, [
+  { key: "name:gender", profileKey: "gender", value: "Female" },
+  { key: "name:auth", profileKey: "workAuth", value: "Yes" },
+]);
+eq("EEO and work authorization stay site-only", selfId.length, 0);
+
+const bday = S.planProfileUpdates({}, [{ key: "name:dob", profileKey: "birthday", value: "1980-06-15" }]);
+eq("birthday gap is stored as MM/DD/YYYY", bday[0].value, "06/15/1980");
+
+const conflict = S.planProfileUpdates({}, [
+  { key: "a", profileKey: "gpa", value: "6.7" },
+  { key: "b", profileKey: "gpa", value: "7.1" },
+]);
+eq("conflicting corrections do not touch the profile", conflict.length, 0);
+
+const internal = S.planProfileUpdates({}, [{ key: "r", profileKey: "resumeText", value: "x" }]);
+eq("internal profile fields are not written", internal.length, 0);
+
+const unknown = S.planProfileUpdates({}, [{ key: "u", profileKey: "notAField", value: "x" }]);
+eq("unknown profile keys are ignored", unknown.length, 0);
+
 console.log("\n" + (fails ? fails + " FAILED of " + checks : "ALL SITE-MEMORY CHECKS PASSED (" + checks + ")"));
 process.exit(fails ? 1 : 0);
