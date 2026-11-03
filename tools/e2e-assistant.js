@@ -115,6 +115,12 @@ function replyFor(body) {
       profile: { workCountries: "India, United States", sponsorship: "No" },
     };
   }
+  if (/notice period/i.test(text)) {
+    return {
+      reply: "Added your notice period.",
+      customFields: [{ label: "Notice Period", value: /60/.test(text) ? "60 days" : "30 days" }],
+    };
+  }
   if (/role|company|work/i.test(text)) {
     return {
       reply: "Added that role.",
@@ -250,6 +256,7 @@ function replyFor(body) {
   async function openOptions() {
     await send("Page.navigate", { url: "chrome-extension://" + extId + "/options.html" });
     await waitEval("document.readyState==='complete' && !!document.getElementById('assistantMessages') && !!document.getElementById('pf_birthday')", 20000, "options load");
+    await waitEval("(document.getElementById('assistantMessages').textContent || '').trim().length > 0", 15000, "assistant greeting");
   }
 
   async function sendMessage(text) {
@@ -366,6 +373,34 @@ function replyFor(body) {
     }))`, 10000, "answer auto-save");
     check("saved answer auto-saved", savedAnswer.value === "Because supply chains matter.", savedAnswer);
 
+    // ---- a fact with no built-in key becomes a custom profile field ----
+    await sendMessage("My notice period is 30 days");
+    const customField = await evaluate(`(() => ({
+      text: document.getElementById('assistantMessages').textContent,
+      input: (document.getElementById('pf_custom_notice_period') || {}).value || '',
+      label: (document.querySelector('label[for="pf_custom_notice_period"]') || {}).textContent || '',
+      chips: [...document.querySelectorAll('#assistantMessages .chip')].map(c => c.textContent),
+    }))()`);
+    check("assistant custom-field reply rendered", /notice period/i.test(customField.text), customField.text.slice(0, 160));
+    check("custom field input rendered", customField.input === "30 days", customField.input);
+    check("custom field label rendered", customField.label === "Notice Period", customField.label);
+    check("custom field chip shown", customField.chips.some((c) => /Notice Period/.test(c)), customField.chips);
+    const savedCustom = await waitEval(`new Promise(r => chrome.storage.local.get(['profile'], v => {
+      const p = v.profile || {};
+      const def = (p.customFields || []).find(f => f.key === 'custom_notice_period');
+      r({ value: p.custom_notice_period || '', label: def && def.label, count: (p.customFields || []).length });
+    }))`, 10000, "custom field auto-save");
+    check("custom field auto-saved", savedCustom.value === "30 days" && savedCustom.label === "Notice Period", savedCustom);
+
+    await sendMessage("Actually my notice period is 60 days");
+    const updatedCustom = await waitEval(`new Promise(r => chrome.storage.local.get(['profile'], v => {
+      const p = v.profile || {};
+      const defs = (p.customFields || []).filter(f => f.key === 'custom_notice_period');
+      r({ input: (document.getElementById('pf_custom_notice_period') || {}).value || '', value: p.custom_notice_period || '', defs: defs.length });
+    }))`, 10000, "custom field update");
+    check("custom field value updated in place", updatedCustom.input === "60 days" && updatedCustom.value === "60 days", updatedCustom);
+    check("custom field is not duplicated", updatedCustom.defs === 1, updatedCustom);
+
     // ---- EEO payload from the model is rejected ----
     await sendMessage("I am male and a veteran");
     const eeo = await evaluate(`(() => ({
@@ -416,6 +451,8 @@ function replyFor(body) {
       company: [...document.querySelectorAll('#workHistory [data-f="company"]')].map(i => i.value),
       answers: [...document.querySelectorAll('#answersGrid .a-key')].map(i => i.value),
       countries: document.getElementById('pf_workCountries').value,
+      custom: (document.getElementById('pf_custom_notice_period') || {}).value || '',
+      customDef: [...document.querySelectorAll('label[for^="pf_custom_"]')].map(l => l.textContent),
     }))()`);
     check("chat history persists after reload", /Added your college/i.test(afterReload.chat) && /Saved your date of birth/i.test(afterReload.chat), afterReload.chat.slice(0, 200));
     check("profile update persists after reload", afterReload.bday === "05/14/1817", afterReload.bday);
@@ -423,6 +460,7 @@ function replyFor(body) {
     check("work row persists after reload", afterReload.company.includes("Northwind Logistics"), afterReload.company);
     check("saved answer persists after reload", afterReload.answers.some((k) => /why do you want to join acme/i.test(k)), afterReload.answers);
     check("work authorization persists after reload", afterReload.countries === "India, United States", afterReload.countries);
+    check("custom field persists after reload", afterReload.custom === "60 days" && afterReload.customDef.includes("Notice Period"), afterReload);
 
     // ---- clear chat regenerates the local gap greeting ----
     await evaluate(`document.getElementById('assistantClear').click()`);

@@ -250,5 +250,47 @@ eq("internal profile fields are not written", internal.length, 0);
 const unknown = S.planProfileUpdates({}, [{ key: "u", profileKey: "notAField", value: "x" }]);
 eq("unknown profile keys are ignored", unknown.length, 0);
 
+/* ---------- learned custom profile fields ---------- */
+const novel = { kind: "text", label: "Notice Period (not in profile)", el: el({ id: "notice_period" }) };
+check("novel text field is custom-eligible", S.customEligible(novel), novel);
+check("custom label is cleaned", S.cleanCustomLabel(novel.label) === "Notice Period", S.cleanCustomLabel(novel.label));
+check("custom key is namespaced", S.customKeyFor(novel.label, {}) === "custom_notice_period", S.customKeyFor(novel.label, {}));
+check("EEO is not custom-eligible", !S.customEligible({ kind: "text", label: "Gender", el: el() }), null);
+check("work authorization is not custom-eligible", !S.customEligible({ kind: "text", label: "Are you authorized to work in the US?", el: el() }), null);
+check("consent is not custom-eligible", !S.customEligible({ kind: "text", label: "I agree to the terms", el: el() }), null);
+check("person-specific fields are not custom-eligible", !S.customEligible({ kind: "text", label: "Reference name", manualHint: "person-specific", el: el() }), null);
+check("checkboxes are not custom-eligible", !S.customEligible({ kind: "checkbox", label: "Newsletter", el: el() }), null);
+check("file inputs are not custom-eligible", !S.customEligible({ kind: "file", label: "Resume upload", el: el() }), null);
+
+const learned = S.planProfileUpdates({}, [
+  { key: "name:notice", label: "Notice Period (not in profile)", value: "30 days", customEligible: true, kind: "select" },
+  { key: "name:headline", label: "LinkedIn Headline", value: "Supply chain leader", customEligible: true, kind: "text" },
+]);
+eq("custom gap is created", learned.length, 2);
+eq("custom gap key", learned[0].key, "custom_notice_period");
+eq("custom gap label", learned[0].label, "Notice Period");
+eq("custom gap value", learned[0].value, "30 days");
+check("custom gap is marked custom", learned[0].custom === true && learned[0].cat === "custom", learned[0]);
+eq("second custom gap key", learned[1].key, "custom_linkedin_headline");
+
+const learnedExisting = S.planProfileUpdates(
+  { customFields: [{ key: "custom_notice_period", label: "Notice Period", cat: "custom", type: "text" }] },
+  [{ key: "name:notice", label: "Notice Period", value: "60 days", customEligible: true }]
+);
+eq("existing custom field key is reused", learnedExisting[0].key, "custom_notice_period");
+
+const learnedFilled = S.planProfileUpdates(
+  { customFields: [{ key: "custom_notice_period", label: "Notice Period" }], custom_notice_period: "Immediate" },
+  [{ key: "name:notice", label: "Notice Period", value: "30 days", customEligible: true }]
+);
+eq("existing custom value is never overwritten", learnedFilled.length, 0);
+
+const learnedBlocked = S.planProfileUpdates({}, [
+  { key: "name:gender", label: "Gender", value: "Female", customEligible: true },
+  { key: "name:terms", label: "I agree to the terms", value: "yes", customEligible: true },
+  { key: "name:visa", label: "Do you need visa sponsorship?", value: "No", customEligible: true },
+]);
+eq("custom learning rejects EEO, consent and work authorization", learnedBlocked.length, 0);
+
 console.log("\n" + (fails ? fails + " FAILED of " + checks : "ALL SITE-MEMORY CHECKS PASSED (" + checks + ")"));
 process.exit(fails ? 1 : 0);

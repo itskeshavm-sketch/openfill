@@ -281,7 +281,7 @@
         ? (d.memoryCat || null)
         : d.historyValue != null
           ? (d.historyCat || "experience")
-          : (d.profileKey ? (CFG_FIELD_CAT()[d.profileKey] || "personal") : null);
+          : (d.profileKey ? (CFG_FIELD_CAT(profile)[d.profileKey] || "personal") : null);
       const allowed = source === "saved-answer"
         ? true
         : d.memoryValue != null
@@ -309,9 +309,12 @@
     return report;
   }
 
-  function CFG_FIELD_CAT() {
+  function CFG_FIELD_CAT(profile) {
+    const cfg = window.__OF.config;
     const m = {};
-    for (const f of window.__OF.config.PROFILE_FIELDS) m[f.key] = f.cat;
+    for (const f of cfg.PROFILE_FIELDS) m[f.key] = f.cat;
+    const learned = cfg.customFieldsFor ? cfg.customFieldsFor(profile) : [];
+    for (const f of learned) m[f.key] = f.cat || "custom";
     return m;
   }
 

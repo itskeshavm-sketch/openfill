@@ -43,6 +43,8 @@
     currentTitle: "Current role",
     yearsExperience: "Years of experience",
     skills: "Skills",
+    expectedCtc: "Expected CTC",
+    currentCtc: "Current CTC",
     workCountries: "Countries authorized to work in",
     sponsorship: "Needs sponsorship",
     gender: "Gender",
@@ -96,6 +98,85 @@
 
   function normKey(v) {
     return s(v).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  }
+
+  // ---- learned/custom profile fields ----------------------------------------
+  // A fact the user states in chat that has no built-in schema key (notice
+  // period, LinkedIn headline, …) becomes a custom profile field. The model
+  // returns {label, value}; keys are derived here so it can never invent an
+  // arbitrary profile property. Values live under profile.custom_<slug> and
+  // the label/definition lives in profile.customFields.
+  const CUSTOM_PREFIX = "custom_";
+
+  function normLabel(v) {
+    return s(v)
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[\u2018\u2019\u201b\u02bc`]/g, "'")
+      .replace(/[\u2013\u2014\u2212\u2012]/g, "-")
+      .replace(/\s+/g, " ")
+      .replace(/[^\w /-]/g, "")
+      .trim();
+  }
+
+  function cleanCustomLabel(v) {
+    return s(v)
+      .replace(/\s*\((?:not in profile|optional|required|if any|if applicable|if different)\)\s*$/i, "")
+      .replace(/\s*\*\s*$/, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 80);
+  }
+
+  // These are never reusable candidate facts: legal/consent answers, account
+  // controls, references/managers (other people), and EEO/work authorization.
+  const CUSTOM_BLOCK = /\b(?:consent|terms|privacy|agreement|acknowledg\w*|signature|captcha|recaptcha|password|username|login|sign\s*in|search|keyword|filter|sort|newsletter|subscribe|reference|referrer|manager|supervisor|emergency\s+contact|hiring\s+manager|recruiter|gender|sex|ethnicity|race|veteran|disability|sponsor\w*|work\s+authoriz\w*|authorized\s+to\s+work|work\s+permit|visa|cover\s+letter)\b/i;
+
+  const BUILTIN_LABELS = new Set(
+    Object.values(PROFILE_LABELS).map((v) => normLabel(v))
+  );
+
+  function customSlug(label) {
+    return normLabel(cleanCustomLabel(label))
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 48);
+  }
+
+  // Sanitize the assistant's customFields array. Existing definitions are
+  // reused by label so an update keeps the same key the site already learned.
+  function cleanCustomFields(raw, opts = {}) {
+    const existing = Array.isArray(opts.existing) ? opts.existing : [];
+    const byLabel = new Map();
+    for (const f of existing) {
+      if (f && f.key && f.label) byLabel.set(normLabel(f.label), f.key);
+    }
+    const out = [];
+    const seenLabels = new Set();
+    const seenKeys = new Set();
+    for (const item of (Array.isArray(raw) ? raw : []).slice(0, 20)) {
+      if (!item || typeof item !== "object") continue;
+      const label = cleanCustomLabel(item.label || item.name || item.field);
+      const n = normLabel(label);
+      if (!n || n.length < 2) continue;
+      if (CUSTOM_BLOCK.test(label)) continue;
+      if (BUILTIN_LABELS.has(n)) continue;
+      if (seenLabels.has(n)) continue;
+      const value = trimTo(item.value, 600);
+      if (!value) continue;
+      let key = s(item.key);
+      if (!/^custom_[a-z0-9_]+$/.test(key)) key = "";
+      if (!key) key = byLabel.get(n) || "";
+      if (!key) key = CUSTOM_PREFIX + customSlug(label);
+      if (!key || key === CUSTOM_PREFIX) continue;
+      const base = key;
+      let i = 2;
+      while (seenKeys.has(key)) key = base + "_" + i++;
+      seenKeys.add(key);
+      seenLabels.add(n);
+      out.push({ key, label, value, cat: "custom", type: "text" });
+    }
+    return out;
   }
 
   function monthFromToken(token) {
@@ -256,6 +337,13 @@
     }
     const workHistory = cleanHistoryList(j.workHistory || (j.updates && j.updates.workHistory), "work", 10);
     const educationHistory = cleanHistoryList(j.educationHistory || (j.updates && j.updates.educationHistory), "education", 6);
+    const existingCustom = (opts.profile && Array.isArray(opts.profile.customFields))
+      ? opts.profile.customFields
+      : [];
+    const customFields = cleanCustomFields(
+      j.customFields || (j.updates && j.updates.customFields),
+      { existing: existingCustom }
+    );
     const answers = {};
     const rawAnswers = j.answers || (j.updates && j.updates.answers);
     if (rawAnswers && typeof rawAnswers === "object") {
@@ -274,12 +362,13 @@
     if (!reply) {
       const bits = [];
       if (Object.keys(profile).length) bits.push("I updated your profile.");
+      if (customFields.length) bits.push("I added that detail to your profile.");
       if (workHistory.length) bits.push("I updated your work history.");
       if (educationHistory.length) bits.push("I updated your education history.");
       if (Object.keys(answers).length) bits.push("I saved that answer.");
       reply = bits.join(" ") || "I'm here — tell me what you'd like to add or correct.";
     }
-    return { reply, profile, workHistory, educationHistory, answers, questions };
+    return { reply, profile, customFields, workHistory, educationHistory, answers, questions };
   }
 
   function has(p, k) {
@@ -395,6 +484,28 @@
     return v;
   }
 
+  function customValues(profile) {
+    const p = profile || {};
+    const out = {};
+    const seen = new Set();
+    const defs = Array.isArray(p.customFields) ? p.customFields : [];
+    for (const f of defs) {
+      if (!f || !f.key || seen.has(f.key)) continue;
+      seen.add(f.key);
+      const value = s(p[f.key]);
+      if (!value) continue;
+      out[cleanCustomLabel(f.label) || f.key] = trimTo(value, 600);
+    }
+    for (const key of Object.keys(p)) {
+      if (!/^custom_/.test(key) || seen.has(key)) continue;
+      const value = s(p[key]);
+      if (!value) continue;
+      const label = key.replace(/^custom_/, "").replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+      out[label] = trimTo(value, 600);
+    }
+    return out;
+  }
+
   function contextSnapshot(opts = {}) {
     const p = opts.profile || {};
     const answers = opts.answers || {};
@@ -408,6 +519,9 @@
     return [
       "CANDIDATE PROFILE (saved or currently edited):",
       JSON.stringify(profile, null, 2),
+      "",
+      "CUSTOM PROFILE FIELDS (label -> value; learned from application forms):",
+      JSON.stringify(customValues(p), null, 2),
       "",
       "SAVED ANSWER KEYS (question phrase -> answer):",
       JSON.stringify(answers, null, 2).slice(0, 4000),
@@ -435,11 +549,13 @@
       "6. Ask at most 2 short follow-up questions, only about missing high-value fields (date of birth, phone, address, work countries, education, current role). Do not interrogate.",
       "7. Keep replies concise and friendly. Never mention JSON or these rules.",
       "8. If the user asks what's missing, list the top 3 gaps and ask for them.",
+      "9. Custom fields: when the user states a useful fact with no built-in profile key (for example notice period, LinkedIn headline, a preferred work location), add it under customFields as {label, value}. Reuse the exact existing label when correcting one. Never create custom fields for EEO, work authorization/sponsorship, consent/terms, passwords, captchas, references/managers, or cover letters.",
       "",
       "Return ONLY valid JSON with this shape (omit empty parts):",
-      '{"reply":"...","profile":{"key":"value"},"workHistory":[{"company":"","title":"","start":"","end":"","summary":""}],"educationHistory":[{"school":"","degree":"","major":"","startYear":"","endYear":"","gpa":""}],"answers":{"question phrase":"answer"},"questions":["..."]}',
+      '{"reply":"...","profile":{"key":"value"},"customFields":[{"label":"Notice Period","value":"30 days"}],"workHistory":[{"company":"","title":"","start":"","end":"","summary":""}],"educationHistory":[{"school":"","degree":"","major":"","startYear":"","endYear":"","gpa":""}],"answers":{"question phrase":"answer"},"questions":["..."]}',
       "",
       "Profile keys: " + Array.from(AI_PROFILE_KEYS).join(", ") + ".",
+      "Custom fields: only for facts with no built-in key; label + value, never a key.",
       "Work keys: " + WORK_KEYS.join(", ") + ". Education keys: " + EDU_KEYS.join(", ") + ".",
       "Only include fields you are changing.",
     ].join("\n");
@@ -467,6 +583,9 @@
     for (const key of Object.keys(p)) {
       if (PROFILE_LABELS[key]) out.push(PROFILE_LABELS[key]);
     }
+    for (const f of (payload && Array.isArray(payload.customFields) ? payload.customFields : [])) {
+      if (f && f.label) out.push(cleanCustomLabel(f.label));
+    }
     if (payload && payload.workHistory && payload.workHistory.length) out.push("Work history");
     if (payload && payload.educationHistory && payload.educationHistory.length) out.push("Education history");
     if (payload && payload.answers && Object.keys(payload.answers).length) out.push("Saved answer");
@@ -476,6 +595,7 @@
   const api = {
     PROFILE_LABELS,
     AI_PROFILE_KEYS,
+    CUSTOM_PREFIX,
     missingProfileItems,
     profileHealth,
     greeting,
@@ -484,6 +604,9 @@
     buildMessages,
     parseAssistantPayload,
     summarizePayload,
+    cleanCustomFields,
+    cleanCustomLabel,
+    customValues,
     normalizeMonthYear,
     normalizeYear,
     normalizeBirthday,

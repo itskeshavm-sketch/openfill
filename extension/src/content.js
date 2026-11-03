@@ -40,7 +40,7 @@
     try {
       const { profile, answers, settings, fillCategories } = await cfgSet();
       provider = window.__OF.sites.detect();
-      let fields = window.__OF.matcher.matchFields(scanned);
+      let fields = window.__OF.matcher.matchFields(scanned, profile);
 
       // deterministic-pass gaps -> optionally LLM mapping (text-like only).
       // Fields flagged manualHint (references, managers, previous employers)
@@ -48,7 +48,7 @@
       // guard removed.
       const gap = fields.filter((f) => !f.profileKey && !f.manualHint && ["text", "email", "tel", "url", "select"].includes(f.kind));
       try {
-        const matched = window.__OF.matcher.llmMatchFields(gap, provider);
+        const matched = window.__OF.matcher.llmMatchFields(gap, provider, profile);
         const llm = await matched; // await mapping result
         fields = fields.map((f) => (f.profileKey ? f : llm.find((l) => l.index === f.index) || f));
       } catch {}
@@ -84,7 +84,9 @@
           (profile.currentTitle || "").trim() ||
           (profile.currentCompany || "").trim() ||
           (Array.isArray(profile.workHistory) && profile.workHistory.length) ||
-          (Array.isArray(profile.educationHistory) && profile.educationHistory.length);
+          (Array.isArray(profile.educationHistory) && profile.educationHistory.length) ||
+          (Array.isArray(profile.customFields) && profile.customFields.some((f) => f && String(profile[f.key] || "").trim())) ||
+          Object.keys(profile).some((k) => /^custom_/.test(k) && String(profile[k] || "").trim());
         if (!haveContext && window === window.top) {
           window.__OF.panel.setStatus(
             "⚠️ Nothing to base AI answers on yet — <b>add your resume text / role in Settings</b> first."
@@ -101,7 +103,10 @@
         window.__OF.panel.setStatus("⏳ Filling " + fields.length + " fields…");
       }
       const values = {};
-      for (const f of window.__OF.config.PROFILE_FIELDS) if (profile[f.key] != null) values[f.key] = profile[f.key];
+      const profileFields = window.__OF.config.profileFieldsFor
+        ? window.__OF.config.profileFieldsFor(profile)
+        : window.__OF.config.PROFILE_FIELDS;
+      for (const f of profileFields) if (profile[f.key] != null) values[f.key] = profile[f.key];
       // newest stored resume file → auto-attach to the form's upload input
       try {
         const pick = await new Promise((res) => chrome.runtime.sendMessage({ type: "pickResumeFile" }, (r) => res(r)));

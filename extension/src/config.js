@@ -105,6 +105,7 @@
     { id: "experience", label: "Experience", defaultOn: true },
     { id: "workauth", label: "Work Authorization", defaultOn: true },
     { id: "eeo", label: "Demographic (EEO)", defaultOn: false },
+    { id: "custom", label: "Additional fields", defaultOn: true },
   ];
 
   // Label aliases -> canonical key. Ours; roughly matches category vocabulary.
@@ -238,6 +239,113 @@
     lgbt: "gender",
   };
 
+  // ---- learned profile fields ------------------------------------------------
+  // A website field OpenFill recognised but had no schema key for can become a
+  // custom profile field after the user edits it and chooses to remember it.
+  // Definitions live in profile.customFields; values live under the flat key
+  // (for example profile.custom_notice_period = "30 days"). Keys are stable
+  // and namespaced so they can never collide with the built-in schema.
+  const CUSTOM_PREFIX = "custom_";
+
+  function normLabel(s) {
+    if (s == null) return "";
+    return String(s)
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[\u2018\u2019\u201b\u02bc`]/g, "'")
+      .replace(/[\u2013\u2014\u2212\u2012]/g, "-")
+      .replace(/\s+/g, " ")
+      .replace(/[^\w /-]/g, "")
+      .trim();
+  }
+
+  function cleanCustomLabel(label) {
+    return String(label == null ? "" : label)
+      .replace(/\s*\((?:not in profile|optional|required|if any|if applicable|if different)\)\s*$/i, "")
+      .replace(/\s*\*\s*$/, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 80);
+  }
+
+  function keyToLabel(key) {
+    return String(key || "")
+      .replace(/^custom_/, "")
+      .replace(/[_-]+/g, " ")
+      .replace(/\b\w/g, (c) => c.toUpperCase())
+      .trim();
+  }
+
+  // Normalized definitions, including orphan custom_* values from an imported
+  // profile that has no metadata yet. Duplicate labels keep the first key.
+  function customFieldsFor(profile) {
+    const p = profile && typeof profile === "object" ? profile : {};
+    const out = [];
+    const builtIn = new Set(PROFILE_FIELDS.map((f) => f.key));
+    const seenKeys = new Set();
+    const seenLabels = new Set();
+    const add = (key, label, cat, type) => {
+      key = String(key || "");
+      if (!key.startsWith(CUSTOM_PREFIX) || builtIn.has(key) || seenKeys.has(key)) return;
+      const clean = cleanCustomLabel(label) || keyToLabel(key);
+      const n = normLabel(clean);
+      if (!n || seenLabels.has(n)) return;
+      seenKeys.add(key);
+      seenLabels.add(n);
+      out.push({
+        key,
+        label: clean,
+        cat: cat || "custom",
+        type: type || "text",
+        custom: true,
+      });
+    };
+    for (const f of Array.isArray(p.customFields) ? p.customFields : []) {
+      if (f && typeof f === "object") add(f.key, f.label || keyToLabel(f.key), f.cat, f.type);
+    }
+    for (const key of Object.keys(p)) {
+      if (key.startsWith(CUSTOM_PREFIX)) add(key, keyToLabel(key), "custom", "text");
+    }
+    return out;
+  }
+
+  function profileFieldsFor(profile) {
+    return PROFILE_FIELDS.concat(customFieldsFor(profile));
+  }
+
+  function customFieldKey(label, profile) {
+    const clean = cleanCustomLabel(label);
+    const n = normLabel(clean);
+    if (!n) return "";
+    const existing = customFieldsFor(profile);
+    for (const f of existing) {
+      if (normLabel(f.label) === n) return f.key;
+    }
+    const taken = new Set(PROFILE_FIELDS.map((f) => f.key));
+    for (const f of existing) taken.add(f.key);
+    if (profile && typeof profile === "object") {
+      for (const key of Object.keys(profile)) {
+        if (key.startsWith(CUSTOM_PREFIX)) taken.add(key);
+      }
+    }
+    const slug = n.replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 48);
+    if (!slug) return "";
+    let key = CUSTOM_PREFIX + slug;
+    let i = 2;
+    while (taken.has(key)) key = CUSTOM_PREFIX + slug + "_" + i++;
+    return key;
+  }
+
+  function customAliasesFor(profile) {
+    const out = {};
+    for (const f of customFieldsFor(profile)) {
+      const n = normLabel(f.label);
+      if (!n || LABEL_ALIASES[n]) continue;
+      out[n] = f.key;
+    }
+    return out;
+  }
+
   // Answer presets for common yes/no application questions (user editable)
   const DEFAULT_ANSWERS = {
     "over the age of 18": "",
@@ -249,7 +357,21 @@
     "what do you know about our company": "",
   };
 
-  const config = { CONFIG, PROFILE_FIELDS, CATEGORIES, LABEL_ALIASES, DEFAULT_ANSWERS };
+  const config = {
+    CONFIG,
+    PROFILE_FIELDS,
+    CATEGORIES,
+    LABEL_ALIASES,
+    DEFAULT_ANSWERS,
+    CUSTOM_PREFIX,
+    normLabel,
+    cleanCustomLabel,
+    keyToLabel,
+    customFieldKey,
+    customFieldsFor,
+    profileFieldsFor,
+    customAliasesFor,
+  };
   const w = window.__OF || (window.__OF = {});
   w.config = config;
 })();

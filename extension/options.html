@@ -260,6 +260,9 @@
     .field.wide { grid-column: 1 / -1; }
     .field label { margin-bottom: 4px; }
     .field .hint { margin-top: 3px; }
+    .custom-field-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .custom-remove { all: unset; cursor: pointer; color: var(--muted-2); font-size: 10.5px; }
+    .custom-remove:hover { color: var(--warn); }
     .hist-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 20px 0 4px; }
     .hist-title h3 { margin: 0; font-size: 13px; }
     .hist-title span { color: var(--muted); font-size: 10.5px; }
@@ -558,6 +561,7 @@
 <script src="src/history.js"></script>
 <script src="src/assistant.js"></script>
 <script src="src/mapCore.js"></script>
+<script src="src/config.js"></script>
 <script src="options.js"></script>
 </body>
 </html>

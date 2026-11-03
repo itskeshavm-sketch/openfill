@@ -155,11 +155,86 @@
     if (!d) return null;
     if (d.historyCat) return d.historyCat;
     if (d.memoryCat) return d.memoryCat;
+    if (d.profileKey && /^custom_/.test(d.profileKey)) return "custom";
     if (d.profileKey && global && global.__OF && global.__OF.config) {
       const f = (global.__OF.config.PROFILE_FIELDS || []).find((x) => x.key === d.profileKey);
       if (f) return f.cat;
     }
     return null;
+  }
+
+  function cleanCustomLabel(label) {
+    const cfg = global && global.__OF && global.__OF.config;
+    if (cfg && typeof cfg.cleanCustomLabel === "function") return cfg.cleanCustomLabel(label);
+    return String(label == null ? "" : label)
+      .replace(/\s*\((?:not in profile|optional|required|if any|if applicable|if different)\)\s*$/i, "")
+      .replace(/\s*\*\s*$/, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 80);
+  }
+
+  // Labels that must never become a reusable profile field. Consent and
+  // account controls are not candidate facts; references/managers are about
+  // other people; EEO and work authorization stay site-only.
+  const CUSTOM_FIELD_BLOCK = /\b(?:consent|terms|privacy|agreement|acknowledg\w*|signature|captcha|recaptcha|password|username|login|sign\s*in|search|keyword|filter|sort|newsletter|subscribe|reference|referrer|manager|supervisor|emergency\s+contact|hiring\s+manager|recruiter|gender|sex|ethnicity|race|veteran|disability|sponsor\w*|work\s+authoriz\w*|authorized\s+to\s+work|work\s+permit|visa|cover\s+letter)\b/i;
+
+  const CUSTOM_KINDS = new Set(["text", "textarea", "email", "tel", "url", "number", "select", "radio"]);
+
+  function customEligible(d) {
+    if (!d || !d.label) return false;
+    if (!CUSTOM_KINDS.has(d.kind)) return false;
+    if (d.manualHint === "person-specific") return false;
+    if (d.historyBlocked) return false;
+    if (d.profileKey) return false;
+    const label = cleanCustomLabel(d.label);
+    if (label.length < 2) return false;
+    if (CUSTOM_FIELD_BLOCK.test(label)) return false;
+    return true;
+  }
+
+  function customDefFor(profile, key) {
+    if (!key || !/^custom_/.test(key)) return null;
+    const list = profile && Array.isArray(profile.customFields) ? profile.customFields : [];
+    for (const f of list) {
+      if (f && f.key === key) {
+        return {
+          key,
+          label: cleanCustomLabel(f.label) || key,
+          cat: f.cat || "custom",
+          type: f.type || "text",
+          custom: true,
+        };
+      }
+    }
+    return null;
+  }
+
+  function customKeyFor(label, profile) {
+    const cfg = global && global.__OF && global.__OF.config;
+    if (cfg && typeof cfg.customFieldKey === "function") return cfg.customFieldKey(label, profile);
+    const clean = cleanCustomLabel(label);
+    const n = norm(clean);
+    if (!n) return "";
+    const list = profile && Array.isArray(profile.customFields) ? profile.customFields : [];
+    for (const f of list) if (f && norm(f.label) === n) return f.key;
+    const taken = new Set(((cfg && cfg.PROFILE_FIELDS) || []).map((f) => f.key));
+    for (const f of list) if (f && f.key) taken.add(f.key);
+    if (profile && typeof profile === "object") {
+      for (const k of Object.keys(profile)) if (/^custom_/.test(k)) taken.add(k);
+    }
+    const slug = n.replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 48);
+    if (!slug) return "";
+    let key = "custom_" + slug;
+    let i = 2;
+    while (taken.has(key)) key = "custom_" + slug + "_" + i++;
+    return key;
+  }
+
+  function builtInKeyForLabel(label) {
+    const cfg = global && global.__OF && global.__OF.config;
+    const aliases = (cfg && cfg.LABEL_ALIASES) || {};
+    return aliases[norm(label)] || null;
   }
 
   function entryFor(d, snap, occ, now) {
@@ -170,11 +245,12 @@
     return {
       key: info.key,
       labelKey: info.labelKey || null,
-      label: String((d && d.label) || "").trim().slice(0, 120),
+      label: cleanCustomLabel(d && d.label).slice(0, 120),
       selector: selectorFor(d && d.el),
       kind: (d && d.kind) || "text",
       profileKey: (d && d.profileKey) || null,
       cat: catFor(d),
+      customEligible: !!(d && d.customEligible),
       value: String(s.value),
       optionValue: s.optionValue == null ? "" : String(s.optionValue),
       updatedAt: now || Date.now(),
@@ -315,16 +391,52 @@
   }
 
   // Returns the profile writes implied by these corrections: only blank
-  // factual fields, and only when two corrections do not disagree.
+  // factual fields, and only when two corrections do not disagree. A field
+  // with no schema key can be learned as a custom profile field when the user
+  // edited a real candidate fact; consent/account/person-specific controls and
+  // EEO/work-authorization answers never become profile fields.
   function planProfileUpdates(profile, items) {
+    const p = profile || {};
     const seen = new Map();
     const out = [];
     for (const item of items || []) {
-      const key = item && item.profileKey;
-      if (!key || NO_PROFILE_WRITE.has(key)) continue;
-      const f = profileFieldFor(key);
-      if (!f || f.internal || f.cat === "eeo" || f.cat === "workauth") continue;
-      const current = String(profile && profile[key] != null ? profile[key] : "").trim();
+      if (!item) continue;
+      let key = item.profileKey || "";
+      let f = key ? profileFieldFor(key) : null;
+      let custom = false;
+
+      if (f) {
+        if (NO_PROFILE_WRITE.has(key)) continue;
+        if (f.internal || f.cat === "eeo" || f.cat === "workauth") continue;
+      } else if (key && /^custom_/.test(key)) {
+        f = customDefFor(p, key) || {
+          key,
+          label: cleanCustomLabel(item.label) || key,
+          cat: "custom",
+          type: "text",
+          custom: true,
+        };
+        custom = true;
+        if (f.internal || f.cat === "eeo" || f.cat === "workauth") continue;
+      } else {
+        if (!item.customEligible || item.historyBlocked) continue;
+        if (item.manualHint === "person-specific") continue;
+        const label = cleanCustomLabel(item.label);
+        if (!label || CUSTOM_FIELD_BLOCK.test(label)) continue;
+        const builtIn = builtInKeyForLabel(label);
+        if (builtIn) {
+          key = builtIn;
+          f = profileFieldFor(key);
+          if (!f || NO_PROFILE_WRITE.has(key) || f.internal || f.cat === "eeo" || f.cat === "workauth") continue;
+        } else {
+          key = customKeyFor(label, p);
+          if (!key) continue;
+          f = customDefFor(p, key) || { key, label, cat: "custom", type: "text", custom: true };
+          custom = true;
+        }
+      }
+
+      const current = String(p[key] != null ? p[key] : "").trim();
       if (current) continue; // never overwrite what the user already has
       const value = profileValueFor(key, item);
       if (!value) continue;
@@ -333,7 +445,14 @@
         continue;
       }
       seen.set(key, value);
-      out.push({ key, label: f.label || key, value });
+      out.push({
+        key,
+        label: f.label || key,
+        value,
+        custom,
+        type: f.type || "text",
+        cat: f.cat || (custom ? "custom" : null),
+      });
     }
     return out.filter((g) => seen.get(g.key) === g.value);
   }
@@ -502,6 +621,10 @@
       if (!r || r.status === "skipped-category") continue;
       const f = byIndex.get(r.index);
       if (!f) continue;
+      // A recognised field with no schema key is a candidate for a learned
+      // profile field. It is tracked even while blank, so the user's first
+      // hand-typed answer can offer "Remember & add to profile".
+      if (!f.profileKey && customEligible(f)) f.customEligible = true;
       // Filled fields become corrections when edited. Fields OpenFill
       // recognised but left blank (a profile value that is missing, e.g. GPA)
       // are tracked too, so a hand-typed answer can be remembered for this site.
@@ -512,7 +635,8 @@
         !f.profileKey &&
         f.historyValue == null &&
         !f.historyBlocked &&
-        !f.manualHint
+        !f.manualHint &&
+        !f.customEligible
       ) continue;
       trackField(f, r.status === "filled" ? r.source || "profile" : "manual", occByIndex.get(r.index));
     }
@@ -552,6 +676,20 @@
       profileAdded = planProfileUpdates(profile, items);
       if (profileAdded.length) {
         for (const gap of profileAdded) profile[gap.key] = gap.value;
+        const custom = profileAdded.filter((g) => g.custom);
+        if (custom.length) {
+          if (!Array.isArray(profile.customFields)) profile.customFields = [];
+          for (const gap of custom) {
+            if (!profile.customFields.some((f) => f && f.key === gap.key)) {
+              profile.customFields.push({
+                key: gap.key,
+                label: gap.label,
+                cat: gap.cat || "custom",
+                type: gap.type || "text",
+              });
+            }
+          }
+        }
         await storageSetProfile(profile);
       }
     } catch {}
@@ -607,6 +745,9 @@
     applyEntries,
     planProfileUpdates,
     profileValueFor,
+    customEligible,
+    customKeyFor,
+    cleanCustomLabel,
     profileGaps,
     init,
     resetTracking,

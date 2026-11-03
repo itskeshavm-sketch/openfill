@@ -8,9 +8,14 @@
 
   const matcher = { matchFields, llmMatchFields };
 
-  // exact / containment matching against normalized label text
-  function matchFields(descriptors) {
-    const aliases = Object.entries(CFG().LABEL_ALIASES).sort((a, b) => b[0].length - a[0].length);
+  // exact / containment matching against normalized label text. Learned
+  // profile fields (profile.customFields) add their own label aliases, so a
+  // value remembered on one site is reusable on another with the same label.
+  function matchFields(descriptors, profile) {
+    const cfg = CFG();
+    const customAliases = cfg.customAliasesFor ? cfg.customAliasesFor(profile) : {};
+    const aliases = Object.entries(Object.assign({}, cfg.LABEL_ALIASES, customAliases))
+      .sort((a, b) => b[0].length - a[0].length);
     const results = [];
     // radio groups share label; track by name
     const seenRadios = new Set();
@@ -29,8 +34,13 @@
 
       // Profile *text* (headline, bio, about) is not a URL. Without this guard
       // "LinkedIn headline" matches the shorter `linkedin` alias and receives
-      // the profile URL. These are free-text fields with no profile field.
+      // the profile URL. These are free-text fields with no built-in field -
+      // unless the user has already learned a custom field with this label.
+      const customTextHit = Object.keys(customAliases).some(
+        (a) => label === a || label.includes(a)
+      );
       if (
+        !customTextHit &&
         /\b(headline|bio|biography|about|summary|tagline|blurb|description|status|intro|introduction)\b/.test(label) &&
         /\b(linkedin|github|portfolio|website|social|profile|twitter)\b/.test(label)
       ) {
@@ -80,9 +90,11 @@
 
   // Ask the LLM (via background → user's OpenAI-compatible endpoint) to map
   // only LOW-confidence/unmatched text-like fields.
-  async function llmMatchFields(unmatched, provider) {
+  async function llmMatchFields(unmatched, provider, profile) {
     if (!unmatched.length) return [];
-    const profileKeys = CFG().PROFILE_FIELDS.filter((f) => !f.internal).map((f) => f.key);
+    const cfg = CFG();
+    const fields = cfg.profileFieldsFor ? cfg.profileFieldsFor(profile) : cfg.PROFILE_FIELDS;
+    const profileKeys = fields.filter((f) => !f.internal).map((f) => f.key);
     const payload = unmatched.map((d, i) => ({
       i,
       kind: d.kind,

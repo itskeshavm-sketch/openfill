@@ -453,19 +453,26 @@ const settings = {
     await clickFill();
     eq("remembered expected CTC is reused on the next visit", await evaluate(`(document.getElementById('expected_ctc') || {}).value || ''`), "4949");
 
-    // A recognised field with no profile mapping (LinkedIn headline) can still
-    // be remembered for this site. The button stays site-only, not profile-add.
+    // A recognised field with no profile mapping (LinkedIn headline) can now
+    // become a reusable profile field: the prompt offers to remember the value
+    // AND add the field to the profile.
     blanks("LinkedIn headline starts blank", await evaluate(`(document.getElementById('headline_manual') || {}).value || ''`));
     await replaceText("#headline_manual", "OpenFill test headline");
     await promptShown();
     const headlinePrompt = await evaluate(`(document.querySelector('#openfill-panel-root .of-memory-text') || {}).textContent || ""`);
     check("LinkedIn headline prompt names the field", /LinkedIn Headline/.test(headlinePrompt), headlinePrompt);
     eq(
-      "site-only correction button says Remember",
+      "headline prompt button says it adds to the profile",
       await evaluate(`(document.querySelector('#openfill-panel-root .of-remember') || {}).textContent || ""`),
-      "Remember"
+      "Remember & add to profile"
     );
     await remember();
+    const headlineNotice = await evaluate(`(document.querySelector('#openfill-panel-root .of-memory-note') || {}).textContent || ""`);
+    check("notice confirms the headline was added to the profile", /LinkedIn Headline/.test(headlineNotice) && /profile/.test(headlineNotice), headlineNotice);
+    const headlineProfile = await readProfile();
+    eq("hand-typed headline is added to the profile", headlineProfile.custom_linkedin_headline, "OpenFill test headline");
+    const headlineDef = (headlineProfile.customFields || []).find((f) => f.key === "custom_linkedin_headline");
+    check("headline definition is stored in the profile", !!headlineDef && headlineDef.label === "LinkedIn Headline", headlineDef);
     await openPage(BASE + "?pass=headline", formReady, "test form reload for LinkedIn headline");
     await clickFill();
     eq(
@@ -473,6 +480,48 @@ const settings = {
       await evaluate(`(document.getElementById('headline_manual') || {}).value || ''`),
       "OpenFill test headline"
     );
+
+    // A select with no schema key (Notice Period) is learned as a custom field
+    // too, so the same answer is available on every site that asks for it.
+    blanks("notice period starts blank", await evaluate(`(document.getElementById('notice_period') || {}).value || ''`));
+    await selectLastOption("#notice_period");
+    eq("notice period correction changed the select", await evaluate(`(document.getElementById('notice_period') || {}).value || ''`), "90 days");
+    await promptShown();
+    const noticePrompt = await evaluate(`(document.querySelector('#openfill-panel-root .of-memory-text') || {}).textContent || ""`);
+    check("notice period prompt names the field", /Notice Period/.test(noticePrompt), noticePrompt);
+    eq(
+      "notice period prompt button says it adds to the profile",
+      await evaluate(`(document.querySelector('#openfill-panel-root .of-remember') || {}).textContent || ""`),
+      "Remember & add to profile"
+    );
+    await remember();
+    const noticePeriodProfile = await readProfile();
+    eq("hand-typed notice period is added to the profile", noticePeriodProfile.custom_notice_period, "90 days");
+    const noticeDef = (noticePeriodProfile.customFields || []).find((f) => f.key === "custom_notice_period");
+    check("notice period definition is stored in the profile", !!noticeDef && noticeDef.label === "Notice Period", noticeDef);
+    await openPage(BASE + "?pass=notice", formReady, "test form reload for notice period");
+    await clickFill();
+    eq(
+      "remembered notice period is reused on the next visit",
+      await evaluate(`(document.getElementById('notice_period') || {}).value || ''`),
+      "90 days"
+    );
+
+    // After forgetting this site's mappings, the learned fields still come from
+    // the profile itself, proving they are reusable on any site - not just the
+    // hostname that taught them.
+    await evaluate(`document.querySelector('#openfill-panel-root .of-forget').click()`);
+    await sleep(150);
+    await evaluate(`document.querySelector('#openfill-panel-root .of-forget').click()`);
+    await waitEval(`/No saved corrections/.test((document.querySelector('#openfill-panel-root .of-site-count') || {}).textContent || "")`, 5000, "forget learned fields");
+    await openPage(BASE + "?pass=profile-custom", formReady, "test form reload for profile custom fields");
+    await clickFill();
+    const profileCustom = await evaluate(`(() => ({
+      headline: (document.getElementById('headline_manual') || {}).value || '',
+      notice: (document.getElementById('notice_period') || {}).value || '',
+    }))()`);
+    eq("custom headline is reused from the profile after forgetting site mappings", profileCustom.headline, "OpenFill test headline");
+    eq("custom notice period is reused from the profile after forgetting site mappings", profileCustom.notice, "90 days");
 
     // Very short windows: the panel covers nearly everything, so it fades out
     // for a moment instead of hiding the field it just jumped to.

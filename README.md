@@ -48,17 +48,25 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
   to profile** and the value is added to your profile, so other sites and the
   Settings assistant know it too; existing
   profile values are never overwritten and EEO / work-authorization answers
-  stay site-only. **Forget this site's mappings** clears the site entries, and
+  stay site-only. A recognised field with no built-in profile field at all
+  (for example **Notice Period**, **LinkedIn Headline** or **Twitter/X**) is
+  learned as a reusable **Additional field** with its own profile value. These
+  fields are editable and removable in Settings, and consent/account controls,
+  references/managers and unsupported controls are never turned into profile
+  fields. **Forget this site's mappings** clears the site entries, and
   category switches still apply.
 - 🎯 **Click a fill result to jump to it**: every row in the panel's fill report
   scrolls the page to that control and flashes it, so fields OpenFill could not
   answer are easy to finish by hand.
 - 💬 **Assistant in Settings**: chat naturally to add or correct facts ("I
   started college in May 1817 and finished in December 1819"). It sees your
-  profile, structured history, saved answers and the full merged resume text,
-  applies updates to the forms immediately, auto-saves, and asks for
-  high-value gaps such as date of birth. It never accepts EEO fields from the
-  model and only changes work authorization when you state it yourself.
+  profile, structured history, saved answers, learned additional fields and the
+  full merged resume text, applies updates to the forms immediately, auto-saves,
+  and asks for high-value gaps such as date of birth. It can also create a new
+  additional profile field when you state a fact that has no built-in key
+  (for example "my notice period is 30 days"). It never accepts EEO fields from
+  the model, never creates custom fields for EEO/consent/reference data, and
+  only changes work authorization when you state it yourself.
 - 📌 **Local application tracker**: detects submissions ("thank you" screens),
   records company/role/URL/provider, dashboard + CSV/JSON export.
 - 🔒 **Privacy**: everything lives in `chrome.storage.local`. The only network
@@ -97,14 +105,14 @@ node tools/test-parse-resume.js   # deterministic parser, glued-PDF + PDF fixtur
 node tools/test-history.js        # AI history grounding: no invented rows/dates
 node tools/test-pdf.js            # PDF text extraction
 node tools/test-ziplite.js        # DOCX/ZIP extraction
-node tools/test-assistant.js      # assistant gaps, context, JSON/date validation
-node tools/test-site-memory.js    # per-host field keys, merge/forget, option reuse
+node tools/test-assistant.js      # assistant gaps, context, JSON/date validation, custom fields
+node tools/test-site-memory.js    # per-host field keys, merge/forget, option reuse, learned fields
 node tools/sim-mapping.js         # live mapping: A skip, B blank profile, C offline
 node tools/e2e-options.js         # real Chromium: provider switch, file import, save
 node tools/e2e-form.js            # real Chromium: 145 checks across the full sandbox form
 node tools/e2e-form-hard.js       # real Chromium: 143 checks on the hard-mode layout
-node tools/e2e-site-memory.js     # real Chromium: jump-to-field, remember -> reuse -> forget
-node tools/e2e-assistant.js       # real Chromium + fake provider: chat auto-apply
+node tools/e2e-site-memory.js     # real Chromium: 69 checks for jump-to-field, remember -> reuse -> forget
+node tools/e2e-assistant.js       # real Chromium + fake provider: 56 checks for chat auto-apply
 ```
 
 `tools/test-form.html` is the localhost sandbox: run
@@ -126,7 +134,10 @@ Welspun, Previous Employer 1 → McCain, and Previous Employer 4 staying blank.
 
 `tools/e2e-site-memory.js` uses trusted CDP keyboard input to edit filled
 fields, then proves the correction is stored per hostname, reused after reload,
-gated by category, and removed by **Forget this site's mappings**.
+gated by category, and removed by **Forget this site's mappings**. It also
+proves that a recognised field with no profile field (LinkedIn Headline) and a
+novel select (Notice Period) become reusable custom profile fields under
+**Additional fields**.
 
 `tools/e2e-options.js` uses Playwright's Chromium if present (branded Chrome 137+
 ignores `--load-extension`); set `CHROME=/path/to/chrome` to override.

@@ -287,11 +287,19 @@ const PROFILE_GROUPS = [
 ];
 
 const PROFILE_WIDE = new Set(["address1", "skills", "workCountries"]);
+let CUSTOM_FIELDS = [];
+
+function customFieldDefs(p) {
+  const cfg = window.__OF && window.__OF.config;
+  if (cfg && typeof cfg.customFieldsFor === "function") return cfg.customFieldsFor(p || {});
+  return Array.isArray(p && p.customFields) ? p.customFields : [];
+}
 
 function renderProfileFields(p) {
   const grid = $("profileGrid");
   if (!grid) return;
-  grid.innerHTML = PROFILE_GROUPS.map((group) => {
+  CUSTOM_FIELDS = customFieldDefs(p);
+  const groups = PROFILE_GROUPS.map((group) => {
     const fields = group.fields.map((key) => {
       const label = PROFILE_LABELS[key] || key;
       const hint = PROFILE_HINTS[key] || "";
@@ -303,8 +311,37 @@ function renderProfileFields(p) {
         `</div>`;
     }).join("");
     return `<div class="field-group"><div class="field-group-head"><h3>${esc(group.title)}</h3><span>${esc(group.note)}</span></div><div class="grid">${fields}</div></div>`;
-  }).join("");
+  });
+  if (CUSTOM_FIELDS.length) {
+    const fields = CUSTOM_FIELDS.map((f) => {
+      const value = esc(p[f.key] || "");
+      return `<div class="field wide">` +
+        `<div class="custom-field-head"><label for="pf_${esc(f.key)}">${esc(f.label)}</label>` +
+        `<button type="button" class="custom-remove" data-key="${esc(f.key)}">Remove</button></div>` +
+        `<input id="pf_${esc(f.key)}" type="text" value="${value}" spellcheck="false" />` +
+        `<div class="hint">Learned from an application form - reused when a site asks for this field.</div>` +
+        `</div>`;
+    }).join("");
+    groups.push(
+      `<div class="field-group"><div class="field-group-head"><h3>Additional fields</h3>` +
+      `<span>Learned from application forms · editable and reusable</span></div>` +
+      `<div class="grid">${fields}</div></div>`
+    );
+  }
+  grid.innerHTML = groups.join("");
 }
+
+// Removing a learned field deletes its definition and value on the next save.
+// Per-site corrections remain until "Forget this site's mappings" is used.
+$("profileGrid").addEventListener("click", (e) => {
+  const btn = e.target.closest(".custom-remove");
+  if (!btn) return;
+  const key = btn.dataset.key;
+  CUSTOM_FIELDS = CUSTOM_FIELDS.filter((f) => f.key !== key);
+  const next = collectProfileFromForm();
+  renderProfileFields(next);
+  setDirty(true);
+});
 
 /* ---------- 2a. Structured work + education history ---------------------- */
 const HISTORY_DEFS = {
@@ -582,6 +619,16 @@ function collectProfileFromForm() {
     const el = $("pf_" + k);
     profile[k] = el ? el.value.trim() : "";
   }
+  profile.customFields = CUSTOM_FIELDS.map((f) => ({
+    key: f.key,
+    label: f.label,
+    cat: f.cat || "custom",
+    type: f.type || "text",
+  }));
+  for (const f of CUSTOM_FIELDS) {
+    const el = $("pf_" + f.key);
+    profile[f.key] = el ? el.value.trim() : "";
+  }
   profile.resumeText = $("resumeText").value;
   profile.workHistory = readHistory("work");
   profile.educationHistory = readHistory("education");
@@ -665,6 +712,16 @@ $("importProfile").onchange = async (e) => {
     if (p.resumeText) $("resumeText").value = p.resumeText;
     if (Array.isArray(p.workHistory)) renderHistory("work", p.workHistory);
     if (Array.isArray(p.educationHistory)) renderHistory("education", p.educationHistory);
+    const cfg = window.__OF && window.__OF.config;
+    const incoming = cfg && cfg.customFieldsFor ? cfg.customFieldsFor(p) : [];
+    if (incoming.length) {
+      const merged = collectProfileFromForm();
+      for (const key of Object.keys(p)) {
+        if (key.startsWith("custom_")) merged[key] = p[key];
+      }
+      merged.customFields = incoming;
+      renderProfileFields(merged);
+    }
     $("saveProfile").click();
     status($("profileStatus"), "Imported.", true);
   } catch (err) {
@@ -1013,6 +1070,7 @@ const CATS = [
   ["experience", "Experience", "Current role and work history"],
   ["workauth", "Work Authorization", "Countries authorized to work in"],
   ["eeo", "Demographic (EEO)", "Never AI-inferred · veteran/disability default to No"],
+  ["custom", "Additional fields", "Learned from application forms, e.g. notice period"],
 ];
 function renderCats(state) {
   $("catGrid").innerHTML = CATS.map(([id, label, desc]) =>
@@ -1319,6 +1377,42 @@ async function applyAssistantPayload(payload) {
   const edu = applyHistoryPatch("education", payload.educationHistory);
   if (edu) { chips.push("Education history"); changed = true; }
 
+  const incomingCustom = Array.isArray(payload.customFields) ? payload.customFields : [];
+  if (incomingCustom.length) {
+    const merged = collectProfileFromForm();
+    const defs = CUSTOM_FIELDS.slice();
+    let customTouched = false;
+    for (const f of incomingCustom) {
+      if (!f || !f.key || !f.label || !String(f.value || "").trim()) continue;
+      let itemTouched = false;
+      const labelNorm = String(f.label).toLowerCase().replace(/\s+/g, " ").trim();
+      let def = defs.find((d) => d.key === f.key) ||
+        defs.find((d) => String(d.label || "").toLowerCase().replace(/\s+/g, " ").trim() === labelNorm);
+      if (!def) {
+        def = { key: f.key, label: f.label, cat: "custom", type: "text" };
+        defs.push(def);
+        itemTouched = true;
+      } else if (def.label !== f.label) {
+        def.label = f.label;
+        itemTouched = true;
+      }
+      const value = String(f.value).trim();
+      if (String(merged[f.key] == null ? "" : merged[f.key]) !== value) {
+        merged[f.key] = value;
+        itemTouched = true;
+      }
+      if (itemTouched) {
+        customTouched = true;
+        chips.push(f.label);
+      }
+    }
+    if (customTouched) {
+      merged.customFields = defs;
+      renderProfileFields(merged);
+      changed = true;
+    }
+  }
+
   let answersChanged = false;
   const answers = collectAnswersFromForm();
   for (const [key, rawValue] of Object.entries(payload.answers || {})) {
@@ -1379,7 +1473,7 @@ async function sendChat(textArg) {
     if (!r || r.ok === false || !r.content) {
       throw new Error((r && r.error) || "The provider returned no text.");
     }
-    const payload = AS.parseAssistantPayload(r.content, { userText: text });
+    const payload = AS.parseAssistantPayload(r.content, { userText: text, profile });
     const applied = await applyAssistantPayload(payload);
     appendMessage("assistant", payload.reply, { updates: applied.chips, questions: payload.questions });
     setAssistantBusy(false, applied.changed ? "Updated & saved" : "Ready");

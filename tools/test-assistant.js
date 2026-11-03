@@ -38,6 +38,25 @@ eq("education end month normalized to year", parsed.educationHistory[0].endYear,
 eq("answer key normalized", Object.keys(parsed.answers)[0], "why do you want to join acme");
 eq("follow-up question kept", parsed.questions[0], "What was your major?");
 
+const customParsed = A.parseAssistantPayload('{"reply":"Noted.","customFields":[{"label":"Notice Period (not in profile)","value":"30 days"},{"label":"LinkedIn Headline","value":"Supply chain leader"},{"label":"Gender","value":"Male"},{"label":"I agree to the terms","value":"yes"}]}');
+eq("custom field key derived from label", customParsed.customFields[0].key, "custom_notice_period");
+eq("custom field label cleaned", customParsed.customFields[0].label, "Notice Period");
+eq("custom field value kept", customParsed.customFields[0].value, "30 days");
+check("custom field category", customParsed.customFields[0].cat === "custom", customParsed.customFields[0]);
+check("custom fields reject EEO", !customParsed.customFields.some((f) => /gender/i.test(f.label)), customParsed.customFields);
+check("custom fields reject consent", !customParsed.customFields.some((f) => /terms/i.test(f.label)), customParsed.customFields);
+eq("custom field count", customParsed.customFields.length, 2);
+
+const customExisting = A.parseAssistantPayload('{"customFields":[{"label":"Notice Period","value":"60 days"}]}', {
+  profile: { customFields: [{ key: "custom_notice_period", label: "Notice Period", cat: "custom", type: "text" }] },
+});
+eq("existing custom key reused", customExisting.customFields[0].key, "custom_notice_period");
+const customArbitrary = A.parseAssistantPayload('{"profile":{"custom_evil":"x","email":"a@b.c"}}');
+check("custom profile keys are not accepted from assistant", customArbitrary.profile.custom_evil === undefined, customArbitrary.profile);
+eq("built-in profile still accepted", customArbitrary.profile.email, "a@b.c");
+const customBuiltin = A.parseAssistantPayload('{"customFields":[{"label":"Email","value":"a@b.c"}]}');
+check("built-in labels are not duplicated as custom fields", customBuiltin.customFields.length === 0, customBuiltin.customFields);
+
 const authInferred = A.parseAssistantPayload('{"profile":{"workCountries":"India, United States","sponsorship":"No"}}', { userText: "I live in India" });
 check("work authorization is not inferred from location", Object.keys(authInferred.profile).length === 0, authInferred.profile);
 const authStated = A.parseAssistantPayload('{"profile":{"workCountries":"India, United States","sponsorship":"No"}}', { userText: "I am authorized to work in India and the United States, and I do not need sponsorship" });
@@ -69,7 +88,7 @@ check("greeting asks for date of birth", /date of birth/i.test(greet), greet);
 check("greeting mentions resume context", /resume text/i.test(greet), greet);
 
 const snapshot = A.contextSnapshot({
-  profile: { firstName: "A", birthday: "05/14/1817", workHistory: [{ company: "Acme" }] },
+  profile: { firstName: "A", birthday: "05/14/1817", workHistory: [{ company: "Acme" }], customFields: [{ key: "custom_notice_period", label: "Notice Period" }], custom_notice_period: "30 days" },
   answers: { "over 18": "Yes" },
   resumeText: "RESUME-MARKER Example College 1817",
   resumeFiles: [{ name: "resume.pdf", type: "application/pdf" }],
@@ -77,6 +96,7 @@ const snapshot = A.contextSnapshot({
 check("context includes resume marker", /RESUME-MARKER/.test(snapshot), snapshot.slice(0, 200));
 check("context includes uploaded file name", /resume\.pdf/.test(snapshot), snapshot.slice(0, 200));
 check("context includes history", /Acme/.test(snapshot), snapshot.slice(0, 200));
+check("context includes custom fields", /Notice Period/.test(snapshot) && /30 days/.test(snapshot), snapshot.slice(0, 400));
 const longResume = "early line\n" + "filler\n".repeat(4000) + "LATE-RESUME-MARKER";
 const longSnapshot = A.contextSnapshot({ resumeText: longResume });
 check("context keeps the full resume text", /LATE-RESUME-MARKER/.test(longSnapshot) && longSnapshot.includes(longResume), longSnapshot.length);
@@ -90,10 +110,12 @@ const messages = A.buildMessages({
 eq("message roles", messages.map((m) => m.role).join(","), "system,user,assistant,user");
 check("system prompt carries resume", /RESUME-MARKER/.test(messages[0].content), messages[0].content.slice(0, 120));
 check("system prompt forbids EEO", /Never set or infer EEO/i.test(messages[0].content), messages[0].content.slice(0, 200));
+check("system prompt explains custom fields", /customFields/.test(messages[0].content) && /Notice Period/.test(messages[0].content), messages[0].content.slice(0, 400));
 
-const summary = A.summarizePayload({ profile: { birthday: "x", phone: "y" }, educationHistory: [{}], answers: { a: "b" } });
+const summary = A.summarizePayload({ profile: { birthday: "x", phone: "y" }, customFields: [{ label: "Notice Period" }], educationHistory: [{}], answers: { a: "b" } });
 check("summary names profile updates", summary.includes("Date of birth") && summary.includes("Phone number"), summary);
 check("summary names history and answers", summary.includes("Education history") && summary.includes("Saved answer"), summary);
+check("summary names custom fields", summary.includes("Notice Period"), summary);
 
 console.log("\n" + (fails ? fails + " FAILED of " + checks : "ALL ASSISTANT CHECKS PASSED (" + checks + ")"));
 process.exitCode = fails ? 1 : 0;
