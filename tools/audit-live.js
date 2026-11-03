@@ -165,12 +165,25 @@ function findChromium() {
           const profile = ${JSON.stringify(profile)};
           const scanned = window.__OF.parser.parseForm(document);
           const fields = window.__OF.matcher.matchFields(scanned, profile);
+          const planned = window.__OF.historyFill ? window.__OF.historyFill.plan(fields, profile) : 0;
           const provider = window.__OF.sites && window.__OF.sites.detect ? window.__OF.sites.detect() : null;
           const clean = (s) => String(s == null ? "" : s).replace(/\\s+/g, " ").trim().slice(0, 120);
+          const headings = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6,legend,[role=heading]')]
+            .filter((h) => (h.innerText || '').trim())
+            .filter((h) => window.__OF.historyFill && window.__OF.historyFill.headingInfo(clean(h.innerText)))
+            .map((h) => ({ el: h, text: clean(h.innerText) }));
+          const headingFor = (el) => {
+            let last = "";
+            for (const h of headings) {
+              if (h.el.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) last = h.text;
+            }
+            return last;
+          };
           return {
             href: location.href,
             title: document.title,
             provider: provider && (provider.label || provider.id) || "",
+            planned,
             fields: fields.map((f) => ({
               i: f.index,
               kind: f.kind,
@@ -181,6 +194,8 @@ function findChromium() {
               conf: f.confidence == null ? null : Math.round(Number(f.confidence) * 100) / 100,
               manual: f.manualHint || "",
               history: f.historyValue == null ? "" : clean(f.historyValue),
+              historyReason: f.historyReason || "",
+              heading: headingFor(f.el),
             })),
           };
         })()`, id);
@@ -203,24 +218,34 @@ function findChromium() {
       console.log("Provider: " + ((frames[0] && frames[0].provider) || "(not detected)"));
       console.log("Frames with fields: " + frames.length);
       console.log("Fields: " + all.length + " | mapped: " + mapped.length + " | unmatched: " + unmatched.length);
+      console.log("History rows planned: " + frames.reduce((n, f) => n + (f.planned || 0), 0));
       console.log("\n-- unmatched --");
       for (const f of unmatched) {
-        console.log([f.i, f.kind, f.required ? "required" : "", f.manual, f.label, f.name].filter(Boolean).join(" | "));
+        console.log([f.i, f.kind, f.required ? "required" : "", f.heading, f.manual, f.historyReason, f.label, f.name].filter(Boolean).join(" | "));
       }
       console.log("\n-- mapped --");
       for (const f of mapped) {
-        console.log([f.i, f.kind, f.key || "history", f.conf, f.label, f.name].filter(Boolean).join(" | "));
+        console.log([f.i, f.kind, f.key || "history", f.conf, f.history || "", f.heading, f.label, f.name].filter(Boolean).join(" | "));
       }
       if (dumpSelects) {
         const id = ids[0];
         if (id != null) {
-          const selects = await evaluate(`[...document.querySelectorAll('select')].map((s) => ({
-            name: s.name, id: s.id, aria: s.getAttribute('aria-label'),
-            labels: [...(s.labels || [])].map((l) => (l.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 80)),
-            prev: (s.previousElementSibling && s.previousElementSibling.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 80),
-            parent: (s.parentElement && s.parentElement.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 120),
-            opts: [...s.options].slice(0, 3).map((o) => o.textContent.trim())
-          }))`, id);
+          const selects = await evaluate(`[...document.querySelectorAll('select')].map((s) => {
+            const chain = [];
+            let p = s.parentElement;
+            for (let d = 0; p && d < 4; d++, p = p.parentElement) {
+              chain.push((p.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 160));
+            }
+            return {
+              name: s.name, id: s.id, aria: s.getAttribute('aria-label'),
+              labels: [...(s.labels || [])].map((l) => (l.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 80)),
+              prev: (s.previousElementSibling && s.previousElementSibling.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 80),
+              parent: (s.parentElement && s.parentElement.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 120),
+              opts: [...s.options].slice(0, 3).map((o) => o.textContent.trim()),
+              html: String(s.outerHTML || '').slice(0, 500),
+              chain,
+            };
+          })`, id);
           console.log("\n-- selects --");
           for (const s of selects) console.log(JSON.stringify(s));
         }

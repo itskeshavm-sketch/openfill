@@ -2,9 +2,9 @@
 
 OpenFill's sandbox proves the fill pipeline; live ATS pages prove the parser and
 matcher against markup we did not write. `tools/audit-live.js` loads a public
-application page with the unpacked extension and runs the same parser +
-deterministic matcher the **Fill fields** button uses. It **never clicks Fill
-and never submits an application**.
+application page with the unpacked extension and runs the same parser,
+deterministic matcher and repeated-block planner the **Fill fields** button uses.
+It **never clicks Fill and never submits an application**.
 
 ```bash
 node tools/audit-live.js https://boards.greenhouse.io/figma/jobs/5813967004
@@ -38,8 +38,10 @@ What the manual fields were:
   education start/end month+year dropdown pairs. Ashby renders those as
   unlabelled paired `<select>` elements; the parser sees the month select as
   "Start Date" and the year select as its option list, so OpenFill leaves both
-  manual rather than guessing. Name, Location, GitHub, school, degree, major,
-  company, LinkedIn, portfolio and website all mapped.
+  manual rather than guessing. The education section is also not exposed as a
+  work/education heading, so the repeated-block planner plans 0 history rows on
+  this page. Name, Location, GitHub, school, degree, major, company, LinkedIn,
+  portfolio and website all mapped.
 - **Workday**: the public application URL opens at step 1 of 6, "Create
   Account/Sign In". OpenFill does not create accounts or touch credentials, so
   there is nothing to parse until the candidate signs in. Once the actual form
