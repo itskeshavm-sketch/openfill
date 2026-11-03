@@ -427,7 +427,7 @@ async function inject(tab) {
   try {
     await chrome.scripting.executeScript({
       target: { tabId: tab.id, allFrames: true },
-      files: ["src/util.js", "src/config.js", "src/sites.js", "src/llm.js", "src/parser.js", "src/matcher.js", "src/filler.js", "src/tracker.js", "src/content.js"],
+      files: ["src/util.js", "src/config.js", "src/sites.js", "src/llm.js", "src/parser.js", "src/matcher.js", "src/filler.js", "src/historyFill.js", "src/siteMemory.js", "src/tracker.js", "src/panel.js", "src/content.js"],
     });
   } catch {}
 }

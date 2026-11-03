@@ -39,6 +39,11 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
   **Previous Employer / Education** blocks are filled from the matching row
   (company, title, dates, contributions); fields the resume does not state
   (CTC, reporting manager, reason for leaving) stay blank.
+- **Site correction memory**: after you fix a field OpenFill filled, the panel
+  offers **Remember this for this site**. The correction is stored locally per
+  hostname (field label/selector -> value) and reused on your next visit, with
+  the exact select/radio option kept. **Forget this site's mappings** clears
+  them, and category switches still apply.
 - 💬 **Assistant in Settings**: chat naturally to add or correct facts ("I
   started college in May 1817 and finished in December 1819"). It sees your
   profile, structured history, saved answers and the full merged resume text,
@@ -84,9 +89,11 @@ node tools/test-history.js        # AI history grounding: no invented rows/dates
 node tools/test-pdf.js            # PDF text extraction
 node tools/test-ziplite.js        # DOCX/ZIP extraction
 node tools/test-assistant.js      # assistant gaps, context, JSON/date validation
+node tools/test-site-memory.js    # per-host field keys, merge/forget, option reuse
 node tools/sim-mapping.js         # live mapping: A skip, B blank profile, C offline
 node tools/e2e-options.js         # real Chromium: provider switch, file import, save
 node tools/e2e-form.js            # real Chromium: 145 checks across the full sandbox form
+node tools/e2e-site-memory.js     # real Chromium: remember -> reload -> reuse -> forget
 node tools/e2e-assistant.js       # real Chromium + fake provider: chat auto-apply
 ```
 
@@ -96,7 +103,10 @@ supported control type, profile category, repeated employer/education block,
 work-authorization and EEO rule, saved answer, AI-only textarea, and the edge
 cases OpenFill must leave alone. `tools/e2e-form.js` seeds a full profile to
 verify the deterministic pass; the AI-only textareas are documented for a
-separate manual **✨ Fill with AI answers** pass.
+separate manual **✨ Fill with AI answers** pass. `tools/e2e-site-memory.js`
+uses trusted CDP keyboard input to edit filled fields, then proves the
+correction is stored per hostname, reused after reload, gated by category, and
+removed by **Forget this site's mappings**.
 
 `tools/e2e-options.js` uses Playwright's Chromium if present (branded Chrome 137+
 ignores `--load-extension`); set `CHROME=/path/to/chrome` to override.
@@ -127,6 +137,7 @@ extension/
     parseResume.js     — layout repair + deterministic resume → profile parser
     history.js         — work/education history grounding, keys and sanitizers
     historyFill.js     — fills repeated Previous Employer / Education blocks
+    siteMemory.js      — per-host correction memory, field keys, forget/merge
     assistant.js       — assistant gaps, context, strict reply parsing, dates
     mapCore.js         — shared AI mapping pipeline (options page + Node sim)
     zipLite.js         — local PDF/DOCX/ZIP text extraction

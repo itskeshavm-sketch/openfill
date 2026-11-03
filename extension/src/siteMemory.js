@@ -1,0 +1,525 @@
+/* OpenFill — per-site correction memory.
+ *
+ * When the user fixes a field OpenFill filled, the panel can remember the
+ * corrected value for this hostname. On the next visit the same field (matched
+ * by its stable name/id, its label, or its selector) receives that value
+ * instead of the profile default. Nothing leaves the browser.
+ *
+ * The pure helpers are exported for Node tests; the browser-only tracking code
+ * attaches trusted input/change listeners and stores corrections under
+ * chrome.storage.local -> siteMemory.
+ */
+(function (global) {
+  "use strict";
+  // Injected a second time (context menu / keyboard command) — keep the live
+  // instance so pending corrections and trusted listeners are not reset.
+  if (global.__OF && global.__OF.siteMemory) return;
+
+  const STORAGE_KEY = "siteMemory";
+  const VERSION = 1;
+  const MAX_HOSTS = 80;
+  const MAX_FIELDS = 250;
+
+  // ---- small text/identity helpers -----------------------------------------
+  function norm(s) {
+    if (s == null) return "";
+    return String(s)
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[\u2018\u2019\u201b\u02bc`]/g, "'")
+      .replace(/[\u2013\u2014\u2212\u2012]/g, "-")
+      .replace(/\s+/g, " ")
+      .replace(/[^\w /-]/g, "")
+      .trim();
+  }
+
+  function hostKey(hostname) {
+    return String(hostname || "")
+      .trim()
+      .toLowerCase()
+      .replace(/^www\./, "")
+      .replace(/\.$/, "");
+  }
+
+  function cssEscape(s) {
+    return String(s || "").replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  }
+
+  function selectorFor(el) {
+    if (!el || !el.tagName) return "";
+    const tag = String(el.tagName || "").toLowerCase();
+    const id = el.getAttribute && el.getAttribute("id");
+    if (id) {
+      if (/^[A-Za-z][\w-]*$/.test(id)) return "#" + id;
+      return '[id="' + cssEscape(id) + '"]';
+    }
+    const name = el.getAttribute && el.getAttribute("name");
+    if (name) return tag + '[name="' + cssEscape(name) + '"]';
+    const parts = [];
+    let node = el;
+    for (let i = 0; node && node.nodeType === 1 && i < 5; i++) {
+      let part = String(node.tagName || "").toLowerCase();
+      const parent = node.parentElement;
+      if (parent && parent.children) {
+        const sibs = Array.prototype.filter.call(
+          parent.children,
+          (x) => x.tagName === node.tagName
+        );
+        if (sibs.length > 1) part += ":nth-of-type(" + (sibs.indexOf(node) + 1) + ")";
+      }
+      parts.unshift(part);
+      if (part === "body" || part === "html") break;
+      node = parent;
+    }
+    return parts.join(" > ");
+  }
+
+  // A field is addressed by the most stable identity the page gives us. The
+  // label key is kept alongside it so a renamed name/id still finds the entry.
+  function keyInfo(d, occ) {
+    d = d || {};
+    const label = norm(d.label);
+    const name = norm(d.name);
+    const id = norm(d.id);
+    const ph = norm(d.placeholder);
+    const n = Number(occ) > 0 ? Number(occ) : 0;
+    const labelKey = label ? "label:" + label + (n ? "#" + n : "") : null;
+    let key;
+    if (name) key = "name:" + name;
+    else if (id) key = "id:" + id;
+    else if (labelKey) key = labelKey;
+    else if (ph) key = "placeholder:" + ph + (n ? "#" + n : "");
+    else key = "selector:" + selectorFor(d.el);
+    return { key, labelKey, label, name, id, placeholder: ph };
+  }
+
+  function radioText(el) {
+    if (!el) return "";
+    const aria = el.getAttribute && el.getAttribute("aria-label");
+    if (aria && aria.trim()) return aria.trim();
+    let wrap = null;
+    try {
+      wrap = el.closest && el.closest("label");
+    } catch {}
+    if (wrap && wrap.textContent) return String(wrap.textContent).trim();
+    return String(el.value || "").trim();
+  }
+
+  function snapshotOf(d) {
+    if (!d || !d.el) return { value: "", optionValue: "" };
+    if (d.kind === "select") {
+      const o = d.el.options && d.el.options[d.el.selectedIndex];
+      return {
+        value: o ? String(o.textContent || "").trim() : "",
+        optionValue: o ? String(o.value == null ? "" : o.value) : "",
+      };
+    }
+    if (d.kind === "radio") {
+      const checked = (d.radioOptions || []).map((r) => r && r.el).find((el) => el && el.checked);
+      return checked
+        ? { value: radioText(checked), optionValue: String(checked.value == null ? "" : checked.value) }
+        : { value: "", optionValue: "" };
+    }
+    if (d.kind === "checkbox") {
+      return {
+        value: d.el.checked ? "yes" : "no",
+        optionValue: d.el.checked ? "1" : "0",
+      };
+    }
+    return { value: String(d.el.value == null ? "" : d.el.value), optionValue: "" };
+  }
+
+  function sameSnapshot(a, b) {
+    a = a || { value: "", optionValue: "" };
+    b = b || { value: "", optionValue: "" };
+    return (
+      String(a.optionValue || "") === String(b.optionValue || "") &&
+      String(a.value == null ? "" : a.value).trim() === String(b.value == null ? "" : b.value).trim()
+    );
+  }
+
+  function isBlank(d) {
+    if (!d || !d.el) return false;
+    if (d.kind === "checkbox") return true;
+    if (d.kind === "radio") return !(d.radioOptions || []).some((r) => r && r.el && r.el.checked);
+    if (d.kind === "select") {
+      const o = d.el.options && d.el.options[d.el.selectedIndex];
+      if (!o) return true;
+      return !String(o.value || "").trim() || /^(select|choose|--)/i.test(String(o.textContent || "").trim());
+    }
+    if (d.kind === "file") return false;
+    return !String(d.el.value == null ? "" : d.el.value).trim();
+  }
+
+  function catFor(d) {
+    if (!d) return null;
+    if (d.historyCat) return d.historyCat;
+    if (d.memoryCat) return d.memoryCat;
+    if (d.profileKey && global && global.__OF && global.__OF.config) {
+      const f = (global.__OF.config.PROFILE_FIELDS || []).find((x) => x.key === d.profileKey);
+      if (f) return f.cat;
+    }
+    return null;
+  }
+
+  function entryFor(d, snap, occ, now) {
+    const info = keyInfo(d, occ);
+    if (!info.key || info.key === "selector:") return null;
+    const s = snap || snapshotOf(d);
+    if (String(s.value == null ? "" : s.value).trim() === "") return null;
+    return {
+      key: info.key,
+      labelKey: info.labelKey || null,
+      label: String((d && d.label) || "").trim().slice(0, 120),
+      selector: selectorFor(d && d.el),
+      kind: (d && d.kind) || "text",
+      profileKey: (d && d.profileKey) || null,
+      cat: catFor(d),
+      value: String(s.value),
+      optionValue: s.optionValue == null ? "" : String(s.optionValue),
+      updatedAt: now || Date.now(),
+    };
+  }
+
+  // ---- storage shape --------------------------------------------------------
+  function normalizeStore(raw) {
+    if (raw && typeof raw === "object" && raw.hosts && typeof raw.hosts === "object") {
+      if (!raw.version) raw.version = VERSION;
+      return raw;
+    }
+    return { version: VERSION, hosts: {} };
+  }
+
+  function hostData(store, host) {
+    const key = hostKey(host);
+    const h = store && store.hosts && store.hosts[key];
+    if (h) return h;
+    return { host: key, fields: {}, updatedAt: 0 };
+  }
+
+  function pruneStore(store) {
+    store = normalizeStore(store);
+    for (const h of Object.values(store.hosts)) {
+      if (!h || typeof h !== "object") continue;
+      if (!h.fields || typeof h.fields !== "object") h.fields = {};
+      const entries = Object.entries(h.fields);
+      if (entries.length > MAX_FIELDS) {
+        entries.sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0));
+        h.fields = Object.fromEntries(entries.slice(0, MAX_FIELDS));
+      }
+    }
+    const hosts = Object.entries(store.hosts);
+    if (hosts.length > MAX_HOSTS) {
+      hosts.sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0));
+      store.hosts = Object.fromEntries(hosts.slice(0, MAX_HOSTS));
+    }
+    return store;
+  }
+
+  function upsertEntry(store, host, entry) {
+    store = normalizeStore(store);
+    if (!entry || !entry.key) return store;
+    const key = hostKey(host);
+    if (!key) return store;
+    const h = store.hosts[key] || (store.hosts[key] = { host: key, fields: {}, updatedAt: 0 });
+    h.fields[entry.key] = entry;
+    h.updatedAt = entry.updatedAt || Date.now();
+    return pruneStore(store);
+  }
+
+  function forgetHostIn(store, host) {
+    store = normalizeStore(store);
+    const key = hostKey(host);
+    const h = store.hosts[key];
+    const n = h && h.fields ? Object.keys(h.fields).length : 0;
+    delete store.hosts[key];
+    return n;
+  }
+
+  function countEntries(store, host) {
+    const h = hostData(normalizeStore(store), host);
+    return h && h.fields ? Object.keys(h.fields).length : 0;
+  }
+
+  function findEntry(data, d, occ) {
+    const fields = (data && data.fields) || {};
+    const info = keyInfo(d, occ);
+    let entry = info.key && fields[info.key] ? fields[info.key] : null;
+    if (!entry && info.labelKey) {
+      for (const e of Object.values(fields)) {
+        if (e && e.labelKey === info.labelKey) {
+          entry = e;
+          break;
+        }
+      }
+    }
+    if (!entry && d && d.el) {
+      for (const e of Object.values(fields)) {
+        if (!e || !e.selector) continue;
+        try {
+          if (d.el.matches && d.el.matches(e.selector)) {
+            entry = e;
+            break;
+          }
+        } catch {}
+      }
+    }
+    return entry || null;
+  }
+
+  // Apply remembered values to blank descriptors. Existing page content is
+  // never overwritten; category gating is applied later by the filler.
+  function applyEntries(fields, data) {
+    const occ = Object.create(null);
+    let applied = 0;
+    for (const d of fields || []) {
+      const l = norm(d && d.label);
+      if (l) occ[l] = (occ[l] || 0) + 1;
+      const entry = findEntry(data, d, l ? occ[l] : 0);
+      if (!entry) continue;
+      if (String(entry.value == null ? "" : entry.value).trim() === "") continue;
+      if (!isBlank(d) && d.kind !== "checkbox") continue;
+      d.memoryValue = String(entry.value);
+      d.memoryOptionValue = entry.optionValue == null ? "" : String(entry.optionValue);
+      d.memoryKey = entry.key;
+      d.memoryLabel = entry.label;
+      d.memoryCat = entry.cat || null;
+      d.memorySource = "site-memory";
+      applied++;
+    }
+    return applied;
+  }
+
+  // ---- browser runtime ------------------------------------------------------
+  const state = {
+    host: "",
+    tracked: new Map(), // element -> { d, key, expected, source }
+    timers: new Map(),
+    pending: new Map(), // key -> correction
+    onCorrection: null,
+    listening: false,
+  };
+
+  function currentHost() {
+    if (state.host) return state.host;
+    try {
+      return hostKey(global.location && global.location.hostname);
+    } catch {
+      return "";
+    }
+  }
+
+  function storageGet() {
+    return new Promise((resolve) => {
+      try {
+        if (typeof chrome === "undefined" || !chrome.storage || !chrome.storage.local) return resolve(null);
+        chrome.storage.local.get(STORAGE_KEY, (v) => resolve(v && v[STORAGE_KEY] ? v[STORAGE_KEY] : null));
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  function storageSet(store) {
+    return new Promise((resolve) => {
+      try {
+        if (typeof chrome === "undefined" || !chrome.storage || !chrome.storage.local) return resolve();
+        chrome.storage.local.set({ [STORAGE_KEY]: store }, () => resolve());
+      } catch {
+        resolve();
+      }
+    });
+  }
+
+  function emit() {
+    if (typeof state.onCorrection !== "function") return;
+    try {
+      state.onCorrection(Array.from(state.pending.values()));
+    } catch {}
+  }
+
+  function check(d) {
+    if (!d) return;
+    let rec = null;
+    for (const r of state.tracked.values()) {
+      if (r.d === d) {
+        rec = r;
+        break;
+      }
+    }
+    if (!rec) return;
+    const cur = snapshotOf(d);
+    if (sameSnapshot(cur, rec.expected) || String(cur.value || "").trim() === "") {
+      state.pending.delete(rec.key);
+      emit();
+      return;
+    }
+    const entry = entryFor(d, cur, rec.occ || 0, Date.now());
+    if (!entry) {
+      state.pending.delete(rec.key);
+      emit();
+      return;
+    }
+    state.pending.set(rec.key, entry);
+    emit();
+  }
+
+  function onEdit(e) {
+    if (!e || !e.isTrusted) return; // ignore programmatic input/change events
+    const target = e.target;
+    if (!target) return;
+    const rec = state.tracked.get(target);
+    if (!rec) return;
+    const kind = rec.d && rec.d.kind;
+    const delay = ["text", "textarea", "email", "tel", "url", "number", "date"].includes(kind) ? 550 : 120;
+    const old = state.timers.get(target);
+    if (old) clearTimeout(old);
+    const t = setTimeout(() => {
+      state.timers.delete(target);
+      check(rec.d);
+    }, delay);
+    state.timers.set(target, t);
+  }
+
+  function init(opts) {
+    opts = opts || {};
+    state.host = hostKey(opts.host || (global.location && global.location.hostname));
+    state.onCorrection = opts.onCorrection || null;
+    if (!state.listening && typeof document !== "undefined" && document.addEventListener) {
+      state.listening = true;
+      document.addEventListener("input", onEdit, true);
+      document.addEventListener("change", onEdit, true);
+    }
+    return state.host;
+  }
+
+  function resetTracking() {
+    for (const t of state.timers.values()) clearTimeout(t);
+    state.timers.clear();
+    state.tracked.clear();
+    state.pending.clear();
+    emit();
+  }
+
+  function trackField(d, source, occ) {
+    if (!d || !d.el || d.kind === "file") return;
+    const info = keyInfo(d, occ);
+    if (!info.key || info.key === "selector:") return;
+    const rec = {
+      d,
+      key: info.key,
+      occ: Number(occ) > 0 ? Number(occ) : 0,
+      expected: snapshotOf(d),
+      source: source || "profile",
+    };
+    if (d.kind === "radio" && Array.isArray(d.radioOptions)) {
+      for (const r of d.radioOptions) if (r && r.el) state.tracked.set(r.el, rec);
+    } else {
+      state.tracked.set(d.el, rec);
+    }
+  }
+
+  function trackReport(fields, report) {
+    const byIndex = new Map((fields || []).map((f) => [f.index, f]));
+    const occ = Object.create(null);
+    const occByIndex = new Map();
+    for (const f of fields || []) {
+      const l = norm(f && f.label);
+      if (l) occ[l] = (occ[l] || 0) + 1;
+      occByIndex.set(f.index, l ? occ[l] : 0);
+    }
+    for (const r of report || []) {
+      if (!r || r.status !== "filled") continue;
+      const f = byIndex.get(r.index);
+      if (f) trackField(f, r.source || "profile", occByIndex.get(r.index));
+    }
+  }
+
+  function dismissPending() {
+    for (const item of state.pending.values()) {
+      for (const rec of state.tracked.values()) {
+        if (rec.key === item.key) rec.expected = snapshotOf(rec.d);
+      }
+    }
+    state.pending.clear();
+    emit();
+  }
+
+  async function load(host) {
+    const store = normalizeStore(await storageGet());
+    return hostData(store, host || currentHost());
+  }
+
+  async function rememberPending() {
+    const items = Array.from(state.pending.values()).filter(
+      (x) => x && String(x.value == null ? "" : x.value).trim() !== ""
+    );
+    if (!items.length) return 0;
+    const host = currentHost();
+    if (!host) return 0;
+    const store = normalizeStore(await storageGet());
+    for (const item of items) upsertEntry(store, host, item);
+    await storageSet(store);
+    for (const item of items) {
+      for (const rec of state.tracked.values()) {
+        if (rec.key === item.key) rec.expected = snapshotOf(rec.d);
+      }
+    }
+    state.pending.clear();
+    emit();
+    return items.length;
+  }
+
+  async function forgetHost() {
+    const host = currentHost();
+    if (!host) return 0;
+    const store = normalizeStore(await storageGet());
+    const n = forgetHostIn(store, host);
+    await storageSet(store);
+    state.pending.clear();
+    emit();
+    return n;
+  }
+
+  async function count(host) {
+    const store = normalizeStore(await storageGet());
+    return countEntries(store, host || currentHost());
+  }
+
+  const api = {
+    STORAGE_KEY,
+    VERSION,
+    norm,
+    hostKey,
+    selectorFor,
+    keyInfo,
+    snapshotOf,
+    sameSnapshot,
+    isBlank,
+    entryFor,
+    normalizeStore,
+    hostData,
+    pruneStore,
+    upsertEntry,
+    forgetHostIn,
+    countEntries,
+    findEntry,
+    applyEntries,
+    init,
+    resetTracking,
+    trackField,
+    trackReport,
+    dismissPending,
+    load,
+    rememberPending,
+    forgetHost,
+    count,
+    pending: () => Array.from(state.pending.values()),
+  };
+
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else {
+    const w = global && global.__OF ? global.__OF : (global.__OF = {});
+    w.siteMemory = api;
+  }
+})(typeof self !== "undefined" ? self : globalThis);

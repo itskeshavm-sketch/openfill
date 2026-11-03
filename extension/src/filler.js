@@ -136,7 +136,16 @@
 
     switch (d.kind) {
       case "select": {
-        let opt = /^(no|false|0)/i.test(String(value)) ? negOptionFor(d, d.el.options) : null;
+        // A remembered correction stores the exact option value; prefer it so
+        // an option whose wording changed slightly still resolves.
+        let opt = null;
+        if (d.memoryOptionValue != null && d.memoryOptionValue !== "") {
+          opt = Array.prototype.find.call(
+            d.el.options,
+            (o) => String(o.value) === String(d.memoryOptionValue)
+          ) || null;
+        }
+        if (!opt) opt = /^(no|false|0)/i.test(String(value)) ? negOptionFor(d, d.el.options) : null;
         if (!opt) opt = selectBest(d.el.options, stateValue(d, value));
         if (!opt) return { status: "manual", reason: "option-not-found" };
         d.el.selectedIndex = opt.index;
@@ -146,10 +155,18 @@
       case "checkbox": {
         const want = /^(true|yes|y|1)/i.test(String(value));
         if (want && !d.el.checked) clickTrue(d.el);
+        else if (!want && d.el.checked) {
+          d.el.checked = false;
+          d.el.dispatchEvent(new Event("change", { bubbles: true }));
+        }
         return { status: "filled" };
       }
       case "radio": {
-        const o = negOptionFor(d, d.radioOptions || []) || selectBest(d.radioOptions || [], String(value));
+        let o = null;
+        if (d.memoryOptionValue != null && d.memoryOptionValue !== "") {
+          o = (d.radioOptions || []).find((r) => String(r.el.value) === String(d.memoryOptionValue)) || null;
+        }
+        if (!o) o = negOptionFor(d, d.radioOptions || []) || selectBest(d.radioOptions || [], String(value));
         if (!o) return { status: "manual", reason: "option-not-found" };
         clickTrue(o.el);
         return { status: "filled" };
@@ -205,17 +222,22 @@
     const MANY_ALLOWED = new Set(["workAuth", "sponsorship", "phoneCode"]);
     const usedKeys = new Set();
     for (const d of fields) {
-      if (d.historyBlocked && !d.historyValue) {
+      if (d.historyBlocked && !d.historyValue && d.memoryValue == null) {
         report.push({ index: d.index, label: d.label, profileKey: d.profileKey, status: "manual", reason: "history-blank" });
         continue;
       }
-      if (d.manualHint && !d.historyValue) {
+      if (d.manualHint && !d.historyValue && d.memoryValue == null) {
         report.push({ index: d.index, label: d.label, profileKey: d.profileKey, status: "manual", reason: d.manualHint });
         continue;
       }
       let value = undefined;
       let source = "profile";
-      if (d.historyValue != null && String(d.historyValue).trim()) {
+      if (d.memoryValue != null) {
+        // A correction the user explicitly saved for this site wins over the
+        // profile, history blocks and AI mappings.
+        value = d.memoryValue;
+        source = "site-memory";
+      } else if (d.historyValue != null && String(d.historyValue).trim()) {
         // One-off value for this repeated block (Previous Employer 2, Education
         // 2, …). Always wins over the profile key the generic matcher guessed.
         value = String(d.historyValue);
@@ -255,8 +277,16 @@
           source = "saved-answer";
         }
       }
-      const cat = d.historyValue != null ? (d.historyCat || "experience") : (d.profileKey ? (CFG_FIELD_CAT()[d.profileKey] || "personal") : null);
-      const allowed = source === "saved-answer" ? true : (d.historyValue != null ? (!categories || categories[cat] !== false) : (d.profileKey ? (!categories || categories[cat] !== false) : false));
+      const cat = d.memoryValue != null
+        ? (d.memoryCat || null)
+        : d.historyValue != null
+          ? (d.historyCat || "experience")
+          : (d.profileKey ? (CFG_FIELD_CAT()[d.profileKey] || "personal") : null);
+      const allowed = source === "saved-answer"
+        ? true
+        : d.memoryValue != null
+          ? (!categories || !cat || categories[cat] !== false)
+          : (d.historyValue != null ? (!categories || categories[cat] !== false) : (d.profileKey ? (!categories || categories[cat] !== false) : false));
       if (!value || !allowed) {
         if (d.kind === "file" && values.__resume) {
           // attach resume when allowed

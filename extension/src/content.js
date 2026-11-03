@@ -60,8 +60,19 @@
         window.__OF.historyFill.plan(fields, profile);
       } catch {}
 
+      // Per-host corrections the user explicitly saved ("Remember this for
+      // this site") win over profile/history values, but only on matching
+      // fields. The filler still respects category switches.
+      try {
+        const memory = await window.__OF.siteMemory.load(location.hostname);
+        window.__OF.siteMemory.applyEntries(fields, memory);
+      } catch {}
+
       if (window === window.top) {
         window.__OF.panel.showFillStart(fields);
+        try {
+          window.__OF.siteMemory.resetTracking();
+        } catch {}
       }
 
       // AI answers for long questions when asked — only when there is real
@@ -112,6 +123,9 @@
       } catch {}
 
       if (window === window.top) {
+        try {
+          window.__OF.siteMemory.trackReport(fields, report);
+        } catch {}
         window.__OF.panel.showFillReport(report);
       }
       return report;
@@ -152,7 +166,12 @@
       if (!named) genericUsed = true;
       const head = [entry.title, entry.company].filter(Boolean).join(" at ");
       const text = (head ? head + ": " : "") + String(entry.summary).trim();
-      await window.__OF.filler.fillField(f, text, { humanType: false });
+      const res = await window.__OF.filler.fillField(f, text, { humanType: false });
+      if (res && res.status === "filled" && window === window.top) {
+        try {
+          window.__OF.siteMemory.trackField(f, "history");
+        } catch {}
+      }
       filled++;
     }
     return filled;
@@ -200,7 +219,12 @@
             { temperature: 0.7, maxTokens: 500 }
           );
           if (answer && q.el) {
-            await window.__OF.filler.fillField(q, answer.trim(), { humanType: false });
+            const res = await window.__OF.filler.fillField(q, answer.trim(), { humanType: false });
+            if (res && res.status === "filled" && window === window.top) {
+              try {
+                window.__OF.siteMemory.trackField(q, "ai-answer");
+              } catch {}
+            }
           }
         });
       });
@@ -221,9 +245,56 @@
       .catch(() => {});
   }
 
+  // ---------- per-site correction memory ----------
+  function initSiteMemory() {
+    if (window !== window.top) return;
+    try {
+      window.__OF.siteMemory.init({
+        host: location.hostname,
+        onCorrection: (list) => {
+          if (list && list.length) window.__OF.panel.showMemoryPrompt(list);
+          else window.__OF.panel.hideMemoryPrompt();
+        },
+      });
+      window.__OF.panel.wireSiteMemory({
+        onRemember: async () => {
+          const n = await window.__OF.siteMemory.rememberPending();
+          const count = await window.__OF.siteMemory.count();
+          window.__OF.panel.setSiteMemory(count);
+          window.__OF.panel.showMemoryNotice(
+            n
+              ? "Saved " + n + " correction" + (n === 1 ? "" : "s") + " for this site."
+              : "No corrections to save."
+          );
+          return n;
+        },
+        onDismiss: () => {
+          try {
+            window.__OF.siteMemory.dismissPending();
+          } catch {}
+        },
+        onForget: async () => {
+          const n = await window.__OF.siteMemory.forgetHost();
+          window.__OF.panel.setSiteMemory(0);
+          window.__OF.panel.showMemoryNotice(
+            n
+              ? "Forgot " + n + " saved mapping" + (n === 1 ? "" : "s") + " for this site."
+              : "No saved mappings for this site."
+          );
+          return n;
+        },
+      });
+      window.__OF.siteMemory
+        .count()
+        .then((n) => window.__OF.panel.setSiteMemory(n))
+        .catch(() => {});
+    } catch {}
+  }
+
   // ---------- wiring ----------
   async function init() {
     provider = window.__OF.sites.detect();
+    if (window === window.top) initSiteMemory();
     await scan();
     if (window === window.top) {
       // Only surface the panel when it plausibly matters: a known ATS, or a

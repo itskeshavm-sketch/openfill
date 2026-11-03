@@ -5,10 +5,27 @@
   const u = window.__OF.util;
   const le = u.le;
 
-  const panel = { mount, showFillStart, showFillReport, notifyTracked, setStatus };
+  const panel = {
+    mount,
+    showFillStart,
+    showFillReport,
+    notifyTracked,
+    setStatus,
+    wireSiteMemory,
+    setSiteMemory,
+    showMemoryPrompt,
+    hideMemoryPrompt,
+    showMemoryNotice,
+  };
   let root = null;
   let collapsed = true;
   let suppressClickUntil = 0;
+  let memoryCount = 0;
+  let memoryPrompt = [];
+  let memoryHandlers = {};
+  let memoryNoticeTimer = null;
+  let forgetArmed = false;
+  let forgetTimer = null;
 
   const CSS = `
     #openfill-panel-root {
@@ -115,7 +132,15 @@
     #openfill-panel-root .of-report {
       max-height: 210px; overflow: auto; display: flex; flex-direction: column; gap: 2px;
       font-size: 11px; padding-right: 2px;
+      scrollbar-width: thin; scrollbar-color: rgba(148, 163, 184, .35) transparent;
     }
+    #openfill-panel-root .of-report::-webkit-scrollbar { width: 8px; }
+    #openfill-panel-root .of-report::-webkit-scrollbar-track { background: transparent; }
+    #openfill-panel-root .of-report::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, .32); border-radius: 99px;
+      border: 2px solid transparent; background-clip: padding-box;
+    }
+    #openfill-panel-root .of-report::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, .5); background-clip: padding-box; }
     #openfill-panel-root .of-report:empty { display: none; }
     #openfill-panel-root .of-report > div {
       display: flex; justify-content: space-between; gap: 8px; padding: 4px 6px;
@@ -123,6 +148,44 @@
     }
     #openfill-panel-root .of-report > div:nth-child(odd) { background: rgba(255, 255, 255, .025); }
     #openfill-panel-root .of-report span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #openfill-panel-root .of-memory {
+      display: none; flex-direction: column; gap: 7px; padding: 9px 10px;
+      border: 1px solid rgba(53, 208, 186, .32); border-radius: 11px;
+      background: rgba(53, 208, 186, .07);
+    }
+    #openfill-panel-root .of-memory.show { display: flex; }
+    #openfill-panel-root .of-memory-text { color: #c7f9f1; font-size: 11.5px; line-height: 1.4; }
+    #openfill-panel-root .of-memory-text b { color: #fff; }
+    #openfill-panel-root .of-memory-actions { display: flex; align-items: center; gap: 7px; }
+    #openfill-panel-root .of-remember {
+      all: unset; cursor: pointer; border-radius: 8px; padding: 7px 10px;
+      font: inherit; font-size: 11px; font-weight: 800; color: #052a25;
+      background: linear-gradient(135deg, #35d0ba, #7ce8d8);
+      box-shadow: 0 6px 16px rgba(53, 208, 186, .18); text-align: center;
+    }
+    #openfill-panel-root .of-remember:hover { filter: brightness(1.06); }
+    #openfill-panel-root .of-remember:disabled { opacity: .6; cursor: wait; }
+    #openfill-panel-root .of-memory-dismiss {
+      all: unset; cursor: pointer; width: 24px; height: 24px; border-radius: 7px;
+      display: grid; place-items: center; color: var(--of-muted); font-size: 14px;
+    }
+    #openfill-panel-root .of-memory-dismiss:hover { background: rgba(255, 255, 255, .06); color: var(--of-text); }
+    #openfill-panel-root .of-site {
+      display: flex; align-items: center; gap: 8px; padding-top: 8px;
+      border-top: 1px solid var(--of-border); font-size: 10.5px; color: var(--of-muted);
+    }
+    #openfill-panel-root .of-site-count {
+      flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    #openfill-panel-root .of-forget {
+      color: #9db4ff; text-decoration: none; cursor: pointer; white-space: nowrap;
+    }
+    #openfill-panel-root .of-forget:hover { text-decoration: underline; }
+    #openfill-panel-root .of-forget.of-disabled { color: #64748b; pointer-events: none; }
+    #openfill-panel-root .of-memory-note {
+      display: none; font-size: 10.5px; color: var(--of-accent-2); line-height: 1.4;
+    }
+    #openfill-panel-root .of-memory-note.show { display: block; }
     #openfill-panel-root .of-foot {
       display: flex; align-items: center; gap: 12px; padding-top: 9px;
       border-top: 1px solid var(--of-border); margin-top: 1px;
@@ -178,6 +241,18 @@
         </div>
         <div class="of-progress"><span></span></div>
         <div class="of-report"></div>
+        <div class="of-memory" aria-live="polite">
+          <div class="of-memory-text"></div>
+          <div class="of-memory-actions">
+            <button class="of-remember" type="button">Remember this for this site</button>
+            <button class="of-memory-dismiss" type="button" title="Not now">×</button>
+          </div>
+        </div>
+        <div class="of-site">
+          <span class="of-site-count">No saved corrections for this site.</span>
+          <a class="of-forget of-disabled" href="#" aria-disabled="true">Forget this site's mappings</a>
+        </div>
+        <div class="of-memory-note"></div>
         <div class="of-foot">
           <a class="of-profile-link" href="#">Settings</a>
           <a class="of-dash" href="#">Applications</a>
@@ -214,6 +289,138 @@
     });
 
     updateCounts(fields, provider);
+    wireMemory();
+  }
+
+  /* ---- per-site correction memory --------------------------------------- */
+  function wireSiteMemory(handlers) {
+    memoryHandlers = Object.assign({}, memoryHandlers, handlers || {});
+    wireMemory();
+  }
+
+  function wireMemory() {
+    if (!root) return;
+    const remember = root.querySelector(".of-remember");
+    if (remember) remember.onclick = onRememberClick;
+    const dismiss = root.querySelector(".of-memory-dismiss");
+    if (dismiss) dismiss.onclick = onDismissClick;
+    const forget = root.querySelector(".of-forget");
+    if (forget) forget.onclick = onForgetClick;
+    renderSiteMemory();
+    renderMemoryPrompt();
+  }
+
+  async function onRememberClick() {
+    if (!root || typeof memoryHandlers.onRemember !== "function") return;
+    const btn = root.querySelector(".of-remember");
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Saving…";
+    }
+    try {
+      await memoryHandlers.onRemember();
+    } catch {}
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Remember this for this site";
+    }
+  }
+
+  function onDismissClick() {
+    hideMemoryPrompt();
+    try {
+      if (typeof memoryHandlers.onDismiss === "function") memoryHandlers.onDismiss();
+    } catch {}
+  }
+
+  function resetForget() {
+    forgetArmed = false;
+    if (forgetTimer) clearTimeout(forgetTimer);
+    forgetTimer = null;
+    renderSiteMemory();
+  }
+
+  function onForgetClick(e) {
+    if (e) e.preventDefault();
+    if (!root || !memoryCount || typeof memoryHandlers.onForget !== "function") return;
+    const link = root.querySelector(".of-forget");
+    if (!forgetArmed) {
+      forgetArmed = true;
+      if (link) link.textContent = "Click again to forget " + memoryCount + " mapping" + (memoryCount === 1 ? "" : "s");
+      if (forgetTimer) clearTimeout(forgetTimer);
+      forgetTimer = setTimeout(resetForget, 4000);
+      return;
+    }
+    resetForget();
+    try {
+      memoryHandlers.onForget();
+    } catch {}
+  }
+
+  function setSiteMemory(count) {
+    const n = Number(count);
+    memoryCount = Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+    if (!forgetArmed) renderSiteMemory();
+  }
+
+  function renderSiteMemory() {
+    if (!root) return;
+    const count = root.querySelector(".of-site-count");
+    const forget = root.querySelector(".of-forget");
+    if (count) {
+      count.textContent = memoryCount
+        ? memoryCount + " saved correction" + (memoryCount === 1 ? "" : "s") + " for this site."
+        : "No saved corrections for this site.";
+    }
+    if (forget) {
+      forget.classList.toggle("of-disabled", !memoryCount);
+      forget.setAttribute("aria-disabled", memoryCount ? "false" : "true");
+      if (!forgetArmed) forget.textContent = "Forget this site's mappings";
+    }
+  }
+
+  function showMemoryPrompt(corrections) {
+    memoryPrompt = Array.isArray(corrections) ? corrections.filter(Boolean) : [];
+    renderMemoryPrompt();
+    if (memoryPrompt.length && root) {
+      collapsed = false;
+      expand();
+    }
+  }
+
+  function hideMemoryPrompt() {
+    memoryPrompt = [];
+    renderMemoryPrompt();
+  }
+
+  function renderMemoryPrompt() {
+    if (!root) return;
+    const bar = root.querySelector(".of-memory");
+    const text = root.querySelector(".of-memory-text");
+    if (!bar || !text) return;
+    if (!memoryPrompt.length) {
+      bar.classList.remove("show");
+      text.textContent = "";
+      return;
+    }
+    bar.classList.add("show");
+    if (memoryPrompt.length === 1) {
+      text.innerHTML = "Changed <b>" + u.esc(memoryPrompt[0].label || "this field") + "</b> — remember your correction?";
+    } else {
+      text.innerHTML = "Changed <b>" + memoryPrompt.length + " fields</b> — remember your corrections?";
+    }
+  }
+
+  function showMemoryNotice(message) {
+    if (!root) return;
+    const note = root.querySelector(".of-memory-note");
+    if (!note) return;
+    note.textContent = message || "";
+    note.classList.add("show");
+    if (memoryNoticeTimer) clearTimeout(memoryNoticeTimer);
+    memoryNoticeTimer = setTimeout(() => {
+      note.classList.remove("show");
+    }, 5000);
   }
 
   /* Drag the panel by its header. A short click still toggles the body; a
