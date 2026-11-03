@@ -37,7 +37,8 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
   summaries are left blank. Re-imports only fill blank fields and append new
   rows, never overwrite what you edited. On application forms, repeated
   **Previous Employer / Education** blocks are filled from the matching row
-  (company, title, dates, contributions); fields the resume does not state
+  (company, title, dates, contributions), including paired month/year dropdowns
+  and plain-text section titles. Fields the resume does not state
   (CTC, reporting manager, reason for leaving) stay blank. Filling again
   refreshes the values OpenFill wrote, but never overwrites a hand edit.
 - **Site correction memory**: after you fix a field OpenFill filled — or type
