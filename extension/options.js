@@ -254,6 +254,7 @@ const PROFILE_FIELDS_JSON = [
   ["gradYear", "Graduation Year"], ["gradMonth", "Graduation Month"], ["gpa", "GPA"],
   ["currentCompany", "Current Company"], ["currentTitle", "Current Role"],
   ["yearsExperience", "Years of Experience"], ["skills", "Skills"],
+  ["expectedCtc", "Expected CTC"], ["currentCtc", "Current CTC"],
   ["workCountries", "Countries Authorized to Work In"],
   ["sponsorship", "Needs Sponsorship?"],
   ["gender", "Gender"], ["ethnicity", "Ethnicity"], ["veteran", "Veteran Status"], ["disability", "Disability Status"],
@@ -263,6 +264,8 @@ const PROFILE_LABELS = Object.fromEntries(PROFILE_FIELDS_JSON);
 const PROFILE_HINTS = {
   phoneCode: "Auto-formats phone fields that need a country code, e.g. +91.",
   birthday: "MM/DD/YYYY — only used on date-of-birth fields.",
+  expectedCtc: "Annual figure; used only on expected-compensation fields.",
+  currentCtc: "Annual figure; used only on current-compensation fields.",
   address1: "Street address used by location fields.",
   skills: "Comma-separated, e.g. SQL, Python, supply chain planning.",
   workCountries: "Comma-separated, e.g. India, United States. Never inferred from a resume.",
@@ -278,7 +281,7 @@ const PROFILE_GROUPS = [
   { title: "Location", note: "Used by address and location questions", fields: ["address1", "address2", "city", "state", "zip", "country"] },
   { title: "Links", note: "Social and portfolio fields", fields: ["linkedin", "github", "portfolio", "website"] },
   { title: "Education summary", note: "Highest degree · history rows below stay authoritative", fields: ["school", "degree", "major", "gradYear", "gradMonth", "gpa"] },
-  { title: "Current role & skills", note: "The first work-history row can fill these automatically", fields: ["currentCompany", "currentTitle", "yearsExperience", "skills"] },
+  { title: "Current role & skills", note: "The first work-history row can fill these automatically", fields: ["currentCompany", "currentTitle", "yearsExperience", "skills", "expectedCtc", "currentCtc"] },
   { title: "Work authorization", note: "Only changed by you, never inferred", fields: ["workCountries", "sponsorship"] },
   { title: "Demographic (EEO)", note: "Never inferred · veteran/disability default to No", fields: ["gender", "ethnicity", "veteran", "disability"] },
 ];

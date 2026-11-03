@@ -505,7 +505,15 @@
       // Filled fields become corrections when edited. Fields OpenFill
       // recognised but left blank (a profile value that is missing, e.g. GPA)
       // are tracked too, so a hand-typed answer can be remembered for this site.
-      if (r.status !== "filled" && !f.profileKey && f.historyValue == null && !f.historyBlocked) continue;
+      // manualHint fields (headline/bio, references) are site-only values, but
+      // they are still recognised controls and can be remembered.
+      if (
+        r.status !== "filled" &&
+        !f.profileKey &&
+        f.historyValue == null &&
+        !f.historyBlocked &&
+        !f.manualHint
+      ) continue;
       trackField(f, r.status === "filled" ? r.source || "profile" : "manual", occByIndex.get(r.index));
     }
   }

@@ -58,7 +58,8 @@
     "phoneCode", "birthday", "address1", "address2", "city", "state", "zip",
     "country", "linkedin", "github", "portfolio", "website", "school", "degree",
     "major", "gradYear", "gradMonth", "gpa", "currentCompany", "currentTitle",
-    "yearsExperience", "skills", "workCountries", "sponsorship",
+    "yearsExperience", "skills", "expectedCtc", "currentCtc",
+    "workCountries", "sponsorship",
   ]);
 
   const PROFILE_KEY_ALIASES = {
@@ -72,6 +73,8 @@
     graduationyear: "gradYear", gradyear: "gradYear", passingyear: "gradYear",
     graduationmonth: "gradMonth", gpa: "gpa", cgpa: "gpa",
     years: "yearsExperience", yearsofexperience: "yearsExperience",
+    expectedctc: "expectedCtc", expectedcompensation: "expectedCtc",
+    currentctc: "currentCtc", currentcompensation: "currentCtc",
     workauthorization: "workCountries", authorizedcountries: "workCountries",
     linkedinurl: "linkedin", githuburl: "github", websiteurl: "website",
     personalwebsite: "website", portfoliourl: "portfolio",

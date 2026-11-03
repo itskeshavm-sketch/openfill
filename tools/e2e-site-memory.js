@@ -431,6 +431,49 @@ const settings = {
     await clickFill();
     eq("remembered postal code is reused on the next visit", await evaluate(`(document.getElementById('pincode') || {}).value || ''`), "138382");
 
+    // Expected CTC is a profile field too: the profile has no value, so a
+    // hand-typed number offers to remember it AND add it to the profile.
+    blanks("expected CTC starts blank", await evaluate(`(document.getElementById('expected_ctc') || {}).value || ''`));
+    await replaceText("#expected_ctc", "4949");
+    await promptShown();
+    const ctcPrompt = await evaluate(`(document.querySelector('#openfill-panel-root .of-memory-text') || {}).textContent || ""`);
+    check("expected CTC prompt names the field", /Expected CTC/.test(ctcPrompt), ctcPrompt);
+    check("expected CTC prompt offers to add it to the profile", /profile/.test(ctcPrompt), ctcPrompt);
+    eq(
+      "expected CTC prompt button says it adds to the profile",
+      await evaluate(`(document.querySelector('#openfill-panel-root .of-remember') || {}).textContent || ""`),
+      "Remember & add to profile"
+    );
+    await remember();
+    const ctcNotice = await evaluate(`(document.querySelector('#openfill-panel-root .of-memory-note') || {}).textContent || ""`);
+    check("notice confirms the expected CTC was added to the profile", /Expected CTC/.test(ctcNotice) && /profile/.test(ctcNotice), ctcNotice);
+    const ctcProfile = await readProfile();
+    eq("hand-typed expected CTC is added to the profile", ctcProfile.expectedCtc, "4949");
+    await openPage(BASE + "?pass=ctc", formReady, "test form reload for expected CTC");
+    await clickFill();
+    eq("remembered expected CTC is reused on the next visit", await evaluate(`(document.getElementById('expected_ctc') || {}).value || ''`), "4949");
+
+    // A recognised field with no profile mapping (LinkedIn headline) can still
+    // be remembered for this site. The button stays site-only, not profile-add.
+    blanks("LinkedIn headline starts blank", await evaluate(`(document.getElementById('headline_manual') || {}).value || ''`));
+    await replaceText("#headline_manual", "OpenFill test headline");
+    await promptShown();
+    const headlinePrompt = await evaluate(`(document.querySelector('#openfill-panel-root .of-memory-text') || {}).textContent || ""`);
+    check("LinkedIn headline prompt names the field", /LinkedIn Headline/.test(headlinePrompt), headlinePrompt);
+    eq(
+      "site-only correction button says Remember",
+      await evaluate(`(document.querySelector('#openfill-panel-root .of-remember') || {}).textContent || ""`),
+      "Remember"
+    );
+    await remember();
+    await openPage(BASE + "?pass=headline", formReady, "test form reload for LinkedIn headline");
+    await clickFill();
+    eq(
+      "remembered LinkedIn headline is reused on the next visit",
+      await evaluate(`(document.getElementById('headline_manual') || {}).value || ''`),
+      "OpenFill test headline"
+    );
+
     // Very short windows: the panel covers nearly everything, so it fades out
     // for a moment instead of hiding the field it just jumped to.
     await send("Emulation.setDeviceMetricsOverride", { width: 900, height: 520, deviceScaleFactor: 1, mobile: false });

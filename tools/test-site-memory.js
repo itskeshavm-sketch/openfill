@@ -199,6 +199,8 @@ global.__OF = {
       { key: "firstName", label: "First Name", cat: "personal", type: "text" },
       { key: "zip", label: "Postal Code", cat: "location", type: "text" },
       { key: "gpa", label: "GPA", cat: "education", type: "text" },
+      { key: "expectedCtc", label: "Expected CTC", cat: "experience", type: "text" },
+      { key: "currentCtc", label: "Current CTC", cat: "experience", type: "text" },
       { key: "birthday", label: "Birthday", cat: "personal", type: "date" },
       { key: "gender", label: "Gender", cat: "eeo", type: "text" },
       { key: "workAuth", label: "Work Authorization", cat: "workauth", type: "bool" },
@@ -214,6 +216,13 @@ const gaps = S.planProfileUpdates({}, [
 eq("blank profile gaps are added", gaps.length, 2);
 eq("postal code gap value", gaps.find((g) => g.key === "zip").value, "138382");
 eq("gap uses the profile label", gaps.find((g) => g.key === "zip").label, "Postal Code");
+
+const ctc = S.planProfileUpdates({}, [
+  { key: "name:target_comp", profileKey: "expectedCtc", value: "4949" },
+  { key: "name:present_comp", profileKey: "currentCtc", value: "4100" },
+]);
+eq("expected CTC gap is added", ctc.find((g) => g.key === "expectedCtc").value, "4949");
+eq("current CTC gap is added", ctc.find((g) => g.key === "currentCtc").value, "4100");
 
 const kept = S.planProfileUpdates({ zip: "122002" }, [
   { key: "name:pincode", profileKey: "zip", value: "138382" },

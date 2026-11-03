@@ -40,8 +40,8 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
   (company, title, dates, contributions); fields the resume does not state
   (CTC, reporting manager, reason for leaving) stay blank.
 - **Site correction memory**: after you fix a field OpenFill filled — or type
-  into one it recognised but left blank, such as a GPA or postal code missing
-  from your profile — the panel offers **Remember**. The
+  into one it recognised but left blank, such as a GPA, postal code or expected
+  CTC missing from your profile — the panel offers **Remember**. The
   correction is stored locally per hostname (field label/selector -> value) and
   reused on your next visit, with the exact select/radio option kept. When the
   profile has no value for that field yet, the button becomes **Remember & add
