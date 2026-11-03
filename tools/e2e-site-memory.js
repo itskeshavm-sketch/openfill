@@ -15,7 +15,7 @@ const http = require("http");
 const { spawn } = require("child_process");
 
 const root = path.join(__dirname, "..");
-const ext = path.join(root, "extension");
+const ext = process.env.OF_EXT ? path.resolve(process.env.OF_EXT) : path.join(root, "extension");
 const PORT = 8890 + Math.floor(Math.random() * 100);
 const BASE = "http://127.0.0.1:" + PORT + "/";
 const profileDir = path.join(os.tmpdir(), "of-memory-e2e-" + Date.now());

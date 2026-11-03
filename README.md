@@ -80,16 +80,32 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
 ## Install (Load unpacked)
 
 1. Open `chrome://extensions`, enable **Developer mode**.
-2. **Load unpacked** → select the `extension/` folder.
+2. **Load unpacked** → select `dist/openfill-<version>/` from the release build,
+   or the `extension/` folder in a local checkout that has `src/secrets.js`.
+   A fresh clone has no `src/secrets.js`; run `node tools/build-release.js`
+   first to produce a keyless unpacked folder.
 3. Click the puzzle piece → pin **OpenFill**.
 4. Open OpenFill **Settings** → choose **Mercury 3** (default) or **Cline** →
-   paste that provider's API key → **Test AI models** (this local build has both
-   keys pre-wired in `src/secrets.js`).
+   paste that provider's API key → **Test AI models**. A local checkout may
+   pre-wire keys in the gitignored `src/secrets.js`; public release builds ship a
+   keyless stub and always start with bring-your-own-key.
 5. Fill in your profile (or **Import JSON**), pick your resume files, then visit
    any job application (e.g. pick any posting on a Greenhouse board) and press
    **Alt+Shift+F** or click **⚡ Fill fields** in the floating panel (drag its
    header to move it anywhere). The **Assistant** tab in Settings can also
    collect missing facts and update your history from a sentence.
+
+## Build a release
+
+```bash
+node tools/build-release.js   # dist/openfill-<version>.zip + .sha256
+node tools/test-release.js    # manifest, referenced files, no API keys, hash
+```
+
+The public build replaces `extension/src/secrets.js` with a keyless stub, so the
+manifest stays valid and every install starts with BYOK. `--with-secrets` is for
+a personal local build only; never share that zip. Details and the store
+checklist are in [`docs/RELEASE.md`](docs/RELEASE.md).
 
 ## Defaults and providers
 
@@ -112,6 +128,7 @@ node tools/test-pdf.js            # PDF text extraction
 node tools/test-ziplite.js        # DOCX/ZIP extraction
 node tools/test-assistant.js      # assistant gaps, context, JSON/date validation, custom fields
 node tools/test-site-memory.js    # per-host field keys, merge/forget, option reuse, learned fields
+node tools/test-release.js        # public zip: manifest, referenced files, no API keys, sha256
 node tools/sim-mapping.js         # live mapping: A skip, B blank profile, C offline
 node tools/e2e-options.js         # real Chromium: provider switch, file import, save
 node tools/e2e-form.js            # real Chromium: 176 checks across the full sandbox form
@@ -199,10 +216,13 @@ tools/
   test-form-hard.html  — hard-mode sandbox (v5): same questions, new layout
   serve-test.js        — serves / and /hard on http://localhost:8788
   audit-live.js        — read-only parser/matcher audit of a public application page
+  build-release.js     — public zip builder (keyless BYOK stub, sha256 sidecar)
+  test-release.js      — release zip checks: manifest, files, no keys, hash
 docs/
   ANALYSIS.md          — behavioral spec distilled from the analyzed product
   LIVE-SITES.md        — live ATS audit results, fixes and known gaps
   MODELS.md            — provider/model testing log
+  RELEASE.md           — packaging, install and key-handling checklist
 LICENSE                — MIT
 ```
 

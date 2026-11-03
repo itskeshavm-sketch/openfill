@@ -1,4 +1,5 @@
 node_modules/
+dist/
 *.crx
 *.zip
 .DS_Store
