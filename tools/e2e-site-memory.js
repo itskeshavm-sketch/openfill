@@ -56,7 +56,8 @@ const profile = {
   major: "Industrial Engineering/Operations",
   gradYear: "2003",
   gradMonth: "May",
-  gpa: "3.8/4.0",
+  // gpa intentionally omitted: the GPA field is recognised but left blank, so
+  // the suite can prove a hand-typed answer is remembered for the site.
   currentCompany: "Acme Current Co",
   currentTitle: "Director – Supply Chain",
   yearsExperience: "24",
@@ -231,6 +232,7 @@ const settings = {
   try {
     await send("Runtime.enable");
     await send("Page.enable");
+    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
     await seed();
 
     await openPage(BASE, formReady, "test form load");
@@ -350,6 +352,61 @@ const settings = {
     eq("after forget the profile first name returns", afterForget.first, "Sample");
     eq("after forget the profile city returns", afterForget.city, "Sample Nagar");
     eq("after forget the profile country returns", afterForget.country, "IN");
+
+    // A recognised field the profile has no value for (GPA): clicking its report
+    // row jumps to it, and a hand-typed answer can be remembered.
+    blanks("recognised GPA starts blank", await evaluate(`(document.getElementById('cgpa') || {}).value || ''`));
+    const rowClicked = await evaluate(`(() => {
+      const row = document.querySelector('#openfill-panel-root .of-report .of-row[data-field-id="cgpa"]');
+      if (!row) return false;
+      row.click();
+      return true;
+    })()`);
+    check("report row for an unfilled field is clickable", rowClicked, rowClicked);
+    await sleep(350);
+    const jumpState = await evaluate(`(() => {
+      const el = document.getElementById('cgpa');
+      const r = el.getBoundingClientRect();
+      const p = document.getElementById('openfill-panel-root').getBoundingClientRect();
+      return {
+        focused: document.activeElement === el,
+        flash: el.classList.contains('of-field-flash'),
+        visible: r.top >= 0 && r.bottom <= (window.innerHeight || 0),
+        clearOfPanel: !(r.right > p.left && r.left < p.right && r.bottom > p.top && r.top < p.bottom),
+      };
+    })()`);
+    check("clicking a report row focuses the field", jumpState.focused, jumpState);
+    check("clicking a report row highlights the field", jumpState.flash, jumpState);
+    check("clicking a report row scrolls the field into view", jumpState.visible, jumpState);
+    check("jumped-to field is not hidden behind the panel", jumpState.clearOfPanel, jumpState);
+
+    await replaceText("#cgpa", "6.7");
+    await promptShown();
+    const gpaPrompt = await evaluate(`(document.querySelector('#openfill-panel-root .of-memory-text') || {}).textContent || ""`);
+    check("editing a recognised-but-blank field offers to remember it", /GPA/.test(gpaPrompt), gpaPrompt);
+    await remember();
+    await waitEval(`/1 saved correction/.test((document.querySelector('#openfill-panel-root .of-site-count') || {}).textContent || "")`, 5000, "GPA saved count");
+    store = await readStore();
+    fields = store && store.hosts && store.hosts["127.0.0.1"] && store.hosts["127.0.0.1"].fields;
+    const gpaEntry = fields && Object.values(fields).find((e) => e.label === "GPA");
+    check("hand-typed GPA is stored for the site", !!gpaEntry && gpaEntry.value === "6.7", gpaEntry);
+
+    await openPage(BASE + "?pass=gpa", formReady, "test form reload for GPA");
+    await clickFill();
+    eq("remembered GPA is reused on the next visit", await evaluate(`(document.getElementById('cgpa') || {}).value || ''`), "6.7");
+
+    // Very short windows: the panel covers nearly everything, so it fades out
+    // for a moment instead of hiding the field it just jumped to.
+    await send("Emulation.setDeviceMetricsOverride", { width: 900, height: 520, deviceScaleFactor: 1, mobile: false });
+    await sleep(500);
+    await evaluate(`(() => {
+      const row = document.querySelector('#openfill-panel-root .of-report .of-row[data-field-id="cgpa"]');
+      if (row) row.click();
+    })()`);
+    await sleep(250);
+    const peeked = await evaluate(`document.getElementById('openfill-panel-root').classList.contains('of-peek')`);
+    check("short windows fade the panel so the field stays visible", peeked, peeked);
+    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
 
     const fail = checks.filter((x) => !x).length;
     console.log("\n" + (fail ? fail + " FAILED of " + checks.length : "ALL SITE-MEMORY E2E CHECKS PASSED (" + checks.length + ")"));

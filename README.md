@@ -39,11 +39,15 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
   **Previous Employer / Education** blocks are filled from the matching row
   (company, title, dates, contributions); fields the resume does not state
   (CTC, reporting manager, reason for leaving) stay blank.
-- **Site correction memory**: after you fix a field OpenFill filled, the panel
-  offers **Remember this for this site**. The correction is stored locally per
-  hostname (field label/selector -> value) and reused on your next visit, with
-  the exact select/radio option kept. **Forget this site's mappings** clears
-  them, and category switches still apply.
+- **Site correction memory**: after you fix a field OpenFill filled — or type
+  into one it recognised but left blank, such as a GPA missing from your profile
+  — the panel offers **Remember this for this site**. The correction is stored
+  locally per hostname (field label/selector -> value) and reused on your next
+  visit, with the exact select/radio option kept. **Forget this site's mappings**
+  clears them, and category switches still apply.
+- 🎯 **Click a fill result to jump to it**: every row in the panel's fill report
+  scrolls the page to that control and flashes it, so fields OpenFill could not
+  answer are easy to finish by hand.
 - 💬 **Assistant in Settings**: chat naturally to add or correct facts ("I
   started college in May 1817 and finished in December 1819"). It sees your
   profile, structured history, saved answers and the full merged resume text,
@@ -93,7 +97,7 @@ node tools/test-site-memory.js    # per-host field keys, merge/forget, option re
 node tools/sim-mapping.js         # live mapping: A skip, B blank profile, C offline
 node tools/e2e-options.js         # real Chromium: provider switch, file import, save
 node tools/e2e-form.js            # real Chromium: 145 checks across the full sandbox form
-node tools/e2e-site-memory.js     # real Chromium: remember -> reload -> reuse -> forget
+node tools/e2e-site-memory.js     # real Chromium: jump-to-field, remember -> reuse -> forget
 node tools/e2e-assistant.js       # real Chromium + fake provider: chat auto-apply
 ```
 

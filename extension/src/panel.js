@@ -26,6 +26,8 @@
   let memoryNoticeTimer = null;
   let forgetArmed = false;
   let forgetTimer = null;
+  let peekTimer = null;
+  let reportFields = new Map();
 
   const CSS = `
     #openfill-panel-root {
@@ -147,6 +149,14 @@
       border-radius: 6px; color: #cbd5e1;
     }
     #openfill-panel-root .of-report > div:nth-child(odd) { background: rgba(255, 255, 255, .025); }
+    #openfill-panel-root .of-report > div.of-row { cursor: pointer; }
+    #openfill-panel-root .of-report > div.of-row:hover {
+      background: rgba(124, 168, 255, .16); color: #fff;
+    }
+    #openfill-panel-root .of-report > div.of-row:hover span:first-child { text-decoration: underline dotted; text-underline-offset: 2px; }
+    #openfill-panel-root .of-report > div.of-row:focus-visible {
+      outline: 2px solid rgba(124, 168, 255, .55); outline-offset: -2px;
+    }
     #openfill-panel-root .of-report span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #openfill-panel-root .of-memory {
       display: none; flex-direction: column; gap: 7px; padding: 9px 10px;
@@ -201,6 +211,21 @@
     @keyframes of-spin { to { transform: rotate(360deg); } }
     @keyframes of-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
     @keyframes of-slide { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
+
+    /* Applied to the real page control when a report row is clicked. Kept
+       unscoped on purpose so the highlight follows the element, not the panel. */
+    .of-field-flash {
+      outline: 3px solid #35d0ba !important;
+      outline-offset: 2px !important;
+      border-radius: 6px !important;
+      box-shadow: 0 0 0 6px rgba(53, 208, 186, .16) !important;
+      transition: outline-color .18s ease, box-shadow .18s ease;
+    }
+    /* Short windows: the panel can cover most of the viewport, so fade it for a
+       moment while a jumped-to field is highlighted. */
+    #openfill-panel-root.of-peek {
+      opacity: .1 !important; pointer-events: none !important;
+    }
   `;
 
   function mount(fields, provider) {
@@ -567,9 +592,13 @@
     if (st) st.innerHTML = html;
   }
 
-  function showFillReport(report) {
+  function showFillReport(report, fields) {
     if (!root) return;
     setBusy(false);
+    reportFields = new Map();
+    for (const f of fields || []) {
+      if (f && f.el) reportFields.set(f.index, f);
+    }
     const rep = root.querySelector(".of-report");
     rep.innerHTML = "";
     let filled = 0;
@@ -579,13 +608,80 @@
       const right = le("span", "", mark(r.status));
       right.style.color = r.status === "filled" ? "#34d399" : r.status === "manual" ? "#fbbf24" : "#64748b";
       row.append(left, right);
+      const field = reportFields.get(r.index);
+      if (field) {
+        // Clicking a row scrolls the page to that control and highlights it, so
+        // anything OpenFill skipped is easy to finish by hand.
+        row.classList.add("of-row");
+        row.title = "Go to this field";
+        row.dataset.fieldId = field.el.id || field.el.getAttribute("name") || "";
+        row.setAttribute("role", "button");
+        row.tabIndex = 0;
+        const jump = () => jumpToField(field);
+        row.addEventListener("click", jump);
+        row.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            jump();
+          }
+        });
+      }
       rep.appendChild(row);
       if (r.status === "filled") filled++;
     }
     const st = root.querySelector(".of-status");
-    st.innerHTML = "Filled <b style='color:#34d399'>" + filled + "</b> / " + report.length + " fields. Review before submitting.";
+    st.innerHTML = "Filled <b style='color:#34d399'>" + filled + "</b> / " + report.length + " fields. Review, or click a row to jump to it.";
     collapsed = false;
     expand();
+  }
+
+  // Scroll a page control into view, keeping it clear of the floating panel,
+  // and flash it so the user sees exactly where to type.
+  function jumpToField(field) {
+    let el = field && field.el;
+    if (!el) return;
+    if (peekTimer) {
+      clearTimeout(peekTimer);
+      peekTimer = null;
+    }
+    if (root) root.classList.remove("of-peek");
+    if (field.kind === "radio" && Array.isArray(field.radioOptions) && field.radioOptions[0]) {
+      el = field.radioOptions[0].el || el;
+    }
+    try {
+      el.scrollIntoView({ block: "center", inline: "nearest", behavior: "auto" });
+    } catch {
+      try { el.scrollIntoView(); } catch {}
+    }
+    const pr = root && root.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    if (pr && r.right > pr.left && r.left < pr.right && r.bottom > pr.top && r.top < pr.bottom) {
+      const viewport = window.innerHeight || 800;
+      const above = pr.top - r.height - 16;
+      const below = pr.bottom + 16;
+      if (above >= 8) window.scrollBy({ top: r.top - above, behavior: "auto" });
+      else if (below + r.height <= viewport - 8) window.scrollBy({ top: r.top - below, behavior: "auto" });
+      else peekPanel();
+    }
+    try {
+      el.classList.remove("of-field-flash");
+      void el.offsetWidth;
+      el.classList.add("of-field-flash");
+      setTimeout(() => el.classList.remove("of-field-flash"), 1800);
+    } catch {}
+    try {
+      if (el.focus) el.focus({ preventScroll: true });
+    } catch {}
+  }
+
+  function peekPanel() {
+    if (!root) return;
+    root.classList.add("of-peek");
+    if (peekTimer) clearTimeout(peekTimer);
+    peekTimer = setTimeout(() => {
+      peekTimer = null;
+      if (root) root.classList.remove("of-peek");
+    }, 1600);
   }
 
   function mark(status) {

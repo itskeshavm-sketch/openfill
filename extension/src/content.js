@@ -126,7 +126,7 @@
         try {
           window.__OF.siteMemory.trackReport(fields, report);
         } catch {}
-        window.__OF.panel.showFillReport(report);
+        window.__OF.panel.showFillReport(report, fields);
       }
       return report;
     } finally {
