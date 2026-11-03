@@ -90,8 +90,13 @@
   function sibText(el) {
     let n = el.previousElementSibling;
     for (let i = 0; n && i < 4; i++, n = n.previousElementSibling) {
+      // A sibling form control (or a wrapper around one) is not a label. This
+      // matters for paired month/year selects: the year select's previous
+      // sibling is the month select, whose text is just its option list.
+      if (n.matches && n.matches("input,select,textarea,button")) continue;
+      if (n.querySelector && n.querySelector("input,select,textarea,button")) continue;
       const t = (n.textContent || "").trim();
-      if (t && !/^(select|choose)/i.test(t)) return t.slice(0, 120);
+      if (t && !/^(select|choose|month|year|--)/i.test(t)) return t.slice(0, 120);
     }
     return "";
   }
@@ -152,6 +157,26 @@
     }
   }
 
+  const MONTH_NAMES = /^(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\.?$/i;
+
+  // Paired date dropdowns (Ashby, Workday, many ATSs) are two bare <select>s:
+  // one lists months, the next lists years. Their only visible label is the
+  // group heading ("Start Date"). Detect the option shape so the planner can
+  // fill the year and month independently instead of treating the month's
+  // option text as the year select's label.
+  function datePartOf(el) {
+    if (el.tagName !== "SELECT" || !el.options) return null;
+    const texts = Array.from(el.options)
+      .map((o) => (o.textContent || "").trim())
+      .filter((t) => t && !/^(select|choose|month|year|--)/i.test(t));
+    if (!texts.length) return null;
+    const months = texts.filter((t) => MONTH_NAMES.test(t)).length;
+    const years = texts.filter((t) => /^(19|20)\d{2}$/.test(t)).length;
+    if (texts.length >= 10 && months >= 10) return "month";
+    if (texts.length >= 5 && years >= 5) return "year";
+    return null;
+  }
+
   function parseForm(root) {
     const scope = root || document;
     const found = scope.querySelectorAll(CONTROL);
@@ -165,11 +190,16 @@
       if (el.disabled || el.readOnly) continue;
 
       const label = labelFor(el);
+      const datePart = datePartOf(el);
+      const dateLabel = datePart && label && !new RegExp("\\b" + datePart + "\\b", "i").test(label)
+        ? (label + " " + datePart).slice(0, 120)
+        : label;
       const d = {
         index: out.length,
         kind,
         el,
-        label,
+        label: dateLabel,
+        datePart,
         name: el.getAttribute("name") || "",
         id: el.id || "",
         placeholder: el.getAttribute("placeholder") || "",

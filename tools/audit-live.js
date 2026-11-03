@@ -9,6 +9,7 @@
  *   node tools/audit-live.js https://boards.greenhouse.io/figma/jobs/5813967004
  *   node tools/audit-live.js <url> --profile=tools/sample-test-profile.json --json
  *   node tools/audit-live.js <url> --selects
+ *   node tools/audit-live.js <url> --dom
  */
 const fs = require("fs");
 const path = require("path");
@@ -22,9 +23,10 @@ const url = args.find((a) => /^https?:\/\//.test(a));
 const profileArg = (args.find((a) => a.startsWith("--profile=")) || "").split("=")[1];
 const asJson = args.includes("--json");
 const dumpSelects = args.includes("--selects");
+const dumpDom = args.includes("--dom");
 
 if (!url) {
-  console.error("Usage: node tools/audit-live.js <https://application-url> [--profile=path] [--json] [--selects]");
+  console.error("Usage: node tools/audit-live.js <https://application-url> [--profile=path] [--json] [--selects] [--dom]");
   process.exit(2);
 }
 
@@ -248,6 +250,33 @@ function findChromium() {
           })`, id);
           console.log("\n-- selects --");
           for (const s of selects) console.log(JSON.stringify(s));
+        }
+      }
+      if (dumpDom) {
+        const id = ids[0];
+        if (id != null) {
+          const dom = await evaluate(`(() => {
+            const clean = (s) => String(s == null ? '' : s).replace(/\\s+/g, ' ').trim().slice(0, 120);
+            const heads = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6,legend,[role=heading]')].map((h) => ({
+              tag: h.tagName, text: clean(h.innerText), cls: String(h.className || '').slice(0, 100),
+              info: window.__OF.historyFill ? window.__OF.historyFill.headingInfo(clean(h.innerText)) : null,
+            }));
+            const pick = [...document.querySelectorAll('input,select,textarea')]
+              .filter((el) => /school|degree|field of study|start date|end date|company/i.test(
+                [el.name, el.id, el.getAttribute('aria-label'), el.previousElementSibling && el.previousElementSibling.innerText].join(' ')
+              ))
+              .map((el) => {
+                const chain = [];
+                let p = el.parentElement;
+                for (let d = 0; p && d < 10; d++, p = p.parentElement) {
+                  chain.push({ tag: p.tagName, cls: String(p.className || '').slice(0, 100), text: clean(p.innerText) });
+                }
+                return { name: el.name, id: el.id, tag: el.tagName, chain };
+              });
+            return { heads, pick };
+          })()`, id);
+          console.log("\n-- dom --");
+          console.log(JSON.stringify(dom, null, 1));
         }
       }
     }

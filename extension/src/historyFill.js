@@ -18,6 +18,10 @@
     jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
     jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
   };
+  const MONTH_NAMES = [
+    "", "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+  ];
 
   // Values this planner wrote during an earlier Fill pass on this page. A
   // second pass may refresh them, but a user's edit must never be overwritten.
@@ -144,9 +148,11 @@
     return null;
   }
 
-  function dateValue(raw, el) {
+  function dateValue(raw, el, datePart) {
     const ym = monthYear(raw);
     if (!ym) return null;
+    if (datePart === "year") return String(ym.year);
+    if (datePart === "month") return MONTH_NAMES[ym.month] || null;
     const mm = String(ym.month).padStart(2, "0");
     const type = String((el && el.type) || "").toLowerCase();
     if (type === "month") return ym.year + "-" + mm;
@@ -172,8 +178,8 @@
     if (field === "company") return String(row.company || "").trim() || null;
     if (field === "title") return String(row.title || "").trim() || null;
     if (field === "summary") return String(row.summary || "").trim() || null;
-    if (field === "start") return dateValue(row.start, d.el);
-    if (field === "end") return dateValue(row.end, d.el);
+    if (field === "start") return dateValue(row.start, d.el, d.datePart);
+    if (field === "end") return dateValue(row.end, d.el, d.datePart);
     return null;
   }
 
@@ -184,6 +190,8 @@
     if (/\b(degree|qualification|education level)\b/.test(l)) return "degree";
     if (/\b(major|field of study|discipline|speciali[sz]ation|stream)\b/.test(l)) return "major";
     if (/\b(gpa|cgpa|grade|percentage|score)\b/.test(l)) return "gpa";
+    if (/\b(start date|start)\b.*\byear\b/.test(l)) return "startYear";
+    if (/\b(end date|end|graduation)\b.*\byear\b/.test(l)) return "endYear";
     if (/\b(graduation year|passing year|end year|year of passing|to)\b/.test(l)) return "endYear";
     if (/\b(start year|from|year of admission|joining year)\b/.test(l)) return "startYear";
     return null;
@@ -194,6 +202,7 @@
     if (field === "degree") return String(row.degree || "").trim() || null;
     if (field === "school" || field === "major" || field === "gpa") return String(row[field] || "").trim() || null;
     if (field === "startYear" || field === "endYear") {
+      if (d.datePart === "month") return null;
       const v = String(row[field] || "").trim();
       if (!v) return null;
       return d.el.type === "number" ? Number(v) : v;

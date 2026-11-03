@@ -10,6 +10,7 @@ It **never clicks Fill and never submits an application**.
 node tools/audit-live.js https://boards.greenhouse.io/figma/jobs/5813967004
 node tools/audit-live.js <url> --profile=tools/sample-test-profile.json --json
 node tools/audit-live.js <url> --selects   # dump raw select labels/options
+node tools/audit-live.js <url> --dom       # dump headings + ancestor chains for odd controls
 ```
 
 The audit seeds the profile from `tools/sample-test-profile.json` by default.
@@ -36,12 +37,12 @@ What the manual fields were:
   Seconds?"). Every identity, contact, company and URL field mapped.
 - **Ashby**: resume upload, an optional text-message consent radio, and the
   education start/end month+year dropdown pairs. Ashby renders those as
-  unlabelled paired `<select>` elements; the parser sees the month select as
-  "Start Date" and the year select as its option list, so OpenFill leaves both
-  manual rather than guessing. The education section is also not exposed as a
-  work/education heading, so the repeated-block planner plans 0 history rows on
-  this page. Name, Location, GitHub, school, degree, major, company, LinkedIn,
-  portfolio and website all mapped.
+  unlabelled paired `<select>` elements; the parser now recognises the month and
+  year option lists and labels them **Start Date month/year** and **End Date
+  month/year**. The education section title is a plain label rather than a
+  heading, so the repeated-block planner still plans 0 history rows on this
+  page and the date pair stays manual. Name, Location, GitHub, school, degree,
+  major, company, LinkedIn, portfolio and website all mapped.
 - **Workday**: the public application URL opens at step 1 of 6, "Create
   Account/Sign In". OpenFill does not create accounts or touch credentials, so
   there is nothing to parse until the candidate signs in. Once the actual form
@@ -59,13 +60,18 @@ What the manual fields were:
   current city.
 - Repeated work/education blocks now refresh values OpenFill wrote on an earlier
   Fill pass without overwriting a hand edit.
+- Paired month/year `<select>`s are detected by their option lists, not by
+  vendor markup, so the year select no longer inherits the month select's option
+  text as its label. Work-history dates fill the month and year separately.
 
 ## Known gaps
 
 - **Workday's account wall** is a product boundary, not a selector bug. The
   extension should not create accounts or handle passwords.
-- **Paired month/year selects** (Ashby education dates) need a parser pass that
-  understands the pair; until then they stay manual.
+- **Ashby-style education sections** expose their title as a plain label rather
+  than a heading, so repeated-block planning still plans 0 rows there. The date
+  pair itself is now parsed; a label-aware section boundary is the remaining
+  piece.
 - **Employer-specific free-text questions** are intentionally left for the
   candidate or the AI-answers pass. They are not profile facts.
 - **File uploads** are attached by the stored-resume path, not by the text

@@ -355,13 +355,13 @@ const resumeFiles = {
       const el = document.getElementById(id);
       if (!el || el.selectedIndex < 0) return "";
       const t = el.options[el.selectedIndex].textContent.trim();
-      return /^select/i.test(t) ? "" : t;
+      return /^(select|month\.{3}|year\.{3})/i.test(t) ? "" : t;
     };
     return {
       edu1: { school: v("edu1_school"), degree: s("edu1_degree"), major: v("edu1_major"), gpa: v("edu1_gpa") },
       edu2: { school: v("edu2_school"), degree: s("edu2_degree"), major: v("edu2_major"), gpa: v("edu2_gpa") },
       edu3: { school: v("edu3_school"), degree: s("edu3_degree") },
-      p1: { company: v("prev1_company"), title: v("prev1_title"), from: v("prev1_company_from"), to: v("prev1_company_to"), summary: v("prev1_company_summary") },
+      p1: { company: v("prev1_company"), title: v("prev1_title"), from: v("prev1_company_from"), to: v("prev1_company_to"), summary: v("prev1_company_summary"), startMonth: s("prev1_start_month"), startYear: s("prev1_start_year"), endMonth: s("prev1_end_month"), endYear: s("prev1_end_year") },
       p2: { company: v("prev2_company"), title: v("prev2_title") },
       p3: { company: v("prev3_company"), title: v("prev3_title") },
       p4: { company: v("prev4_company"), title: v("prev4_title") },
@@ -379,6 +379,12 @@ const resumeFiles = {
     blanks("second fill keeps education 3 blank", again.edu3.school);
     eq("second fill keeps previous employer 1", again.p1.company, "McCain Foods");
     check("second fill keeps previous employer 1 dates", again.p1.from === "2023-02" && again.p1.to === "2025-12", again.p1);
+    check(
+      "second fill keeps previous employer 1 paired dates",
+      again.p1.startMonth === "February" && again.p1.startYear === "2023" &&
+        again.p1.endMonth === "December" && again.p1.endYear === "2025",
+      again.p1
+    );
     check("second fill keeps previous employer 1 contributions", /ASRS/.test(again.p1.summary), again.p1);
     eq("second fill keeps previous employer 2", again.p2.company, "Welspun Global Brands (Home Textiles)");
     eq("second fill keeps previous employer 3", again.p3.company, "Dyson (India)");
@@ -467,7 +473,7 @@ const resumeFiles = {
         const el = document.getElementById(id);
         if (!el || el.selectedIndex < 0) return "";
         const t = el.options[el.selectedIndex].textContent.trim();
-        return /^select/i.test(t) ? "" : t;
+        return /^(select|month\.{3}|year\.{3})/i.test(t) ? "" : t;
       };
       const chk = (name) => {
         const el = document.querySelector('input[name="' + name + '"]:checked');
@@ -512,7 +518,7 @@ const resumeFiles = {
           skills: v("core_skills"), notice: v("notice_period"),
           expected: v("expected_ctc"), ctc: v("current_ctc"), employed: box("currently_employed"),
         },
-        p1: { company: v("prev1_company"), title: v("prev1_title"), from: v("prev1_company_from"), to: v("prev1_company_to"), summary: v("prev1_company_summary"), ctc: v("prev1_company_ctc"), manager: v("prev1_company_manager"), type: v("prev1_company_type"), location: v("prev1_company_location"), reason: v("prev1_company_reason"), current: box("prev1_current") },
+        p1: { company: v("prev1_company"), title: v("prev1_title"), from: v("prev1_company_from"), to: v("prev1_company_to"), summary: v("prev1_company_summary"), ctc: v("prev1_company_ctc"), manager: v("prev1_company_manager"), type: v("prev1_company_type"), location: v("prev1_company_location"), reason: v("prev1_company_reason"), current: box("prev1_current"), startMonth: s("prev1_start_month"), startYear: s("prev1_start_year"), endMonth: s("prev1_end_month"), endYear: s("prev1_end_year") },
         p2: { company: v("prev2_company"), title: v("prev2_title"), from: v("prev2_company_from"), to: v("prev2_company_to"), summary: v("prev2_company_summary"), ctc: v("prev2_company_ctc"), manager: v("prev2_company_manager"), type: v("prev2_company_type"), location: v("prev2_company_location"), reason: v("prev2_company_reason") },
         p3: { company: v("prev3_company"), title: v("prev3_title"), from: v("prev3_company_from"), to: v("prev3_company_to"), summary: v("prev3_company_summary"), ctc: v("prev3_company_ctc"), manager: v("prev3_company_manager"), type: v("prev3_company_type"), location: v("prev3_company_location"), reason: v("prev3_company_reason") },
         p4: { company: v("prev4_company"), title: v("prev4_title"), from: v("prev4_company_from"), to: v("prev4_company_to"), summary: v("prev4_company_summary") },
@@ -623,6 +629,12 @@ const resumeFiles = {
     eq("previous 1 company", got.p1.company, "McCain Foods");
     check("previous 1 title", /SCM Projects/.test(got.p1.title), got.p1.title);
     check("previous 1 dates (glued date normalized)", got.p1.from === "2023-02" && got.p1.to === "2025-12", got.p1);
+    check(
+      "previous 1 paired month/year selects",
+      got.p1.startMonth === "February" && got.p1.startYear === "2023" &&
+        got.p1.endMonth === "December" && got.p1.endYear === "2025",
+      got.p1
+    );
     check("previous 1 contributions", /ASRS/.test(got.p1.summary), got.p1.summary);
     blanks("previous 1 CTC never invented", got.p1.ctc);
     blanks("previous 1 manager never invented", got.p1.manager);

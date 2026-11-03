@@ -13,6 +13,7 @@
   fieldset { border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 16px; background: #fff; display: grid; gap: 12px }
   legend { font-size: 12px; color: var(--muted); padding: 0 6px; text-transform: uppercase; letter-spacing: .6px }
   label { display: block; font-size: 12.5px; color: #374151; margin-bottom: 3px }
+  .lbl { display: block; font-size: 12.5px; color: #374151; margin-bottom: 3px }
   input:not([type=radio]):not([type=checkbox]):not([type=file]),
   select, textarea {
     width: 100%; box-sizing: border-box; padding: 7px 9px;
@@ -256,6 +257,18 @@
       <div><label for="prev1_company_from">From (MM/YYYY)</label><input id="prev1_company_from" name="prev1_company_from" type="month"></div>
       <div><label for="prev1_company_to">To (MM/YYYY)</label><input id="prev1_company_to" name="prev1_company_to" type="month"></div>
       <div><label for="prev1_company_ctc">CTC there (INR/yr)</label><input id="prev1_company_ctc" name="prev1_company_ctc" type="number"></div>
+    </div>
+    <div class="row">
+      <div>
+        <span class="lbl">Start Date</span>
+        <select id="prev1_start_month" name="prev1_start_month"><option value="">Month...</option><option>January</option><option>February</option><option>March</option><option>April</option><option>May</option><option>June</option><option>July</option><option>August</option><option>September</option><option>October</option><option>November</option><option>December</option></select>
+        <select id="prev1_start_year" name="prev1_start_year"><option value="">Year...</option><option>2026</option><option>2025</option><option>2024</option><option>2023</option><option>2022</option><option>2021</option><option>2020</option><option>2019</option><option>2018</option><option>2017</option><option>2016</option><option>2015</option><option>2014</option><option>2013</option><option>2012</option><option>2011</option><option>2010</option><option>2009</option><option>2008</option><option>2007</option><option>2006</option><option>2005</option><option>2004</option><option>2003</option><option>2002</option><option>2001</option><option>2000</option></select>
+      </div>
+      <div>
+        <span class="lbl">End Date</span>
+        <select id="prev1_end_month" name="prev1_end_month"><option value="">Month...</option><option>January</option><option>February</option><option>March</option><option>April</option><option>May</option><option>June</option><option>July</option><option>August</option><option>September</option><option>October</option><option>November</option><option>December</option></select>
+        <select id="prev1_end_year" name="prev1_end_year"><option value="">Year...</option><option>2026</option><option>2025</option><option>2024</option><option>2023</option><option>2022</option><option>2021</option><option>2020</option><option>2019</option><option>2018</option><option>2017</option><option>2016</option><option>2015</option><option>2014</option><option>2013</option><option>2012</option><option>2011</option><option>2010</option><option>2009</option><option>2008</option><option>2007</option><option>2006</option><option>2005</option><option>2004</option><option>2003</option><option>2002</option><option>2001</option><option>2000</option></select>
+      </div>
     </div>
     <div class="row">
       <div><label for="prev1_company_type">Employment Type</label>
