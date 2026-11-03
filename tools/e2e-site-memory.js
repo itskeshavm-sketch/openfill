@@ -277,7 +277,7 @@ const settings = {
     const promptText = await evaluate(`(document.querySelector('#openfill-panel-root .of-memory-text') || {}).textContent || ""`);
     check("prompt names the corrected field", /First Name/.test(promptText), promptText);
     const rememberLabel = await evaluate(`(document.querySelector('#openfill-panel-root .of-remember') || {}).textContent || ""`);
-    eq("remember action uses the requested wording", rememberLabel, "Remember this for this site");
+    eq("remember action uses the requested wording", rememberLabel, "Remember");
 
     await remember();
     await waitEval(`/1 saved correction/.test((document.querySelector('#openfill-panel-root .of-site-count') || {}).textContent || "")`, 5000, "saved count");
@@ -395,6 +395,11 @@ const settings = {
     const gpaPrompt = await evaluate(`(document.querySelector('#openfill-panel-root .of-memory-text') || {}).textContent || ""`);
     check("editing a recognised-but-blank field offers to remember it", /GPA/.test(gpaPrompt), gpaPrompt);
     check("GPA prompt offers to add it to the profile", /profile/.test(gpaPrompt), gpaPrompt);
+    eq(
+      "profile-gap prompt button says it adds to the profile",
+      await evaluate(`(document.querySelector('#openfill-panel-root .of-remember') || {}).textContent || ""`),
+      "Remember & add to profile"
+    );
     await remember();
     await waitEval(`/1 saved correction/.test((document.querySelector('#openfill-panel-root .of-site-count') || {}).textContent || "")`, 5000, "GPA saved count");
     const gpaNotice = await evaluate(`(document.querySelector('#openfill-panel-root .of-memory-note') || {}).textContent || ""`);

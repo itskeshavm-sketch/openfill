@@ -270,7 +270,7 @@
         <div class="of-memory" aria-live="polite">
           <div class="of-memory-text"></div>
           <div class="of-memory-actions">
-            <button class="of-remember" type="button">Remember this for this site</button>
+            <button class="of-remember" type="button">Remember</button>
             <button class="of-memory-dismiss" type="button" title="Not now">×</button>
           </div>
         </div>
@@ -348,8 +348,14 @@
     } catch {}
     if (btn) {
       btn.disabled = false;
-      btn.textContent = "Remember this for this site";
+      btn.textContent = memoryButtonLabel();
     }
+  }
+
+  // The button says what Remember will actually do: a profile gap changes the
+  // action from a site-only mapping to a profile update as well.
+  function memoryButtonLabel() {
+    return memoryGapLabels.length ? "Remember & add to profile" : "Remember";
   }
 
   function onDismissClick() {
@@ -434,6 +440,8 @@
       return;
     }
     bar.classList.add("show");
+    const btn = root.querySelector(".of-remember");
+    if (btn) btn.textContent = memoryButtonLabel();
     const addsToProfile = memoryGapLabels.length > 0;
     if (memoryPrompt.length === 1) {
       text.innerHTML =
