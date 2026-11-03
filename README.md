@@ -102,6 +102,7 @@ node tools/test-site-memory.js    # per-host field keys, merge/forget, option re
 node tools/sim-mapping.js         # live mapping: A skip, B blank profile, C offline
 node tools/e2e-options.js         # real Chromium: provider switch, file import, save
 node tools/e2e-form.js            # real Chromium: 145 checks across the full sandbox form
+node tools/e2e-form-hard.js       # real Chromium: 143 checks on the hard-mode layout
 node tools/e2e-site-memory.js     # real Chromium: jump-to-field, remember -> reuse -> forget
 node tools/e2e-assistant.js       # real Chromium + fake provider: chat auto-apply
 ```
@@ -112,10 +113,20 @@ supported control type, profile category, repeated employer/education block,
 work-authorization and EEO rule, saved answer, AI-only textarea, and the edge
 cases OpenFill must leave alone. `tools/e2e-form.js` seeds a full profile to
 verify the deterministic pass; the AI-only textareas are documented for a
-separate manual **✨ Fill with AI answers** pass. `tools/e2e-site-memory.js`
-uses trusted CDP keyboard input to edit filled fields, then proves the
-correction is stored per hostname, reused after reload, gated by category, and
-removed by **Forget this site's mappings**.
+separate manual **✨ Fill with AI answers** pass.
+
+`tools/test-form-hard.html` is the hard-mode variant at
+`http://localhost:8788/hard`: the same questions, but the sections and repeated
+employer/education blocks are deliberately out of order, the address block sits
+in a sidebar, and labels use wrapping `<label>`, `aria-label`,
+`aria-labelledby`, preceding text and table cells instead of one consistent
+pattern. `tools/e2e-form-hard.js` seeds the same profile and verifies all 143
+checks against that layout, including Previous Employer 3 → Dyson, Employer 2 →
+Welspun, Previous Employer 1 → McCain, and Previous Employer 4 staying blank.
+
+`tools/e2e-site-memory.js` uses trusted CDP keyboard input to edit filled
+fields, then proves the correction is stored per hostname, reused after reload,
+gated by category, and removed by **Forget this site's mappings**.
 
 `tools/e2e-options.js` uses Playwright's Chromium if present (branded Chrome 137+
 ignores `--load-extension`); set `CHROME=/path/to/chrome` to override.
@@ -162,6 +173,9 @@ extension/
   icons/               — generated (tools/gen-icons.js)
 tools/
   gen-icons.js         — regenerates icons (no binary assets in git)
+  test-form.html       — standard localhost sandbox (v4)
+  test-form-hard.html  — hard-mode sandbox (v5): same questions, new layout
+  serve-test.js        — serves / and /hard on http://localhost:8788
 docs/
   ANALYSIS.md          — behavioral spec distilled from the analyzed product
   MODELS.md            — provider/model testing log

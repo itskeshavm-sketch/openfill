@@ -1,0 +1,1284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acme Retail Careers — Application (hard-mode sandbox)</title>
+<style>
+  :root {
+    --ink:#172033; --muted:#6f6a61; --paper:#f5f1e8; --card:#fffdf8;
+    --line:#ded6c8; --navy:#17233f; --navy-2:#22345b; --coral:#d95f43;
+    --coral-2:#b94a31; --teal:#20756b; --amber:#a86412; --soft:#ece5d8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin:0; color:var(--ink); background:
+      radial-gradient(900px 380px at 85% -80px, #efe4cf 0, transparent 70%),
+      var(--paper);
+    font:14px/1.55 "Segoe UI", Roboto, -apple-system, sans-serif;
+  }
+  a { color:var(--teal); }
+  .topbar {
+    background:var(--navy); color:#fff; position:sticky; top:0; z-index:4;
+    border-bottom:3px solid var(--coral);
+  }
+  .topbar .wrap { display:flex; align-items:center; justify-content:space-between; gap:18px; height:64px; }
+  .brand { display:flex; align-items:center; gap:11px; font-weight:700; letter-spacing:.02em; }
+  .mark {
+    width:34px; height:34px; border-radius:10px; display:grid; place-items:center;
+    background:linear-gradient(145deg, var(--coral), #f0a15f); color:#fff;
+    font:800 17px/1 Georgia, serif; box-shadow:0 4px 12px rgba(0,0,0,.22);
+  }
+  .brand small { display:block; font-size:10.5px; font-weight:600; color:#c8d2e8; letter-spacing:.16em; text-transform:uppercase; }
+  .topbar nav { display:flex; gap:18px; font-size:12.5px; color:#c8d2e8; }
+  .topbar nav a { color:inherit; text-decoration:none; }
+  .topbar nav a:hover { color:#fff; }
+  .wrap { max-width:1180px; margin:0 auto; padding:0 22px; }
+  .hero { padding:34px 0 20px; display:flex; justify-content:space-between; gap:26px; align-items:flex-end; }
+  .eyebrow { font-size:11px; font-weight:800; letter-spacing:.18em; text-transform:uppercase; color:var(--coral-2); margin-bottom:8px; }
+  h1 { font:700 34px/1.1 Georgia, "Times New Roman", serif; margin:0 0 10px; letter-spacing:-.02em; }
+  .lede { margin:0; max-width:680px; color:#514b43; font-size:14.5px; }
+  .stamp {
+    flex:none; border:1px solid var(--line); background:#fffaf0; border-radius:14px;
+    padding:12px 15px; font-size:11.5px; color:var(--muted); max-width:230px;
+    box-shadow:0 3px 0 #e7dfd1;
+  }
+  .stamp b { display:block; color:var(--ink); font-size:12px; margin-bottom:3px; }
+  .notice {
+    background:#fff4dd; border:1px solid #e8c98f; color:#71440c; border-radius:12px;
+    padding:10px 14px; font-size:12.5px; margin-bottom:16px;
+  }
+  .howto {
+    background:#eef6f3; border:1px solid #b9d9d2; color:#1d5a52; border-radius:12px;
+    padding:10px 14px; font-size:12.5px; margin-bottom:20px;
+  }
+  .workspace { display:grid; grid-template-columns:352px minmax(0,1fr); gap:24px; align-items:start; padding-bottom:20px; }
+  .rail { display:grid; gap:16px; }
+  .main { display:grid; gap:18px; }
+  .card {
+    background:var(--card); border:1px solid var(--line); border-radius:16px;
+    padding:20px 20px 16px; box-shadow:0 1px 0 #fff inset, 0 7px 18px rgba(62,48,26,.045);
+  }
+  .card > h2 {
+    font:700 19px/1.2 Georgia, "Times New Roman", serif; margin:0 0 3px;
+    display:flex; align-items:center; gap:9px; flex-wrap:wrap;
+  }
+  .card > h2 .num {
+    font:800 10.5px/1 "Segoe UI", sans-serif; letter-spacing:.08em; color:#fff;
+    background:var(--navy-2); border-radius:6px; padding:5px 7px;
+  }
+  .sub { color:var(--muted); font-size:12px; margin:0 0 15px; }
+  .rail .card { padding:18px 18px 14px; }
+  .rail .card > h2 { font-size:17px; }
+  .progress { list-style:none; margin:0; padding:0; display:grid; gap:7px; font-size:12px; }
+  .progress a { display:flex; gap:9px; align-items:center; text-decoration:none; color:#4c463d; }
+  .progress span {
+    width:20px; height:20px; border-radius:50%; display:grid; place-items:center;
+    background:var(--soft); color:#6b6255; font-size:10px; font-weight:800; flex:none;
+  }
+  .progress a:hover span { background:var(--coral); color:#fff; }
+  .field { display:grid; gap:5px; margin-bottom:13px; min-width:0; }
+  .field:last-child { margin-bottom:0; }
+  .lbl, .field > label, .wrap-label {
+    font-size:10.5px; line-height:1.3; font-weight:800; letter-spacing:.075em;
+    text-transform:uppercase; color:#746b5d;
+  }
+  .field > label, .wrap-label { display:grid; gap:5px; }
+  .wrap-label input { margin-top:1px; }
+  .hint { color:#8a8174; font-size:10.5px; font-weight:500; letter-spacing:0; text-transform:none; }
+  input:not([type=radio]):not([type=checkbox]):not([type=color]):not([type=range]):not([type=file]),
+  select, textarea {
+    width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:9px;
+    background:#fff; color:var(--ink); font:13.5px/1.35 inherit;
+    box-shadow:0 1px 0 rgba(255,255,255,.8) inset;
+  }
+  textarea { resize:vertical; }
+  select { appearance:auto; }
+  input:focus, select:focus, textarea:focus { outline:2px solid #8fc9bd; outline-offset:0; border-color:var(--teal); }
+  input[type=file] { width:100%; font-size:12.5px; }
+  input[type=color] { width:62px; height:38px; padding:3px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  input[type=range] { width:100%; accent-color:var(--coral); }
+  .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:0 12px; }
+  .grid-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:0 12px; }
+  .inline-options { display:grid; gap:7px; margin:6px 0 14px; }
+  .inline-options label {
+    display:flex; align-items:flex-start; gap:8px; font-size:12.5px; font-weight:500;
+    color:#3e3a33; letter-spacing:0; text-transform:none; cursor:pointer;
+  }
+  .inline-options input { margin-top:2px; accent-color:var(--coral); flex:none; }
+  .checkline { display:flex; align-items:center; gap:8px; font-size:12.5px; color:#3e3a33; margin:8px 0 2px; }
+  .checkline input { accent-color:var(--coral); }
+  .badge {
+    display:inline-block; font-size:9px; font-weight:800; letter-spacing:.08em; text-transform:uppercase;
+    border-radius:999px; padding:2px 7px; vertical-align:2px;
+  }
+  .badge.profile { background:#d9f0e9; color:#145c50; }
+  .badge.history { background:#dbe7f7; color:#234f8c; }
+  .badge.blank { background:#ece7dc; color:#6a6254; }
+  .badge.ai { background:#eee1f7; color:#5c2d7a; }
+  .block { border:1px dashed #d4c9b8; border-radius:13px; padding:14px 14px 6px; margin:14px 0; background:#fffcf6; }
+  .block:first-of-type { margin-top:8px; }
+  fieldset.block { border:1px dashed #d4c9b8; }
+  .block legend, .block-title {
+    font:700 13px/1.2 "Segoe UI", sans-serif; color:var(--navy);
+    padding:0 7px; margin:0 0 8px;
+  }
+  .block-title { display:flex; align-items:center; gap:8px; padding:0; margin:16px 0 8px; }
+  .block-title .tag { font-size:10px; font-weight:600; color:var(--muted); background:var(--soft); border-radius:999px; padding:2px 7px; }
+  .edu-table { width:100%; border-collapse:collapse; }
+  .edu-table th {
+    width:36%; text-align:left; vertical-align:middle; padding:0 10px 12px 0;
+    font-size:10.5px; line-height:1.3; font-weight:800; letter-spacing:.075em;
+    text-transform:uppercase; color:#746b5d;
+  }
+  .edu-table td { padding:0 0 12px; vertical-align:middle; }
+  .sidenote { font-size:11.5px; color:#7b7264; background:#f7f2e7; border-left:3px solid #d8cbb7; padding:8px 10px; border-radius:0 8px 8px 0; margin:0 0 14px; }
+  .q-title { font-size:13px; font-weight:700; color:var(--navy); margin:0 0 2px; }
+  .q-title .badge { margin-left:5px; }
+  .actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:6px 0 40px; }
+  button {
+    border:0; border-radius:10px; padding:11px 18px; font:700 13px/1 "Segoe UI", sans-serif;
+    background:var(--coral); color:#fff; cursor:pointer; box-shadow:0 3px 0 var(--coral-2);
+  }
+  button:hover { background:#c95238; }
+  button.ghost { background:#e9e1d3; color:#3f392f; box-shadow:0 3px 0 #d5c9b5; }
+  button.ghost:hover { background:#ded3c1; }
+  .foot { border-top:1px solid var(--line); padding:14px 0 28px; color:#8a8174; font-size:11.5px; display:flex; justify-content:space-between; gap:18px; flex-wrap:wrap; }
+  .edge-grid { display:grid; grid-template-columns:1fr 1fr; gap:0 14px; }
+  .combo-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; align-items:start; }
+  .listbox {
+    border:1px dashed #cfc4b2; border-radius:9px; padding:8px 10px; font-size:11.5px;
+    color:#7b7264; background:#faf6ed; display:grid; gap:3px;
+  }
+  .listbox b { color:#5d5548; font-size:10.5px; text-transform:uppercase; letter-spacing:.08em; }
+  .editor {
+    min-height:42px; border:1px solid var(--line); border-radius:9px; padding:9px 11px;
+    background:#fff; font-size:13px; color:var(--ink);
+  }
+  .off { position:absolute; left:-9999px; }
+  .profile-table { width:100%; border-collapse:collapse; font-size:11.5px; margin-top:6px; }
+  .profile-table th, .profile-table td { text-align:left; padding:4px 7px; border-bottom:1px solid #e9e1d3; vertical-align:top; }
+  .profile-table th { color:var(--muted); font-weight:700; width:36%; }
+  details.notes { background:#fffaf0; border:1px solid var(--line); border-radius:12px; padding:9px 13px; margin-bottom:18px; font-size:12px; }
+  details.notes summary { cursor:pointer; font-weight:700; color:#4d463b; }
+  @media (max-width: 980px) {
+    .workspace { grid-template-columns:1fr; }
+    .hero { align-items:flex-start; flex-direction:column; }
+    .stamp { max-width:none; }
+    .grid-3 { grid-template-columns:1fr; }
+  }
+  @media (max-width: 620px) {
+    .grid-2, .edge-grid, .combo-row { grid-template-columns:1fr; }
+    .topbar nav { display:none; }
+    h1 { font-size:27px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <div class="brand">
+      <span class="mark">A</span>
+      <span>Acme Retail<small>Careers portal</small></span>
+    </div>
+    <nav>
+      <a href="#current">Role</a>
+      <a href="#previous">Experience</a>
+      <a href="#education-history">Education</a>
+      <a href="#authorization">Eligibility</a>
+      <a href="#documents">Finish</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <section class="hero">
+    <div>
+      <div class="eyebrow">Hard-mode application sandbox</div>
+      <h1>Supply Chain Leadership Application</h1>
+      <p class="lede">
+        This fictional Acme Retail portal asks the same questions as the standard sandbox, but the
+        sections are shuffled, the repeated employer and education blocks are out of order, and the
+        labels use several different markup patterns. Nothing here is submitted anywhere.
+      </p>
+    </div>
+    <div class="stamp">
+      <b>Test form v5 · hard mode</b>
+      Same profile facts, new layout. Fill, inspect the report, then clear and try again.
+    </div>
+  </section>
+
+  <div class="notice">
+    <b>Fictional employer.</b> Acme Retail is not real. The Apply button is blocked on purpose; never
+    enter real application data here.
+  </div>
+  <div class="howto">
+    <b>How to use:</b> click <b>⚡ Fill fields</b> for the deterministic pass. AI-only textareas stay
+    blank until you use <b>✨ Fill with AI answers</b>. The block order below is deliberately mixed:
+    Previous Employer 3 is first, Employer 2 is second, Previous Employer 1 is third, and Previous
+    Employer 4 has no stored history row.
+  </div>
+
+  <details class="notes">
+    <summary>Profile values this page expects</summary>
+    <table class="profile-table">
+      <tr><th>Name</th><td>Sample Tester · preferred <b>Sam</b></td></tr>
+      <tr><th>Email / phone</th><td>sample.tester@example.com · 5550212345 · country code <b>+971</b></td></tr>
+      <tr><th>Birthday</th><td>06/15/1980 (MM/DD/YYYY)</td></tr>
+      <tr><th>Address</th><td>12 Golf Course Road · Tower B, Apt 504 · Sample Nagar · Haryana · 122002 · India</td></tr>
+      <tr><th>Links</th><td>linkedin.com/in/sample-tester · github.com/sample-tester · portfolio · website</td></tr>
+      <tr><th>Education summary</th><td>Sample Institute Mumbai · M.S. · Industrial Engineering/Operations · 2003 · May · 3.8/4.0</td></tr>
+      <tr><th>Education history</th><td>Sample Institute (2000–2003, GPA 3.8/4.0) · Sample University (1994–1998, no GPA)</td></tr>
+      <tr><th>Current role</th><td>Global PE &amp; VC-Backed Consumer and F&amp;B Enterprise · Director – Supply Chain Management / CSCO · Dec 2025</td></tr>
+      <tr><th>Work history</th><td>McCain Foods · Welspun · Dyson</td></tr>
+      <tr><th>Work countries</th><td><b>India, United States</b></td></tr>
+      <tr><th>Saved answers</th><td>over the age of 18 = Yes · why do you want to join acme retail · cover letter</td></tr>
+      <tr><th>EEO</th><td>gender / ethnicity / pronouns blank; veteran and disability answer <b>No</b>, never “Prefer not to say”</td></tr>
+    </table>
+  </details>
+
+  <form id="acme-application" onsubmit="event.preventDefault(); alert('Nothing was sent. This is a local test form.')">
+    <div class="workspace">
+
+      <aside class="rail">
+        <div class="card">
+          <h2>Application map</h2>
+          <p class="sub">Jump to a section. The form is intentionally not in the usual order.</p>
+          <ol class="progress">
+            <li><a href="#candidate"><span>01</span> Candidate details</a></li>
+            <li><a href="#where"><span>02</span> Where you live</a></li>
+            <li><a href="#links"><span>03</span> Links</a></li>
+            <li><a href="#current"><span>04</span> Current employment</a></li>
+            <li><a href="#education-summary"><span>05</span> Education summary</a></li>
+            <li><a href="#previous"><span>06</span> Previous employers</a></li>
+            <li><a href="#education-history"><span>07</span> Education history</a></li>
+            <li><a href="#authorization"><span>08</span> Work authorization</a></li>
+            <li><a href="#eeo"><span>09</span> Demographic</a></li>
+            <li><a href="#logistics"><span>10</span> Logistics</a></li>
+            <li><a href="#documents"><span>11</span> Documents</a></li>
+            <li><a href="#edge"><span>12</span> Edge cases</a></li>
+          </ol>
+        </div>
+
+        <section class="card" id="candidate">
+          <h2><span class="num">01</span> Candidate details</h2>
+          <p class="sub">Some labels wrap the input; others use only an accessible name.</p>
+
+          <label class="wrap-label">Last Name*
+            <input id="v5_last" name="surname" autocomplete="family-name" required>
+          </label>
+          <div style="height:12px"></div>
+          <label class="wrap-label">First Name*
+            <input id="v5_first" name="given_name" autocomplete="given-name" required>
+          </label>
+          <div style="height:12px"></div>
+          <label class="wrap-label">Preferred Name
+            <input id="v5_preferred" name="nickname">
+          </label>
+          <div style="height:12px"></div>
+          <div class="field">
+            <span class="lbl" id="lbl_full">Full Legal Name</span>
+            <input id="v5_full" name="legal_name" aria-labelledby="lbl_full">
+          </div>
+
+          <div class="field">
+            <label for="v5_email">Email Address*</label>
+            <input id="v5_email" name="contact_email" type="email" autocomplete="email" required>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="v5_code">Country Code*</label>
+              <select id="v5_code" name="dial_code" required>
+                <option value="">Select…</option>
+                <option value="+1">+1 (US/Canada)</option>
+                <option value="+44">+44 (UK)</option>
+                <option value="+61">+61 (Australia)</option>
+                <option value="+91">+91 (India)</option>
+                <option value="+971">+971 (UAE)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="v5_phone">Phone Number (include country code)*</label>
+              <input id="v5_phone" name="contact_number" type="tel" placeholder="+91 00000 00000" required>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="lbl" id="lbl_mobile">Mobile Number</span>
+            <input id="v5_mobile" name="alt_phone" type="tel" aria-labelledby="lbl_mobile">
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="v5_dob">Date of Birth*</label>
+              <input id="v5_dob" name="birth_date" type="date">
+            </div>
+            <div class="field">
+              <label for="v5_city">Current City / Base Location*</label>
+              <input id="v5_city" name="base_city">
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="v5_nationality">Nationality</label>
+            <select id="v5_nationality" name="citizenship">
+              <option value="">Select…</option>
+              <option>India</option>
+              <option>United States</option>
+              <option>United Arab Emirates</option>
+              <option>Singapore</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <span class="lbl">LinkedIn Headline (not in profile) <span class="badge blank">blank</span></span>
+            <input id="v5_headline" name="linkedin_headline">
+          </div>
+        </section>
+
+        <section class="card" id="where">
+          <h2><span class="num">02</span> Where you live</h2>
+          <p class="sub">Address fields are split across the rail instead of sitting in their own top section.</p>
+
+          <div class="field">
+            <span class="lbl" id="lbl_addr2">Address Line 2</span>
+            <input id="v5_addr2" name="addr_two" aria-labelledby="lbl_addr2">
+          </div>
+
+          <div class="field">
+            <span class="lbl" id="lbl_street">Street Address</span>
+            <input id="v5_street" name="addr_one" aria-labelledby="lbl_street">
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="v5_zip">Postal Code</label>
+              <input id="v5_zip" name="postal">
+            </div>
+            <div class="field">
+              <label for="v5_city_addr">City</label>
+              <input id="v5_city_addr" name="town">
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="v5_state_text">State / Province</label>
+            <input id="v5_state_text" name="province">
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="v5_state_select">State</label>
+              <select id="v5_state_select" name="region">
+                <option value="">Select…</option>
+                <option>Haryana</option>
+                <option>Delhi</option>
+                <option>Maharashtra</option>
+                <option>Karnataka</option>
+                <option>California</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="v5_country">Country / Region*</label>
+              <select id="v5_country" name="nation" required>
+                <option value="">Select…</option>
+                <option value="IN">India</option>
+                <option value="US">United States of America</option>
+                <option value="AE">United Arab Emirates</option>
+                <option value="SG">Singapore</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="lbl">Address Line 3 <span class="badge blank">blank</span></span>
+            <input id="v5_addr3" name="addr_three">
+          </div>
+        </section>
+
+        <section class="card" id="links">
+          <h2><span class="num">03</span> Links</h2>
+          <p class="sub">One field is labelled by the text that comes before it; another by its name attribute.</p>
+
+          <div class="field">
+            <span class="lbl">Website</span>
+            <input id="v5_website" name="personal_site" type="url">
+          </div>
+
+          <div class="field">
+            <label for="v5_portfolio">Portfolio URL</label>
+            <input id="v5_portfolio" name="work_samples" type="url">
+          </div>
+
+          <div class="field">
+            <input id="v5_github" name="code_repo" type="url" aria-label="GitHub URL">
+          </div>
+
+          <div class="field">
+            <label class="wrap-label">LinkedIn Profile*
+              <input id="v5_linkedin" name="linkedin_profile" type="url">
+            </label>
+          </div>
+
+          <div class="field">
+            <span class="lbl">Twitter / X <span class="badge blank">blank</span></span>
+            <input id="v5_twitter" name="twitter">
+          </div>
+        </section>
+      </aside>
+
+      <div class="main">
+
+        <section class="card" id="current">
+          <h2><span class="num">04</span> Current employment</h2>
+          <p class="sub">The current-role block now comes before education and the previous-employer history.</p>
+
+          <div class="field">
+            <label for="v5_skills">Skills (comma separated)*</label>
+            <input id="v5_skills" name="competencies">
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="v5_years">Total Years of Experience*</label>
+              <input id="v5_years" name="experience_years" type="number">
+            </div>
+            <div class="field">
+              <label for="v5_since">Working here since (MM/YYYY)</label>
+              <input id="v5_since" name="employed_since" type="month">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="v5_title">Current Title*</label>
+              <input id="v5_title" name="present_title" required>
+            </div>
+            <div class="field">
+              <label for="v5_employer">Current Company*</label>
+              <input id="v5_employer" name="present_company" required>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="lbl">Current Work Location <span class="badge blank">blank</span></span>
+            <input id="v5_work_loc" name="present_location">
+          </div>
+
+          <p class="q-title" style="margin-top:6px">Compensation &amp; availability <span class="badge blank">blank</span></p>
+          <div class="grid-3">
+            <div class="field">
+              <label for="v5_notice">Notice Period*</label>
+              <select id="v5_notice" name="availability" required>
+                <option value="">Select…</option>
+                <option>Immediate</option>
+                <option>15 days</option>
+                <option>30 days</option>
+                <option>60 days</option>
+                <option>90 days</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="v5_expected_ctc">Expected CTC (INR per annum)*</label>
+              <input id="v5_expected_ctc" name="target_comp" type="number">
+            </div>
+            <div class="field">
+              <label for="v5_current_ctc">Current CTC (INR per annum)</label>
+              <input id="v5_current_ctc" name="present_comp" type="number">
+            </div>
+          </div>
+
+          <label class="checkline">
+            <input type="checkbox" id="v5_employed" name="still_employed">
+            I am currently employed <span class="badge blank">blank</span>
+          </label>
+        </section>
+
+        <section class="card" id="education-summary">
+          <h2><span class="num">05</span> Education summary</h2>
+          <p class="sub">School and degree are laid out in a table; the other labels use different techniques.</p>
+
+          <table class="edu-table">
+            <tr>
+              <th>School / University*</th>
+              <td><input id="v5_school" name="institution" required></td>
+            </tr>
+            <tr>
+              <th>Highest Degree</th>
+              <td>
+                <select id="v5_degree" name="degree_level" aria-label="Highest Degree">
+                  <option value="">Select…</option>
+                  <option>Bachelor's Degree</option>
+                  <option>Master's Degree</option>
+                  <option>PhD</option>
+                  <option>Diploma</option>
+                </select>
+              </td>
+            </tr>
+            <tr>
+              <th>Major / Field of Study</th>
+              <td>
+                <span class="lbl" id="lbl_major" style="display:none">Major / Field of Study</span>
+                <input id="v5_major" name="discipline" aria-labelledby="lbl_major">
+              </td>
+            </tr>
+          </table>
+
+          <div class="grid-3">
+            <div class="field">
+              <label for="v5_grad_year">Graduation Year</label>
+              <input id="v5_grad_year" name="passing_year">
+            </div>
+            <div class="field">
+              <span class="lbl" id="lbl_grad_month">Graduation Month</span>
+              <input id="v5_grad_month" name="convocation_month" aria-labelledby="lbl_grad_month">
+            </div>
+            <div class="field">
+              <label class="wrap-label">GPA
+                <input id="v5_gpa" name="grade_point">
+              </label>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="lbl">Education Board / Affiliation <span class="badge blank">blank</span></span>
+            <input id="v5_board" name="affiliation">
+          </div>
+        </section>
+
+        <section class="card" id="previous">
+          <h2><span class="num">06</span> Previous employers</h2>
+          <p class="sub">
+            Blocks are deliberately out of order. Each numbered heading pulls its own history row:
+            <b>3</b>, <b>2</b>, <b>1</b>, then <b>4</b> (no row). CTC, manager, location, employment
+            type and reason for leaving are never invented.
+          </p>
+
+          <fieldset class="block">
+            <legend>Previous Employer 3 <span class="badge history">history</span></legend>
+            <div class="field">
+              <label for="v5_p3_summary">What did you do there? (roles &amp; responsibilities)</label>
+              <textarea id="v5_p3_summary" name="v5_p3_summary" rows="3"></textarea>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="v5_p3_company">Company Name</label>
+                <input id="v5_p3_company" name="v5_p3_company">
+              </div>
+              <div class="field">
+                <label for="v5_p3_title">Designation / Title Held</label>
+                <input id="v5_p3_title" name="v5_p3_title">
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="v5_p3_from">From (MM/YYYY)</label>
+                <input id="v5_p3_from" name="v5_p3_from" type="month">
+              </div>
+              <div class="field">
+                <label for="v5_p3_to">To (MM/YYYY)</label>
+                <input id="v5_p3_to" name="v5_p3_to" type="month">
+              </div>
+            </div>
+            <div class="grid-3">
+              <div class="field">
+                <label for="v5_p3_ctc">CTC there (INR/yr)</label>
+                <input id="v5_p3_ctc" name="v5_p3_ctc" type="number">
+              </div>
+              <div class="field">
+                <label for="v5_p3_type">Employment Type</label>
+                <select id="v5_p3_type" name="v5_p3_type">
+                  <option value="">Select…</option>
+                  <option>Full-time</option>
+                  <option>Contract</option>
+                  <option>Part-time</option>
+                  <option>Internship</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="v5_p3_manager">Reporting Manager Name</label>
+                <input id="v5_p3_manager" name="v5_p3_manager">
+              </div>
+            </div>
+            <div class="field">
+              <span class="lbl">Work Location</span>
+              <input id="v5_p3_location" name="v5_p3_location">
+            </div>
+            <div class="field">
+              <label for="v5_p3_reason">Reason for Leaving</label>
+              <select id="v5_p3_reason" name="v5_p3_reason">
+                <option value="">Select…</option>
+                <option>Better opportunity</option>
+                <option>Relocation</option>
+                <option>Higher studies</option>
+                <option>Layoff / restructuring</option>
+                <option>Company closure</option>
+                <option>Other</option>
+              </select>
+            </div>
+          </fieldset>
+
+          <h4 class="block-title">Employer 2 <span class="badge history">history</span><span class="tag">before that</span></h4>
+          <div class="block">
+            <div class="grid-2">
+              <div class="field">
+                <label for="v5_p2_company">Company Name</label>
+                <input id="v5_p2_company" name="v5_p2_company">
+              </div>
+              <div class="field">
+                <label for="v5_p2_title">Designation / Title Held</label>
+                <input id="v5_p2_title" name="v5_p2_title">
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="v5_p2_from">From (MM/YYYY)</label>
+                <input id="v5_p2_from" name="v5_p2_from" type="month">
+              </div>
+              <div class="field">
+                <label for="v5_p2_to">To (MM/YYYY)</label>
+                <input id="v5_p2_to" name="v5_p2_to" type="month">
+              </div>
+            </div>
+            <div class="field">
+              <label for="v5_p2_summary">What did you do there? (roles &amp; responsibilities)</label>
+              <textarea id="v5_p2_summary" name="v5_p2_summary" rows="3"></textarea>
+            </div>
+            <div class="grid-3">
+              <div class="field">
+                <label for="v5_p2_ctc">CTC there (INR/yr)</label>
+                <input id="v5_p2_ctc" name="v5_p2_ctc" type="number">
+              </div>
+              <div class="field">
+                <label for="v5_p2_type">Employment Type</label>
+                <select id="v5_p2_type" name="v5_p2_type">
+                  <option value="">Select…</option>
+                  <option>Full-time</option>
+                  <option>Contract</option>
+                  <option>Part-time</option>
+                  <option>Internship</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="v5_p2_manager">Reporting Manager Name</label>
+                <input id="v5_p2_manager" name="v5_p2_manager">
+              </div>
+            </div>
+            <div class="field">
+              <span class="lbl">Work Location</span>
+              <input id="v5_p2_location" name="v5_p2_location">
+            </div>
+            <div class="field">
+              <label for="v5_p2_reason">Reason for Leaving</label>
+              <select id="v5_p2_reason" name="v5_p2_reason">
+                <option value="">Select…</option>
+                <option>Better opportunity</option>
+                <option>Relocation</option>
+                <option>Higher studies</option>
+                <option>Layoff / restructuring</option>
+                <option>Company closure</option>
+                <option>Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="block-title" role="heading" aria-level="3">Previous Employer 1 <span class="badge history">history</span><span class="tag">most recent previous</span></div>
+          <div class="block">
+            <div class="field">
+              <label for="v5_p1_summary">What did you do there? (roles &amp; responsibilities)</label>
+              <textarea id="v5_p1_summary" name="v5_p1_summary" rows="3"></textarea>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="v5_p1_company">Company Name</label>
+                <input id="v5_p1_company" name="v5_p1_company">
+              </div>
+              <div class="field">
+                <label for="v5_p1_title">Designation / Title Held</label>
+                <input id="v5_p1_title" name="v5_p1_title">
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="v5_p1_from">From (MM/YYYY)</label>
+                <input id="v5_p1_from" name="v5_p1_from" type="month">
+              </div>
+              <div class="field">
+                <label for="v5_p1_to">To (MM/YYYY)</label>
+                <input id="v5_p1_to" name="v5_p1_to" type="month">
+              </div>
+            </div>
+            <div class="grid-3">
+              <div class="field">
+                <label for="v5_p1_ctc">CTC there (INR/yr)</label>
+                <input id="v5_p1_ctc" name="v5_p1_ctc" type="number">
+              </div>
+              <div class="field">
+                <label for="v5_p1_type">Employment Type</label>
+                <select id="v5_p1_type" name="v5_p1_type">
+                  <option value="">Select…</option>
+                  <option>Full-time</option>
+                  <option>Contract</option>
+                  <option>Part-time</option>
+                  <option>Internship</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="v5_p1_manager">Reporting Manager Name</label>
+                <input id="v5_p1_manager" name="v5_p1_manager">
+              </div>
+            </div>
+            <div class="field">
+              <span class="lbl">Work Location</span>
+              <input id="v5_p1_location" name="v5_p1_location">
+            </div>
+            <div class="field">
+              <label for="v5_p1_reason">Reason for Leaving</label>
+              <select id="v5_p1_reason" name="v5_p1_reason">
+                <option value="">Select…</option>
+                <option>Better opportunity</option>
+                <option>Relocation</option>
+                <option>Higher studies</option>
+                <option>Layoff / restructuring</option>
+                <option>Company closure</option>
+                <option>Other</option>
+              </select>
+            </div>
+            <label class="checkline">
+              <input type="checkbox" id="v5_p1_current" name="v5_p1_current">
+              I currently work here <span class="badge blank">blank</span>
+            </label>
+          </div>
+
+          <p class="block-title"><strong>Previous Employer 4</strong> <span class="badge blank">no stored row</span><span class="tag">must stay blank</span></p>
+          <div class="block">
+            <div class="grid-2">
+              <div class="field">
+                <label for="v5_p4_company">Company Name</label>
+                <input id="v5_p4_company" name="v5_p4_company">
+              </div>
+              <div class="field">
+                <label for="v5_p4_title">Designation / Title Held</label>
+                <input id="v5_p4_title" name="v5_p4_title">
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="v5_p4_from">From (MM/YYYY)</label>
+                <input id="v5_p4_from" name="v5_p4_from" type="month">
+              </div>
+              <div class="field">
+                <label for="v5_p4_to">To (MM/YYYY)</label>
+                <input id="v5_p4_to" name="v5_p4_to" type="month">
+              </div>
+            </div>
+            <div class="field">
+              <label for="v5_p4_summary">What did you do there? (roles &amp; responsibilities)</label>
+              <textarea id="v5_p4_summary" name="v5_p4_summary" rows="2"></textarea>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-top:14px">
+            <div class="field">
+              <label for="v5_employer_count">Total employers worked at</label>
+              <select id="v5_employer_count" name="v5_employer_count">
+                <option value="">Select…</option>
+                <option>1–2</option>
+                <option>3–5</option>
+                <option>6 or more</option>
+              </select>
+              <span class="badge blank">blank</span>
+            </div>
+            <div class="field">
+              <label for="v5_history_overview">List all roles with company + dates</label>
+              <input id="v5_history_overview" name="v5_history_overview">
+              <span class="badge blank">blank</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" id="education-history">
+          <h2><span class="num">07</span> Education history</h2>
+          <p class="sub">
+            Education 2 comes first, Qualification 3 has no stored row, and Education 1 is last.
+            Each numbered heading still maps to its own row.
+          </p>
+
+          <h3 class="block-title">Education 2 <span class="badge history">history</span><span class="tag">graduation</span></h3>
+          <div class="block">
+            <div class="grid-3">
+              <div class="field">
+                <label for="v5_e2_gpa">GPA</label>
+                <input id="v5_e2_gpa" name="v5_e2_gpa">
+              </div>
+              <div class="field">
+                <label for="v5_e2_to">To Year</label>
+                <input id="v5_e2_to" name="v5_e2_to">
+              </div>
+              <div class="field">
+                <label for="v5_e2_from">From Year</label>
+                <input id="v5_e2_from" name="v5_e2_from">
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="v5_e2_major">Major / Field of Study</label>
+                <input id="v5_e2_major" name="v5_e2_major">
+              </div>
+              <div class="field">
+                <label for="v5_e2_degree">Degree</label>
+                <select id="v5_e2_degree" name="v5_e2_degree">
+                  <option value="">Select…</option>
+                  <option>Bachelor's Degree</option>
+                  <option>Master's Degree</option>
+                  <option>PhD</option>
+                  <option>Diploma</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="v5_e2_school">School / University</label>
+              <input id="v5_e2_school" name="v5_e2_school">
+            </div>
+          </div>
+
+          <div class="block-title" role="heading" aria-level="3">Qualification 3 <span class="badge blank">no stored row</span></div>
+          <div class="block">
+            <div class="field">
+              <label for="v5_e3_school">School / University</label>
+              <input id="v5_e3_school" name="v5_e3_school">
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="v5_e3_degree">Degree</label>
+                <select id="v5_e3_degree" name="v5_e3_degree">
+                  <option value="">Select…</option>
+                  <option>Bachelor's Degree</option>
+                  <option>Master's Degree</option>
+                  <option>PhD</option>
+                  <option>Diploma</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="v5_e3_major">Major / Field of Study</label>
+                <input id="v5_e3_major" name="v5_e3_major">
+              </div>
+            </div>
+          </div>
+
+          <fieldset class="block">
+            <legend>Education 1 <span class="badge history">history</span><span class="tag">post-graduation</span></legend>
+            <div class="grid-2">
+              <div class="field">
+                <label for="v5_e1_school">School / University</label>
+                <input id="v5_e1_school" name="v5_e1_school">
+              </div>
+              <div class="field">
+                <label for="v5_e1_degree">Degree</label>
+                <select id="v5_e1_degree" name="v5_e1_degree">
+                  <option value="">Select…</option>
+                  <option>Bachelor's Degree</option>
+                  <option>Master's Degree</option>
+                  <option>PhD</option>
+                  <option>Diploma</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid-3">
+              <div class="field">
+                <label for="v5_e1_major">Major / Field of Study</label>
+                <input id="v5_e1_major" name="v5_e1_major">
+              </div>
+              <div class="field">
+                <label for="v5_e1_from">From Year</label>
+                <input id="v5_e1_from" name="v5_e1_from">
+              </div>
+              <div class="field">
+                <label for="v5_e1_to">To Year</label>
+                <input id="v5_e1_to" name="v5_e1_to">
+              </div>
+            </div>
+            <div class="field">
+              <label for="v5_e1_gpa">GPA</label>
+              <input id="v5_e1_gpa" name="v5_e1_gpa">
+            </div>
+          </fieldset>
+        </section>
+
+        <section class="card" id="authorization">
+          <h2><span class="num">08</span> Work authorization</h2>
+          <p class="sub">
+            Work countries = India, United States. Authorized countries answer Yes / no sponsorship;
+            everywhere else answers No / sponsorship Yes. Questions with no country stay blank.
+          </p>
+
+          <fieldset class="block" style="border-style:solid;background:#fff">
+            <legend>Do you require sponsorship to work in <b>Singapore</b>?*</legend>
+            <div class="inline-options">
+              <label><input type="radio" name="v5_sponsor_sg" value="yes"> Yes, I would require sponsorship to work in Singapore</label>
+              <label><input type="radio" name="v5_sponsor_sg" value="no"> No, I am authorized to work in Singapore</label>
+            </div>
+          </fieldset>
+
+          <div class="field">
+            <label for="v5_auth_uk">Are you legally authorized to work in the United Kingdom?*</label>
+            <select id="v5_auth_uk" name="v5_auth_uk">
+              <option value="">Select…</option>
+              <option>Yes</option>
+              <option>No</option>
+            </select>
+          </div>
+
+          <fieldset class="block" style="border-style:solid;background:#fff">
+            <legend>Are you legally authorized to work in <b>India</b>?*</legend>
+            <div class="inline-options">
+              <label><input type="radio" name="v5_auth_india" value="yes"> Yes, I am legally authorized to work in India</label>
+              <label><input type="radio" name="v5_auth_india" value="no"> No, I would require visa sponsorship for India</label>
+            </div>
+          </fieldset>
+
+          <div class="field">
+            <span class="lbl" id="lbl_auth_au">Are you legally authorized to work in Australia?</span>
+            <select id="v5_auth_au" name="v5_auth_au" aria-labelledby="lbl_auth_au">
+              <option value="">Select…</option>
+              <option>Yes</option>
+              <option>No</option>
+            </select>
+          </div>
+
+          <fieldset class="block" style="border-style:solid;background:#fff">
+            <legend>Are you legally authorized to work in <b>Canada</b>?*</legend>
+            <div class="inline-options">
+              <label><input type="radio" name="v5_auth_canada" value="yes"> Yes, I am legally authorized to work in Canada</label>
+              <label><input type="radio" name="v5_auth_canada" value="no"> No, I would require visa sponsorship for Canada</label>
+            </div>
+          </fieldset>
+
+          <fieldset class="block" style="border-style:solid;background:#fff">
+            <legend>Will you now or in the future require sponsorship to work in the <b>United States</b>?*</legend>
+            <div class="inline-options">
+              <label><input type="radio" name="v5_sponsor_us" value="yes"> Yes, I require sponsorship to work in the United States</label>
+              <label><input type="radio" name="v5_sponsor_us" value="no"> No, I do not require sponsorship to work in the United States</label>
+            </div>
+          </fieldset>
+
+          <fieldset class="block" style="border-style:solid;background:#fff">
+            <legend>Are you legally authorized to work in the <b>United States</b>?*</legend>
+            <div class="inline-options">
+              <label><input type="radio" name="v5_auth_us" value="yes"> Yes, I am legally authorized to work in the United States</label>
+              <label><input type="radio" name="v5_auth_us" value="no"> No, I would require visa sponsorship for the United States</label>
+            </div>
+          </fieldset>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="v5_sponsor_generic">Do you require visa sponsorship?</label>
+              <select id="v5_sponsor_generic" name="v5_sponsor_generic">
+                <option value="">Select…</option>
+                <option>Yes</option>
+                <option>No</option>
+                <option>Prefer not to say</option>
+              </select>
+              <span class="badge blank">blank (no country)</span>
+            </div>
+            <div class="field">
+              <label for="v5_auth_generic">Are you legally authorized to work?</label>
+              <select id="v5_auth_generic" name="v5_auth_generic">
+                <option value="">Select…</option>
+                <option>Yes</option>
+                <option>No</option>
+              </select>
+              <span class="badge blank">blank (no country)</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" id="eeo">
+          <h2><span class="num">09</span> Demographic (voluntary)</h2>
+          <p class="sub">
+            Gender and ethnicity stay blank when the profile is blank. Veteran and disability answer
+            <b>No</b>, even when “Prefer not to say” is offered.
+          </p>
+
+          <div class="field">
+            <span class="lbl">Pronouns <span class="badge blank">blank</span></span>
+            <input id="v5_pronouns" name="pronouns">
+          </div>
+
+          <fieldset class="block" style="border-style:solid;background:#fff">
+            <legend>Gender identity (radio)</legend>
+            <div class="inline-options">
+              <label><input type="radio" name="v5_gender_radio" value="male"> Male</label>
+              <label><input type="radio" name="v5_gender_radio" value="female"> Female</label>
+              <label><input type="radio" name="v5_gender_radio" value="pnts"> Prefer not to say</label>
+            </div>
+          </fieldset>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="v5_disability_select">Disability status (dropdown)</label>
+              <select id="v5_disability_select" name="v5_disability_select">
+                <option value="">Select…</option>
+                <option>Yes</option>
+                <option>No</option>
+                <option>Prefer not to say</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="v5_veteran_select">Veteran status (dropdown)</label>
+              <select id="v5_veteran_select" name="v5_veteran_select">
+                <option value="">Select…</option>
+                <option>Yes</option>
+                <option>No</option>
+                <option>Prefer not to say</option>
+              </select>
+            </div>
+          </div>
+
+          <fieldset class="block" style="border-style:solid;background:#fff">
+            <legend>Do you have a <b>disability</b>? (radio)</legend>
+            <div class="inline-options">
+              <label><input type="radio" name="v5_disability" value="yes"> Yes, I have a disability</label>
+              <label><input type="radio" name="v5_disability" value="no"> No, I do not have a disability</label>
+              <label><input type="radio" name="v5_disability" value="pnts"> Prefer not to say</label>
+            </div>
+          </fieldset>
+
+          <fieldset class="block" style="border-style:solid;background:#fff">
+            <legend>Are you a <b>protected veteran</b>? (radio)</legend>
+            <div class="inline-options">
+              <label><input type="radio" name="v5_veteran" value="yes"> I am a protected veteran</label>
+              <label><input type="radio" name="v5_veteran" value="no"> I am not a protected veteran</label>
+              <label><input type="radio" name="v5_veteran" value="pnts"> Prefer not to say</label>
+            </div>
+          </fieldset>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="v5_ethnicity">Ethnicity</label>
+              <select id="v5_ethnicity" name="v5_ethnicity">
+                <option value="">Select…</option>
+                <option>Asian</option>
+                <option>Black or African American</option>
+                <option>Hispanic or Latino</option>
+                <option>White</option>
+                <option>Prefer not to say</option>
+              </select>
+              <span class="badge blank">blank</span>
+            </div>
+            <div class="field">
+              <label for="v5_gender">Gender</label>
+              <select id="v5_gender" name="v5_gender" aria-label="Gender">
+                <option value="">Select…</option>
+                <option>Male</option>
+                <option>Female</option>
+                <option>Non-binary</option>
+                <option>Prefer not to say</option>
+              </select>
+              <span class="badge blank">blank</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" id="logistics">
+          <h2><span class="num">10</span> Logistics, references &amp; consent</h2>
+          <p class="sub">Most of this section has no profile fact and must stay untouched.</p>
+
+          <div class="inline-options">
+            <label><input type="checkbox" id="v5_consent_terms" name="v5_consent_terms"> I agree to the terms and privacy policy <span class="badge blank">unchecked</span></label>
+            <label><input type="checkbox" id="v5_consent_truth" name="v5_consent_truth"> I confirm the information above is accurate <span class="badge blank">unchecked</span></label>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="v5_travel">Willing to travel 50%?</label>
+              <select id="v5_travel" name="v5_travel">
+                <option value="">Select…</option>
+                <option>Yes</option>
+                <option>No</option>
+              </select>
+              <span class="badge blank">blank</span>
+            </div>
+            <div class="field">
+              <label for="v5_over18">Are you over the age of 18?</label>
+              <select id="v5_over18" name="v5_over18">
+                <option value="">Select…</option>
+                <option>Yes</option>
+                <option>No</option>
+              </select>
+              <span class="badge profile">saved answer</span>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="v5_ref_name">Reference Full Name</label>
+              <input id="v5_ref_name" name="v5_ref_name">
+            </div>
+            <div class="field">
+              <label for="v5_ref_phone">Reference Phone</label>
+              <input id="v5_ref_phone" name="v5_ref_phone" type="tel">
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="v5_ref_email">Reference Email</label>
+              <input id="v5_ref_email" name="v5_ref_email" type="email">
+            </div>
+            <div class="field">
+              <label for="v5_ref_company">Reference Company</label>
+              <input id="v5_ref_company" name="v5_ref_company">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="v5_notice2">Notice Period (again)</label>
+              <select id="v5_notice2" name="v5_notice2">
+                <option value="">Select…</option>
+                <option>Immediate</option>
+                <option>30 days</option>
+                <option>60 days</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="v5_join">Earliest Start Date</label>
+              <input id="v5_join" name="v5_join" type="date">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="v5_hear">How did you hear about us?*</label>
+              <select id="v5_hear" name="v5_hear">
+                <option value="">Select…</option>
+                <option>LinkedIn</option>
+                <option>Job board</option>
+                <option>Referral</option>
+                <option>Company website</option>
+                <option>News</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="v5_relocate">Willing to relocate to Sample City?*</label>
+              <select id="v5_relocate" name="v5_relocate">
+                <option value="">Select…</option>
+                <option>Yes</option>
+                <option>No</option>
+                <option>Case by case</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" id="documents">
+          <h2><span class="num">11</span> Documents &amp; free response</h2>
+          <p class="sub">Saved answers fill the two long questions; the AI-only boxes stay blank on the normal pass.</p>
+
+          <div class="field">
+            <label for="v5_mccain">What did you do at McCain Foods?</label>
+            <textarea id="v5_mccain" name="v5_mccain" rows="3"></textarea>
+            <span class="badge ai">AI only</span>
+          </div>
+
+          <div class="field">
+            <label for="v5_extra">Anything else we should know?</label>
+            <textarea id="v5_extra" name="v5_extra" rows="3"></textarea>
+            <span class="badge ai">AI only</span>
+          </div>
+
+          <div class="field">
+            <label for="v5_project">Describe an operational improvement you led.</label>
+            <textarea id="v5_project" name="v5_project" rows="4"></textarea>
+            <span class="badge ai">AI only</span>
+          </div>
+
+          <div class="field">
+            <label for="v5_cover">Cover Letter</label>
+            <textarea id="v5_cover" name="v5_cover" rows="5"></textarea>
+            <span class="badge ai">AI only / saved answer</span>
+          </div>
+
+          <div class="field">
+            <label for="v5_why">Why do you want to join Acme Retail?*</label>
+            <textarea id="v5_why" name="v5_why" rows="4"></textarea>
+            <span class="badge profile">saved answer</span>
+          </div>
+
+          <div class="field">
+            <label for="v5_resume">Upload Resume (PDF/DOC)*</label>
+            <input id="v5_resume" name="v5_resume" type="file" accept=".pdf,.doc,.docx">
+            <span class="badge profile">newest stored resume</span>
+          </div>
+        </section>
+
+        <section class="card" id="edge">
+          <h2><span class="num">12</span> Edge cases &amp; unsupported controls</h2>
+          <p class="sub">These must not break the fill: disabled, readonly, hidden, honeypot, contenteditable, and custom comboboxes receive nothing.</p>
+
+          <div class="field">
+            <span class="lbl">Cover note (contenteditable — unsupported)</span>
+            <div id="v5_contenteditable" class="editor" contenteditable="true"></div>
+          </div>
+
+          <div class="combo-row">
+            <div class="field">
+              <label for="v5_combo">Work mode</label>
+              <input id="v5_combo" name="work_mode" role="combobox" aria-expanded="false" placeholder="Select…">
+            </div>
+            <div class="listbox" role="listbox" aria-label="Work mode options">
+              <b>Suggested options</b>
+              <div role="option">Remote</div>
+              <div role="option">Hybrid</div>
+              <div role="option">On-site</div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="v5_range">Notice period slider (range input)</label>
+            <input id="v5_range" name="v5_range" type="range" min="0" max="90" step="15" value="30">
+          </div>
+
+          <div class="field">
+            <label for="v5_color">Favourite colour (colour input)</label>
+            <input id="v5_color" name="v5_color" type="color" value="#123456">
+          </div>
+
+          <div class="edge-grid">
+            <div class="field">
+              <label for="v5_readonly">Readonly example</label>
+              <input id="v5_readonly" name="v5_readonly" value="read only" readonly>
+            </div>
+            <div class="field">
+              <label for="v5_disabled">Disabled example</label>
+              <input id="v5_disabled" name="v5_disabled" value="disabled" disabled>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="lbl">Enter value (no label, no profile fact)</span>
+            <input id="v5_mystery" name="mystery" placeholder="Enter value">
+          </div>
+
+          <input type="hidden" id="v5_hidden" name="v5_hidden" value="hidden">
+          <input type="text" id="v5_honeypot" name="honeypot" class="off" tabindex="-1" autocomplete="off">
+        </section>
+
+        <div class="actions">
+          <button type="submit">Apply (blocked on purpose)</button>
+          <button type="button" class="ghost" onclick="document.getElementById('acme-application').reset(); document.querySelectorAll('textarea').forEach(t => t.value='')">Clear all fields</button>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  <footer class="foot">
+    <span>OpenFill hard-mode sandbox · v5 · same questions, new locations and markup.</span>
+    <span>Nothing is submitted. Acme Retail is fictional.</span>
+  </footer>
+</div>
+
+</body>
+</html>
