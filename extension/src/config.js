@@ -178,6 +178,7 @@
     "linkedin url": "linkedin",
     "github profile": "github",
     "github url": "github",
+    github: "github",
     "portfolio url": "portfolio",
     portfolio: "portfolio",
     "personal website": "website",

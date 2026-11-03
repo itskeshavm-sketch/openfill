@@ -8,6 +8,12 @@
 
   const matcher = { matchFields, llmMatchFields };
 
+  // Labels that are safe only as exact matches. A bare "Name" is the
+  // candidate's full name on most application forms, but substring matching it
+  // would also hit "Username" and "Company Name". "Location" alone usually
+  // means the candidate's current city, while "Work Location" does not.
+  const EXACT_LABELS = { name: "fullName", location: "city" };
+
   // exact / containment matching against normalized label text. Learned
   // profile fields (profile.customFields) add their own label aliases, so a
   // value remembered on one site is reusable on another with the same label.
@@ -53,6 +59,7 @@
         for (const [alias, k] of aliases) {
           if (label === alias) { key = k; conf = 1.0; break; }
         }
+        if (!key && EXACT_LABELS[label]) { key = EXACT_LABELS[label]; conf = 1.0; }
         if (!key) {
           for (const [alias, k] of aliases) {
             if (label.includes(alias)) { key = k; conf = 0.8; break; } // aliases sorted by len desc

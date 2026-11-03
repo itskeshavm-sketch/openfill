@@ -114,11 +114,17 @@ node tools/test-assistant.js      # assistant gaps, context, JSON/date validatio
 node tools/test-site-memory.js    # per-host field keys, merge/forget, option reuse, learned fields
 node tools/sim-mapping.js         # live mapping: A skip, B blank profile, C offline
 node tools/e2e-options.js         # real Chromium: provider switch, file import, save
-node tools/e2e-form.js            # real Chromium: 173 checks across the full sandbox form
+node tools/e2e-form.js            # real Chromium: 176 checks across the full sandbox form
 node tools/e2e-form-hard.js       # real Chromium: 151 checks on the hard-mode layout
 node tools/e2e-site-memory.js     # real Chromium: 72 checks for jump-to-field, remember -> reuse -> forget
 node tools/e2e-assistant.js       # real Chromium + fake provider: 56 checks for chat auto-apply
+node tools/audit-live.js <url>    # read-only parser/matcher audit of a live application page
 ```
+
+`tools/audit-live.js` is the real-site check: it seeds a profile, loads a public
+application page with the unpacked extension, and reports which fields the
+parser/matcher recognise. It never clicks Fill and never submits. Results and
+known ATS gaps are in [`docs/LIVE-SITES.md`](docs/LIVE-SITES.md).
 
 `tools/test-form.html` is the localhost sandbox: run
 `node tools/serve-test.js` and open `http://localhost:8788`. It exercises every
@@ -192,8 +198,10 @@ tools/
   test-form.html       — standard localhost sandbox (v4)
   test-form-hard.html  — hard-mode sandbox (v5): same questions, new layout
   serve-test.js        — serves / and /hard on http://localhost:8788
+  audit-live.js        — read-only parser/matcher audit of a public application page
 docs/
   ANALYSIS.md          — behavioral spec distilled from the analyzed product
+  LIVE-SITES.md        — live ATS audit results, fixes and known gaps
   MODELS.md            — provider/model testing log
 LICENSE                — MIT
 ```

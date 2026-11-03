@@ -223,7 +223,17 @@
       if (!h.info) continue;
 
       const field = h.info.type === "work" ? workField(f.label, f) : eduField(f.label, f);
-      if (!field) continue;
+      if (!field) {
+        // A bare "Location" inside a repeated employer block is that job's
+        // work location, not the candidate's current city. The generic matcher
+        // maps exact "Location" to city for standalone fields; keep it manual
+        // here so we never invent an employer location.
+        if (h.info.type === "work" && f.profileKey === "city" && /\blocation\b/.test(u.norm(f.label))) {
+          f.historyBlocked = true;
+          f.historyReason = "history-location";
+        }
+        continue;
+      }
 
       if (!isBlank(f)) {
         // Refresh a value this planner wrote earlier (the profile may have

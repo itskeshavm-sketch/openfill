@@ -481,6 +481,7 @@ const resumeFiles = {
       return {
         identity: {
           first: v("first_name"), last: v("last_name"), full: v("full_legal"),
+          name: v("candidate_name"), location: v("current_location_bare"),
           preferred: v("preferred_name"), email: v("email_work"),
           phone: v("phone_field"), mobile: v("phone_national"), phoneCode: v("phone_country_code"),
           dob: v("date_of_birth"), city: v("current_city"), nationality: s("nationality_field"),
@@ -493,6 +494,7 @@ const resumeFiles = {
         },
         links: {
           linkedin: v("linkedin_profile"), github: v("github_page"),
+          githubBare: v("github_bare"),
           portfolio: v("portfolio_site"), website: v("website_personal"),
           twitter: v("twitter_manual"),
         },
@@ -551,6 +553,8 @@ const resumeFiles = {
     eq("first name", got.identity.first, "Sample");
     eq("last name", got.identity.last, "Tester");
     eq("full legal name", got.identity.full, "Sample Tester");
+    eq("bare Name label maps to full name", got.identity.name, "Sample Tester");
+    eq("bare Location label maps to city", got.identity.location, "Sample Nagar");
     eq("preferred name", got.identity.preferred, "Sam");
     eq("email", got.identity.email, "sample.tester@example.com");
     check("phone includes country code", /^\+971\s+5550212345$/.test(got.identity.phone), got.identity.phone);
@@ -574,6 +578,7 @@ const resumeFiles = {
     /* ---------- links ---------- */
     eq("LinkedIn URL", got.links.linkedin, profile.linkedin);
     eq("GitHub URL", got.links.github, profile.github);
+    eq("bare GitHub label maps to GitHub", got.links.githubBare, profile.github);
     eq("portfolio URL", got.links.portfolio, profile.portfolio);
     eq("website", got.links.website, profile.website);
     blanks("Twitter/X (not in profile) stays blank", got.links.twitter);
