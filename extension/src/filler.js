@@ -223,7 +223,7 @@
     const usedKeys = new Set();
     for (const d of fields) {
       if (d.historyBlocked && !d.historyValue && d.memoryValue == null) {
-        report.push({ index: d.index, label: d.label, profileKey: d.profileKey, status: "manual", reason: "history-blank" });
+        report.push({ index: d.index, label: d.label, profileKey: d.profileKey, status: "manual", reason: d.historyReason || "history-blank" });
         continue;
       }
       if (d.manualHint && !d.historyValue && d.memoryValue == null) {
@@ -303,6 +303,11 @@
         continue;
       }
       const res = await fillField(d, value, { humanType });
+      if (res.status === "filled" && d.historyValue != null && source !== "site-memory") {
+        // Record what this element now holds so a later Fill pass can refresh
+        // history values without touching anything the user edited.
+        try { window.__OF.historyFill.noteWritten(d.el, d.el.value); } catch {}
+      }
       if (d.profileKey) usedKeys.add(d.profileKey);
       report.push({ index: d.index, label: d.label, profileKey: d.profileKey, value: String(value).slice(0, 60), status: res.status, reason: res.reason, source });
     }

@@ -4,8 +4,9 @@
  * headings. The normal matcher deliberately fills a repeated profile value only
  * once (so "Company Name" elsewhere cannot receive the current employer), which
  * left those blocks empty. This module walks the page headings, assigns each
- * field to its enclosing section, and gives it a one-off history value. Only
- * blank fields are planned; user-entered values are never overwritten.
+ * field to its enclosing section, and gives it a one-off history value. Blank
+ * fields are planned; values this module wrote on an earlier Fill pass are
+ * refreshed, while anything the user (or the site) put there is preserved.
  */
 (function () {
   "use strict";
@@ -17,6 +18,27 @@
     jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
     jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
   };
+
+  // Values this planner wrote during an earlier Fill pass on this page. A
+  // second pass may refresh them, but a user's edit must never be overwritten.
+  // Keyed by element so it survives the fresh field descriptors each scan
+  // creates.
+  const written = new WeakMap();
+
+  function noteWritten(el, value) {
+    if (!el) return;
+    written.set(el, String(value == null ? "" : value));
+  }
+
+  function isBlank(d) {
+    if (!d || !d.el) return true;
+    if (d.kind === "select") {
+      const o = d.el.options && d.el.options[d.el.selectedIndex];
+      if (!o) return true;
+      return !String(o.value || "").trim() || /^(select|choose|--)/i.test(String(o.textContent || "").trim());
+    }
+    return !String(d.el.value == null ? "" : d.el.value).trim();
+  }
 
   function visible(el) {
     if (!el || !el.getClientRects().length) return false;
@@ -199,7 +221,22 @@
       if (hi < 0) continue;
       const h = heads[hi];
       if (!h.info) continue;
-      if (String((f.el && f.el.value) || "").trim()) continue; // never overwrite
+
+      const field = h.info.type === "work" ? workField(f.label, f) : eduField(f.label, f);
+      if (!field) continue;
+
+      if (!isBlank(f)) {
+        // Refresh a value this planner wrote earlier (the profile may have
+        // changed since), but preserve a hand-edited or site-provided value.
+        // Marking it blocked also stops the generic matcher from replacing it
+        // with a flat profile value such as the current employer.
+        const last = written.get(f.el);
+        if (last == null || String(last) !== String(f.el.value)) {
+          f.historyBlocked = true;
+          f.historyReason = "history-edited";
+          continue;
+        }
+      }
 
       if (h.info.type === "work") {
         let idx;
@@ -210,8 +247,6 @@
         } else {
           idx = seq++;
         }
-        const field = workField(f.label, f);
-        if (!field) continue;
         const row = work[idx];
         if (!row) {
           // A numbered block with no matching history row must stay empty —
@@ -233,8 +268,6 @@
         f.historySource = idx === 0 ? "current-role-history" : "work-history";
         planned++;
       } else if (h.info.type === "edu") {
-        const field = eduField(f.label, f);
-        if (!field) continue;
         const row = pickEdu(edu, h.info);
         if (!row) {
           f.historyBlocked = true;
@@ -254,7 +287,7 @@
     return planned;
   }
 
-  const api = { plan, monthYear, dateValue, workField, eduField, headingInfo };
+  const api = { plan, monthYear, dateValue, workField, eduField, headingInfo, noteWritten };
   const w = window.__OF || (window.__OF = {});
   w.historyFill = api;
 })();

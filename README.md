@@ -38,7 +38,8 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
   rows, never overwrite what you edited. On application forms, repeated
   **Previous Employer / Education** blocks are filled from the matching row
   (company, title, dates, contributions); fields the resume does not state
-  (CTC, reporting manager, reason for leaving) stay blank.
+  (CTC, reporting manager, reason for leaving) stay blank. Filling again
+  refreshes the values OpenFill wrote, but never overwrites a hand edit.
 - **Site correction memory**: after you fix a field OpenFill filled — or type
   into one it recognised but left blank, such as a GPA, postal code or expected
   CTC missing from your profile — the panel offers **Remember**. The
@@ -113,8 +114,8 @@ node tools/test-assistant.js      # assistant gaps, context, JSON/date validatio
 node tools/test-site-memory.js    # per-host field keys, merge/forget, option reuse, learned fields
 node tools/sim-mapping.js         # live mapping: A skip, B blank profile, C offline
 node tools/e2e-options.js         # real Chromium: provider switch, file import, save
-node tools/e2e-form.js            # real Chromium: 158 checks across the full sandbox form
-node tools/e2e-form-hard.js       # real Chromium: 143 checks on the hard-mode layout
+node tools/e2e-form.js            # real Chromium: 173 checks across the full sandbox form
+node tools/e2e-form-hard.js       # real Chromium: 151 checks on the hard-mode layout
 node tools/e2e-site-memory.js     # real Chromium: 72 checks for jump-to-field, remember -> reuse -> forget
 node tools/e2e-assistant.js       # real Chromium + fake provider: 56 checks for chat auto-apply
 ```
@@ -132,7 +133,7 @@ separate manual **✨ Fill with AI answers** pass.
 employer/education blocks are deliberately out of order, the address block sits
 in a sidebar, Apply/Clear live in the header instead of below the form, and
 labels use wrapping `<label>`, `aria-label`, `aria-labelledby`, preceding text
-and table cells instead of one consistent pattern. `tools/e2e-form-hard.js` seeds the same profile and verifies all 143
+and table cells instead of one consistent pattern. `tools/e2e-form-hard.js` seeds the same profile and verifies all 151
 checks against that layout, including Previous Employer 3 → Dyson, Employer 2 →
 Welspun, Previous Employer 1 → McCain, and Previous Employer 4 staying blank.
 

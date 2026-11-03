@@ -236,6 +236,26 @@ const resumeFiles = {
     await sleep(400);
   }
 
+  async function waitFillIdle() {
+    await waitEval(
+      `(() => {
+        const root = document.getElementById('openfill-panel-root');
+        const st = root && root.querySelector('.of-status');
+        return !!(root && !root.classList.contains('of-busy') && st && /Filled\\s+\\d+/.test(st.textContent));
+      })()`,
+      90000,
+      "fill idle"
+    );
+  }
+
+  async function fillAgain() {
+    await waitFillIdle();
+    await evaluate(`document.querySelector('#openfill-panel-root .of-fill').click()`);
+    await sleep(700);
+    await waitFillIdle();
+    await sleep(300);
+  }
+
   try {
     await send("Runtime.enable");
     await send("Page.enable");
@@ -504,6 +524,33 @@ const resumeFiles = {
     blanks("unlabelled mystery text field stays blank", got.edge.mystery);
     blanks("custom combobox untouched", got.edge.combo);
     blanks("contenteditable untouched", got.edge.contenteditable);
+
+    /* ---------- second fill keeps repeated-block values ---------- */
+    await fillAgain();
+    const again = await evaluate(`(() => {
+      const v = (id) => (document.getElementById(id) || {}).value || "";
+      const s = (id) => {
+        const el = document.getElementById(id);
+        if (!el || el.selectedIndex < 0) return "";
+        const t = el.options[el.selectedIndex].textContent.trim();
+        return /^select/i.test(t) ? "" : t;
+      };
+      return {
+        e1: { school: v("v5_e1_school"), degree: s("v5_e1_degree"), gpa: v("v5_e1_gpa") },
+        e2: { school: v("v5_e2_school"), degree: s("v5_e2_degree"), gpa: v("v5_e2_gpa") },
+        p1: { company: v("v5_p1_company"), title: v("v5_p1_title") },
+        p3: { company: v("v5_p3_company"), title: v("v5_p3_title") },
+        p4: { company: v("v5_p4_company") },
+      };
+    })()`);
+    eq("second fill keeps education 1 (last block) school", again.e1.school, "Sample Institute Mumbai (now Sample Institute Advanced)");
+    eq("second fill keeps education 1 degree", again.e1.degree, "Master's Degree");
+    eq("second fill keeps education 2 (first block) school", again.e2.school, "Sample University");
+    eq("second fill keeps education 2 degree", again.e2.degree, "Bachelor's Degree");
+    blanks("second fill keeps education 2 GPA blank", again.e2.gpa);
+    eq("second fill keeps previous 1 company", again.p1.company, "McCain Foods");
+    eq("second fill keeps previous 3 company", again.p3.company, "Dyson (India)");
+    blanks("second fill keeps previous 4 blank", again.p4.company);
 
     /* ---------- category gating: Links off ---------- */
     await openPage(

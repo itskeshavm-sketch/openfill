@@ -329,6 +329,76 @@ const resumeFiles = {
     await sleep(350);
   }
 
+  async function waitFillIdle() {
+    await waitEval(
+      `(() => {
+        const root = document.getElementById('openfill-panel-root');
+        const st = root && root.querySelector('.of-status');
+        return !!(root && !root.classList.contains('of-busy') && st && /Filled\\s+\\d+/.test(st.textContent));
+      })()`,
+      90000,
+      "fill idle"
+    );
+  }
+
+  async function fillAgain() {
+    await waitFillIdle();
+    await evaluate(`document.querySelector('#openfill-panel-root .of-fill').click()`);
+    await sleep(700);
+    await waitFillIdle();
+    await sleep(300);
+  }
+
+  const repeatedSnapshot = () => evaluate(`(() => {
+    const v = (id) => (document.getElementById(id) || {}).value || "";
+    const s = (id) => {
+      const el = document.getElementById(id);
+      if (!el || el.selectedIndex < 0) return "";
+      const t = el.options[el.selectedIndex].textContent.trim();
+      return /^select/i.test(t) ? "" : t;
+    };
+    return {
+      edu1: { school: v("edu1_school"), degree: s("edu1_degree"), major: v("edu1_major"), gpa: v("edu1_gpa") },
+      edu2: { school: v("edu2_school"), degree: s("edu2_degree"), major: v("edu2_major"), gpa: v("edu2_gpa") },
+      edu3: { school: v("edu3_school"), degree: s("edu3_degree") },
+      p1: { company: v("prev1_company"), title: v("prev1_title"), from: v("prev1_company_from"), to: v("prev1_company_to"), summary: v("prev1_company_summary") },
+      p2: { company: v("prev2_company"), title: v("prev2_title") },
+      p3: { company: v("prev3_company"), title: v("prev3_title") },
+      p4: { company: v("prev4_company"), title: v("prev4_title") },
+    };
+  })()`);
+
+  async function verifyRepeatedBlocksAfterRefill() {
+    await fillAgain();
+    const again = await repeatedSnapshot();
+    eq("second fill keeps education 1 school", again.edu1.school, "Sample Institute Mumbai (now Sample Institute Advanced)");
+    eq("second fill keeps education 1 degree", again.edu1.degree, "Master's Degree");
+    eq("second fill keeps education 2 school", again.edu2.school, "Sample University");
+    eq("second fill keeps education 2 degree", again.edu2.degree, "Bachelor's Degree");
+    blanks("second fill keeps education 2 GPA blank", again.edu2.gpa);
+    blanks("second fill keeps education 3 blank", again.edu3.school);
+    eq("second fill keeps previous employer 1", again.p1.company, "McCain Foods");
+    check("second fill keeps previous employer 1 dates", again.p1.from === "2023-02" && again.p1.to === "2025-12", again.p1);
+    check("second fill keeps previous employer 1 contributions", /ASRS/.test(again.p1.summary), again.p1);
+    eq("second fill keeps previous employer 2", again.p2.company, "Welspun Global Brands (Home Textiles)");
+    eq("second fill keeps previous employer 3", again.p3.company, "Dyson (India)");
+    blanks("second fill keeps previous employer 4 blank", again.p4.company);
+
+    // A hand edit inside a repeated block must survive the next Fill pass,
+    // while untouched history fields still refresh normally.
+    await evaluate(`(() => {
+      const el = document.getElementById('prev1_company');
+      el.value = "McCain Foods (edited)";
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await fillAgain();
+    const edited = await repeatedSnapshot();
+    eq("refill preserves a hand-edited history field", edited.p1.company, "McCain Foods (edited)");
+    eq("refill still refreshes untouched history fields", edited.p2.company, "Welspun Global Brands (Home Textiles)");
+    eq("refill still keeps education rows", edited.edu2.school, "Sample University");
+  }
+
   async function collapsedCloseReopen() {
     await evaluate(`document.querySelector('#openfill-panel-root .of-tog').click()`);
     await sleep(150);
@@ -644,6 +714,7 @@ const resumeFiles = {
     blanks("contenteditable untouched", got.edge.contenteditable);
 
     await verifyFillAfterReopen();
+    await verifyRepeatedBlocksAfterRefill();
 
     /* ---------- category gating: Links off ---------- */
     await openPage(
