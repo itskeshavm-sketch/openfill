@@ -63,7 +63,12 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
 - 🫧 **Close and reopen the panel**: the **×** in the panel header folds it into
   a small OpenFill bubble at the same corner (Escape also closes it). Click the
   bubble to unfold the panel with the same report, correction prompt, size and
-  position; the bubble gets a dot when a correction is waiting.
+  position; the bubble gets a dot when a correction is waiting. The bubble uses
+  a liquid-glass surface and springs out of the panel corner on a short handoff.
+  This local build sets `FORCE_FULL_MOTION = true` in `extension/src/panel.js`,
+  so the full morph still plays when Windows or Chrome reports
+  **prefers-reduced-motion: reduce**; set it to `false` to honor the system
+  setting with a shorter fade/scale instead.
 - 💬 **Assistant in Settings**: chat naturally to add or correct facts ("I
   started college in May 1817 and finished in December 1819"). It sees your
   profile, structured history, saved answers, learned additional fields and the

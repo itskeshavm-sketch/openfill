@@ -5,6 +5,11 @@
   const u = window.__OF.util;
   const le = u.le;
 
+  // This local build opts out of the OS reduced-motion preference so the
+  // launcher/panel morph stays visible on machines with animation effects off.
+  // Flip to false to honor the system preference again.
+  const FORCE_FULL_MOTION = true;
+
   const panel = {
     mount,
     showFillStart,
@@ -63,15 +68,22 @@
       overflow: hidden;
       opacity: .97;
       transform-origin: 100% 100%;
-      transition: opacity .2s ease, transform .3s cubic-bezier(.22, 1, .36, 1);
+      transition:
+        opacity .24s cubic-bezier(.2, .8, .2, 1),
+        transform .38s cubic-bezier(.3, 1.14, .4, 1);
     }
     #openfill-panel-root:hover { opacity: 1; }
     #openfill-panel-root.of-dragging { opacity: 1; }
     #openfill-panel-root.of-closing,
     #openfill-panel-root.of-entering {
       opacity: 0 !important;
-      transform: translateY(10px) scale(.86);
+      transform: translateY(12px) scale(.8);
       pointer-events: none;
+    }
+    #openfill-panel-root.of-closing {
+      transition:
+        opacity .16s cubic-bezier(.4, 0, 1, 1),
+        transform .3s cubic-bezier(.22, 1, .36, 1);
     }
     #openfill-panel-root.of-closed { display: none; }
     #openfill-panel-root * { box-sizing: border-box; }
@@ -292,9 +304,9 @@
       pointer-events: none;
       will-change: transform, opacity;
       transition:
-        opacity .18s cubic-bezier(.4, 0, 1, 1),
-        transform .4s cubic-bezier(.5, 0, .6, 1),
-        visibility 0s linear .4s;
+        opacity .16s cubic-bezier(.4, 0, 1, 1),
+        transform .26s cubic-bezier(.5, 0, .75, 0),
+        visibility 0s linear .26s;
     }
     #openfill-launcher-root.show {
       opacity: 1;
@@ -454,59 +466,69 @@
       0% { transform: scale(.6); opacity: .85; }
       70%, 100% { transform: scale(2.4); opacity: 0; }
     }
-    /* Reduced motion keeps a short, non-vestibular fade/scale instead of
-       snapping. The full spring is reserved for normal-motion users. */
+    /* Gentle path for users who have not opted into full motion. Roots with
+       .of-force-motion (the default in this local build) skip every rule. */
     @media (prefers-reduced-motion: reduce) {
-      #openfill-panel-root {
+      #openfill-panel-root:not(.of-force-motion) {
         transition:
           opacity .2s cubic-bezier(.2, .8, .2, 1),
           transform .24s cubic-bezier(.2, .8, .2, 1);
       }
-      #openfill-panel-root.of-closing,
-      #openfill-panel-root.of-entering {
+      #openfill-panel-root:not(.of-force-motion).of-closing,
+      #openfill-panel-root:not(.of-force-motion).of-entering {
         transform: translateY(0) scale(.97);
       }
-      #openfill-launcher-root {
+      #openfill-panel-root:not(.of-force-motion).of-closing {
+        transition:
+          opacity .2s cubic-bezier(.2, .8, .2, 1),
+          transform .24s cubic-bezier(.2, .8, .2, 1);
+      }
+      #openfill-launcher-root:not(.of-force-motion) {
         transform: translate3d(0, 6px, 0) scale(.94);
         transition:
           opacity .18s cubic-bezier(.2, .8, .2, 1),
           transform .24s cubic-bezier(.2, .8, .2, 1),
           visibility 0s linear .24s;
       }
-      #openfill-launcher-root.show {
+      #openfill-launcher-root:not(.of-force-motion).show {
         transform: translate3d(0, 0, 0) scale(1);
         transition:
           opacity .18s cubic-bezier(.2, .8, .2, 1),
           transform .24s cubic-bezier(.2, .8, .2, 1),
           visibility 0s;
       }
-      #openfill-launcher-root .of-launcher-surface {
+      #openfill-launcher-root:not(.of-force-motion) .of-launcher-surface {
         transition: none;
       }
-      #openfill-launcher-root.show:hover .of-launcher-surface,
-      #openfill-launcher-root.show:focus-visible .of-launcher-surface {
+      #openfill-launcher-root:not(.of-force-motion).show:hover .of-launcher-surface,
+      #openfill-launcher-root:not(.of-force-motion).show:focus-visible .of-launcher-surface {
         transform: translate3d(0, 0, 0) scale(1);
       }
-      #openfill-launcher-root.show:active .of-launcher-surface {
+      #openfill-launcher-root:not(.of-force-motion).show:active .of-launcher-surface {
         transform: translate3d(0, 0, 0) scale(.985);
       }
-      #openfill-launcher-root.of-attention .of-launcher-dot {
+      #openfill-launcher-root:not(.of-force-motion).of-attention .of-launcher-dot {
         animation: none !important;
         opacity: 1 !important;
         transform: scale(1) !important;
       }
-      #openfill-launcher-root.of-attention .of-launcher-dot::after {
+      #openfill-launcher-root:not(.of-force-motion).of-attention .of-launcher-dot::after {
         animation: none !important;
         opacity: 0 !important;
       }
     }
   `;
 
+  function applyMotionPreference(el) {
+    el.classList.toggle("of-force-motion", FORCE_FULL_MOTION);
+  }
+
   function mount(fields, provider) {
     if (root) return updateCounts(fields, provider);
     injectCss();
     root = le("div");
     root.id = "openfill-panel-root";
+    applyMotionPreference(root);
     root.innerHTML = innerHTML();
     document.documentElement.appendChild(root);
     createLauncher();
@@ -571,6 +593,7 @@
     if (launcher) return;
     launcher = document.createElement("button");
     launcher.id = "openfill-launcher-root";
+    applyMotionPreference(launcher);
     launcher.type = "button";
     launcher.title = "Open OpenFill";
     launcher.setAttribute("aria-label", "Open OpenFill panel");
