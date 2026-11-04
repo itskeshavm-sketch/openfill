@@ -256,9 +256,19 @@
     }
 
     /* The launcher is the panel's resting state: it appears at the panel's
-       bottom-right corner, then morphs back into the panel when clicked. */
+       bottom-right corner, then morphs back into the panel when clicked.
+       The surface is a single liquid-glass pane; the root only carries the
+       compositor-friendly entrance/exit transform. */
+    .of-lg-defs {
+      position: absolute !important;
+      top: 0; left: 0;
+      display: block !important;
+      width: 0 !important; height: 0 !important;
+      overflow: hidden !important;
+      pointer-events: none;
+    }
     #openfill-launcher-root {
-      --of-muted: #8b9bb8;
+      --of-muted: #c3d0e6;
       --of-accent: #6d8dff;
       --of-accent-2: #35d0ba;
       position: fixed;
@@ -277,14 +287,14 @@
       cursor: pointer;
       opacity: 0;
       visibility: hidden;
-      transform: translate3d(0, 10px, 0) scale(.86);
+      transform: translate3d(0, 16px, 0) scale(.72);
       transform-origin: 100% 100%;
       pointer-events: none;
       will-change: transform, opacity;
       transition:
-        opacity .15s cubic-bezier(.4, 0, .2, 1),
-        transform .22s cubic-bezier(.4, 0, .2, 1),
-        visibility 0s linear .22s;
+        opacity .18s cubic-bezier(.4, 0, 1, 1),
+        transform .4s cubic-bezier(.5, 0, .6, 1),
+        visibility 0s linear .4s;
     }
     #openfill-launcher-root.show {
       opacity: 1;
@@ -293,7 +303,7 @@
       pointer-events: auto;
       transition:
         opacity .2s cubic-bezier(.2, .8, .2, 1),
-        transform .32s cubic-bezier(.22, 1, .36, 1),
+        transform .52s cubic-bezier(.34, 1.32, .45, 1),
         visibility 0s;
     }
     #openfill-launcher-root:focus-visible {
@@ -303,50 +313,97 @@
        free to animate one compositor-only entrance transform. */
     #openfill-launcher-root .of-launcher-surface {
       position: relative;
+      isolation: isolate;
       display: flex;
       align-items: center;
       gap: 9px;
-      padding: 6px 13px 6px 6px;
-      border: 1px solid rgba(148, 163, 184, .22);
+      padding: 6px 14px 6px 6px;
+      border: 1px solid rgba(255, 255, 255, .16);
       border-radius: 999px;
       background:
-        radial-gradient(90px 60px at 0% 0%, rgba(109, 141, 255, .22), transparent 70%),
-        linear-gradient(180deg, rgba(17, 27, 46, .98), rgba(11, 18, 32, .98));
-      box-shadow: 0 16px 38px rgba(2, 6, 23, .5), 0 1px 0 rgba(255, 255, 255, .05) inset;
-      color: #e8eefc;
+        linear-gradient(160deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .03) 48%, rgba(255, 255, 255, .09)),
+        radial-gradient(120% 180% at 8% 0%, rgba(109, 141, 255, .32), transparent 58%),
+        radial-gradient(90% 140% at 100% 100%, rgba(53, 208, 186, .15), transparent 62%),
+        linear-gradient(158deg, rgba(28, 42, 70, .58), rgba(9, 16, 30, .50) 58%, rgba(14, 26, 46, .60));
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .22),
+        inset 0 -1px 0 rgba(255, 255, 255, .06),
+        0 14px 34px rgba(2, 6, 23, .46),
+        0 2px 8px rgba(2, 6, 23, .24);
+      -webkit-backdrop-filter: blur(12px) saturate(1.55);
+      backdrop-filter: blur(12px) saturate(1.55);
+      color: #eef4ff;
       cursor: pointer;
       transform: translate3d(0, 0, 0) scale(1);
       transform-origin: 100% 100%;
-      transition: transform .18s cubic-bezier(.22, 1, .36, 1);
+      transition: transform .5s cubic-bezier(.34, 1.32, .45, 1);
       will-change: transform;
+      -webkit-tap-highlight-color: transparent;
     }
+    #openfill-launcher-root .of-launcher-surface.of-lg-ready {
+      -webkit-backdrop-filter: var(--of-lg-filter) blur(10px) saturate(1.6);
+      backdrop-filter: var(--of-lg-filter) blur(10px) saturate(1.6);
+    }
+    /* Specular rim: a masked 1.2px gradient ring whose bright edge turns
+       toward the pointer. Purely decorative, so it never eats clicks. */
     #openfill-launcher-root .of-launcher-surface::before {
       content: "";
       position: absolute;
-      z-index: 0;
-      inset: -1px;
-      border: 1px solid rgba(109, 141, 255, .5);
+      z-index: 2;
+      inset: 0;
       border-radius: inherit;
-      box-shadow: 0 20px 44px rgba(2, 6, 23, .58), 0 0 0 1px rgba(109, 141, 255, .16) inset;
-      opacity: 0;
+      padding: 1.2px;
+      background: linear-gradient(var(--of-shine-angle, 115deg),
+        rgba(255, 255, 255, .92),
+        rgba(255, 255, 255, .18) 26%,
+        rgba(255, 255, 255, .03) 52%,
+        rgba(255, 255, 255, .16) 76%,
+        rgba(255, 255, 255, .7));
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      mask-composite: exclude;
+      opacity: .8;
       pointer-events: none;
-      transition: opacity .2s cubic-bezier(.2, .8, .2, 1);
-      will-change: opacity;
+      transition: opacity .28s cubic-bezier(.2, .8, .2, 1);
     }
-    #openfill-launcher-root.show:hover .of-launcher-surface {
-      transform: translate3d(0, -2px, 0) scale(1.01);
+    /* Pointer-tracked specular sheen. The engine writes --of-mx / --of-my;
+       hover only changes opacity, so the glass never repaints per frame. */
+    #openfill-launcher-root .of-launcher-surface::after {
+      content: "";
+      position: absolute;
+      z-index: 0;
+      inset: 0;
+      border-radius: inherit;
+      background: radial-gradient(110px circle at var(--of-mx, 50%) var(--of-my, 50%),
+        rgba(255, 255, 255, .32), rgba(255, 255, 255, .07) 44%, transparent 72%);
+      opacity: var(--of-sheen, 0);
+      pointer-events: none;
+      transition: opacity .35s cubic-bezier(.2, .8, .2, 1);
     }
-    #openfill-launcher-root.show:hover .of-launcher-surface::before { opacity: 1; }
+    #openfill-launcher-root.show:hover .of-launcher-surface,
+    #openfill-launcher-root.show:focus-visible .of-launcher-surface {
+      --of-sheen: 1;
+      transform: translate3d(0, -2px, 0) scale(1.012);
+    }
+    #openfill-launcher-root.show:hover .of-launcher-surface::before,
+    #openfill-launcher-root.show:focus-visible .of-launcher-surface::before { opacity: 1; }
     #openfill-launcher-root.show:active .of-launcher-surface {
-      transform: translate3d(0, 0, 0) scale(.96);
-      transition-duration: .1s;
+      transform: translate3d(0, 0, 0) scale(.955);
+      transition: transform .12s cubic-bezier(.3, 0, .6, 1);
     }
     #openfill-launcher-root .of-launcher-brand {
       position: relative; z-index: 1;
       width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
       flex: none; font-size: 10.5px; font-weight: 900; letter-spacing: -.4px; color: #06111f;
-      background: linear-gradient(135deg, var(--of-accent), var(--of-accent-2));
-      box-shadow: 0 6px 16px rgba(109, 141, 255, .38);
+      background:
+        radial-gradient(circle at 32% 22%, rgba(255, 255, 255, .85), rgba(255, 255, 255, 0) 42%),
+        linear-gradient(135deg, var(--of-accent), var(--of-accent-2));
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .5),
+        inset 0 -2px 5px rgba(6, 17, 31, .22),
+        0 6px 16px rgba(109, 141, 255, .34);
+      text-shadow: 0 1px 0 rgba(255, 255, 255, .25);
     }
     #openfill-launcher-root .of-launcher-copy {
       position: relative; z-index: 1;
@@ -354,15 +411,16 @@
     }
     #openfill-launcher-root .of-launcher-copy b {
       font-size: 12.5px; letter-spacing: -.1px; line-height: 1.1;
+      color: #f4f8ff; text-shadow: 0 1px 2px rgba(2, 6, 23, .45);
     }
     #openfill-launcher-root .of-launcher-copy span {
       font-size: 8.5px; font-weight: 700; letter-spacing: .9px; text-transform: uppercase;
-      color: var(--of-muted); line-height: 1.1;
+      color: var(--of-muted); line-height: 1.1; text-shadow: 0 1px 2px rgba(2, 6, 23, .5);
     }
     #openfill-launcher-root .of-launcher-dot {
-      position: absolute; z-index: 1; top: 5px; right: 6px; width: 8px; height: 8px; border-radius: 50%;
+      position: absolute; z-index: 3; top: 5px; right: 6px; width: 8px; height: 8px; border-radius: 50%;
       background: var(--of-accent-2);
-      box-shadow: 0 0 0 3px #0b1220, 0 0 10px rgba(53, 208, 186, .55);
+      box-shadow: 0 0 0 2px rgba(8, 15, 28, .78), 0 0 12px rgba(53, 208, 186, .62);
       opacity: 0; transform: scale(.3);
       pointer-events: none;
       will-change: transform, opacity;
@@ -396,14 +454,41 @@
       0% { transform: scale(.6); opacity: .85; }
       70%, 100% { transform: scale(2.4); opacity: 0; }
     }
+    /* Reduced motion keeps a short, non-vestibular fade/scale instead of
+       snapping. The full spring is reserved for normal-motion users. */
     @media (prefers-reduced-motion: reduce) {
-      #openfill-panel-root,
-      #openfill-launcher-root,
-      #openfill-launcher-root .of-launcher-surface,
-      #openfill-launcher-root .of-launcher-surface::before,
-      #openfill-launcher-root .of-launcher-dot {
-        transition-duration: .01ms !important;
-        animation-duration: .01ms !important;
+      #openfill-panel-root {
+        transition:
+          opacity .2s cubic-bezier(.2, .8, .2, 1),
+          transform .24s cubic-bezier(.2, .8, .2, 1);
+      }
+      #openfill-panel-root.of-closing,
+      #openfill-panel-root.of-entering {
+        transform: translateY(0) scale(.97);
+      }
+      #openfill-launcher-root {
+        transform: translate3d(0, 6px, 0) scale(.94);
+        transition:
+          opacity .18s cubic-bezier(.2, .8, .2, 1),
+          transform .24s cubic-bezier(.2, .8, .2, 1),
+          visibility 0s linear .24s;
+      }
+      #openfill-launcher-root.show {
+        transform: translate3d(0, 0, 0) scale(1);
+        transition:
+          opacity .18s cubic-bezier(.2, .8, .2, 1),
+          transform .24s cubic-bezier(.2, .8, .2, 1),
+          visibility 0s;
+      }
+      #openfill-launcher-root .of-launcher-surface {
+        transition: none;
+      }
+      #openfill-launcher-root.show:hover .of-launcher-surface,
+      #openfill-launcher-root.show:focus-visible .of-launcher-surface {
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+      #openfill-launcher-root.show:active .of-launcher-surface {
+        transform: translate3d(0, 0, 0) scale(.985);
       }
       #openfill-launcher-root.of-attention .of-launcher-dot {
         animation: none !important;
@@ -503,6 +588,16 @@
       openPanel();
     });
     document.documentElement.appendChild(launcher);
+    // One small glass pane: attach after layout so the displacement map is
+    // built at the pill's real size before the entrance animation starts.
+    const surface = launcher.querySelector(".of-launcher-surface");
+    const glass = window.__OF && window.__OF.liquidGlass;
+    if (surface && glass) {
+      try {
+        glass.set({ refraction: 18, band: 30 });
+        glass.attach(surface);
+      } catch {}
+    }
   }
 
   function wire(fields, provider) {
@@ -798,7 +893,7 @@
       if (focusWasInside) {
         try { launcher.focus({ preventScroll: true }); } catch {}
       }
-    }, 130);
+    }, 40);
   }
 
   function openPanel() {

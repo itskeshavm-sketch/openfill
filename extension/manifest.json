@@ -62,6 +62,7 @@
         "src/historyFill.js",
         "src/siteMemory.js",
         "src/tracker.js",
+        "src/liquidGlass.js",
         "src/panel.js",
         "src/content.js"
       ],

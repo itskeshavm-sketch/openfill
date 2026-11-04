@@ -204,6 +204,7 @@ extension/
     matcher.js         — deterministic + LLM field mapping
     filler.js          — React-safe value injection
     tracker.js         — job record building + submission detection
+    liquidGlass.js     — namespaced liquid-glass engine for the launcher pill
     panel.js           — floating panel UI
     content.js         — orchestration, AI answers, tracking
     background.js      — service worker: BYOK LLM proxy, context menus, commands
