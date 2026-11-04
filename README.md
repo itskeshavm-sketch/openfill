@@ -65,6 +65,9 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
   bubble to unfold the panel with the same report, correction prompt, size and
   position; the bubble gets a dot when a correction is waiting. The bubble uses
   a liquid-glass surface and springs out of the panel corner on a short handoff.
+  Reopening is a single morph: the pill's footprint unclips into the card while
+  the panel content follows the moving edge, rather than the whole card zooming
+  like a TV menu.
   This local build sets `FORCE_FULL_MOTION = true` in `extension/src/panel.js`,
   so the full morph still plays when Windows or Chrome reports
   **prefers-reduced-motion: reduce**; set it to `false` to honor the system

@@ -27,6 +27,7 @@
   let collapsed = true;
   let closed = false;
   let closeTimer = null;
+  let staggerTimer = null;
   let launcherTimer = null;
   let suppressClickUntil = 0;
   let memoryCount = 0;
@@ -59,31 +60,124 @@
       max-width: calc(100vw - 24px);
       color: var(--of-text);
       background:
-        radial-gradient(420px 220px at 100% 0%, rgba(109, 141, 255, .16), transparent 65%),
-        linear-gradient(180deg, #111b2e, #0b1220);
+        linear-gradient(160deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .03) 48%, rgba(255, 255, 255, .09)),
+        radial-gradient(120% 180% at 8% 0%, rgba(109, 141, 255, .32), transparent 58%),
+        radial-gradient(90% 140% at 100% 100%, rgba(53, 208, 186, .15), transparent 62%),
+        linear-gradient(158deg, rgba(28, 42, 70, .58), rgba(9, 16, 30, .50) 58%, rgba(14, 26, 46, .60));
       border: 1px solid var(--of-border);
       border-radius: 18px;
       box-shadow: 0 22px 60px rgba(2, 6, 23, .55), 0 2px 0 rgba(255, 255, 255, .04) inset;
       font: 13px/1.45 ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       overflow: hidden;
       opacity: .97;
+      --of-morph-w: 132px;
+      --of-morph-h: 44px;
+      --of-morph-r: 22px;
+      /* The open state keeps a clip a little larger than the card so the
+         drop shadow is not cut off. The closed state is the pill's exact
+         footprint at this same corner. */
+      clip-path: inset(-80px -80px -80px -80px round 0);
       transform-origin: 100% 100%;
       transition:
         opacity .24s cubic-bezier(.2, .8, .2, 1),
-        transform .38s cubic-bezier(.3, 1.14, .4, 1);
+        clip-path .5s cubic-bezier(.42, 0, .16, 1);
+    }
+    /* The dark card lives on its own layer so the morph can start as the
+       pill's smoked glass and settle into the panel's solid surface. */
+    #openfill-panel-root::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: inherit;
+      background:
+        radial-gradient(420px 220px at 100% 0%, rgba(109, 141, 255, .16), transparent 65%),
+        linear-gradient(180deg, #111b2e, #0b1220);
+      opacity: 1;
+      transition: opacity .34s cubic-bezier(.2, .8, .2, 1);
+    }
+    #openfill-panel-root.of-entering::before {
+      opacity: 0;
+    }
+    #openfill-panel-root.of-entering,
+    #openfill-panel-root.of-opening,
+    #openfill-panel-root.of-closing {
+      -webkit-backdrop-filter: blur(14px) saturate(1.5);
+      backdrop-filter: blur(14px) saturate(1.5);
     }
     #openfill-panel-root:hover { opacity: 1; }
     #openfill-panel-root.of-dragging { opacity: 1; }
-    #openfill-panel-root.of-closing,
     #openfill-panel-root.of-entering {
-      opacity: 0 !important;
-      transform: translateY(12px) scale(.8);
+      opacity: .97;
       pointer-events: none;
     }
     #openfill-panel-root.of-closing {
+      opacity: .97;
+      clip-path: inset(
+        calc(100% - var(--of-morph-h))
+        0
+        0
+        calc(100% - var(--of-morph-w))
+        round var(--of-morph-r)
+      );
+      pointer-events: none;
       transition:
-        opacity .16s cubic-bezier(.4, 0, 1, 1),
-        transform .3s cubic-bezier(.22, 1, .36, 1);
+        opacity .12s cubic-bezier(.4, 0, 1, 1),
+        clip-path .36s cubic-bezier(.32, .72, .3, 1);
+    }
+    /* Unfold from the pill's exact footprint, hold a rounded card while the
+       content arrives, then let the shadow bloom into the final card. */
+    #openfill-panel-root.of-opening {
+      animation: of-unfold .5s both;
+    }
+    @keyframes of-unfold {
+      0% {
+        clip-path: inset(
+          calc(100% - var(--of-morph-h))
+          0
+          0
+          calc(100% - var(--of-morph-w))
+          round var(--of-morph-r)
+        );
+        animation-timing-function: cubic-bezier(.42, 0, .16, 1);
+      }
+      62% {
+        clip-path: inset(0 0 0 0 round 18px);
+        animation-timing-function: cubic-bezier(.4, 0, .2, 1);
+      }
+      100% {
+        clip-path: inset(-80px -80px -80px -80px round 0);
+      }
+    }
+    /* Content rides inside the unfolding surface instead of appearing as a
+       fully-formed card that only zooms. The stagger runs bottom-up so it
+       follows the clip edge as it sweeps toward the header. */
+    #openfill-panel-root .of-head,
+    #openfill-panel-root .of-body > * {
+      transition:
+        opacity .28s cubic-bezier(.2, .8, .2, 1),
+        transform .4s cubic-bezier(.16, 1, .3, 1);
+    }
+    #openfill-panel-root.of-entering .of-head,
+    #openfill-panel-root.of-entering .of-body > * {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    #openfill-panel-root.of-stagger .of-head { transition-delay: .2s; }
+    #openfill-panel-root.of-stagger .of-body > *:nth-child(1) { transition-delay: .16s; }
+    #openfill-panel-root.of-stagger .of-body > *:nth-child(2) { transition-delay: .14s; }
+    #openfill-panel-root.of-stagger .of-body > *:nth-child(3) { transition-delay: .12s; }
+    #openfill-panel-root.of-stagger .of-body > *:nth-child(4) { transition-delay: .1s; }
+    #openfill-panel-root.of-stagger .of-body > *:nth-child(5) { transition-delay: .08s; }
+    #openfill-panel-root.of-stagger .of-body > *:nth-child(6) { transition-delay: .06s; }
+    #openfill-panel-root.of-stagger .of-body > *:nth-child(7) { transition-delay: .05s; }
+    #openfill-panel-root.of-stagger .of-body > *:nth-child(8) { transition-delay: .04s; }
+    #openfill-panel-root.of-closing .of-head,
+    #openfill-panel-root.of-closing .of-body > * {
+      opacity: 0;
+      transform: translateY(4px);
+      transition-duration: .12s;
+      transition-delay: 0s;
     }
     #openfill-panel-root.of-closed { display: none; }
     #openfill-panel-root * { box-sizing: border-box; }
@@ -304,9 +398,9 @@
       pointer-events: none;
       will-change: transform, opacity;
       transition:
-        opacity .16s cubic-bezier(.4, 0, 1, 1),
-        transform .26s cubic-bezier(.5, 0, .75, 0),
-        visibility 0s linear .26s;
+        opacity .2s cubic-bezier(.4, 0, 1, 1),
+        transform .32s cubic-bezier(.5, 0, .75, 0),
+        visibility 0s linear .32s;
     }
     #openfill-launcher-root.show {
       opacity: 1;
@@ -470,18 +564,30 @@
        .of-force-motion (the default in this local build) skip every rule. */
     @media (prefers-reduced-motion: reduce) {
       #openfill-panel-root:not(.of-force-motion) {
+        clip-path: none;
         transition:
           opacity .2s cubic-bezier(.2, .8, .2, 1),
           transform .24s cubic-bezier(.2, .8, .2, 1);
       }
+      #openfill-panel-root:not(.of-force-motion).of-opening {
+        animation: none;
+      }
       #openfill-panel-root:not(.of-force-motion).of-closing,
       #openfill-panel-root:not(.of-force-motion).of-entering {
+        opacity: 0;
+        clip-path: none;
         transform: translateY(0) scale(.97);
       }
       #openfill-panel-root:not(.of-force-motion).of-closing {
         transition:
           opacity .2s cubic-bezier(.2, .8, .2, 1),
           transform .24s cubic-bezier(.2, .8, .2, 1);
+      }
+      #openfill-panel-root:not(.of-force-motion) .of-head,
+      #openfill-panel-root:not(.of-force-motion) .of-body > * {
+        opacity: 1;
+        transform: none;
+        transition: none;
       }
       #openfill-launcher-root:not(.of-force-motion) {
         transform: translate3d(0, 6px, 0) scale(.94);
@@ -644,6 +750,14 @@
       if (e.key === "Escape" && !closed) {
         e.stopPropagation();
         closePanel();
+      }
+    });
+    // The class drives the clip animation; clear it when the animation ends so
+    // a later open can replay from the same state and reduced-motion gating
+    // never gets stuck on an old opening flag.
+    root.addEventListener("animationend", (e) => {
+      if (e.target === root && e.animationName === "of-unfold") {
+        root.classList.remove("of-opening");
       }
     });
     wireDrag(root.querySelector(".of-head"));
@@ -897,7 +1011,26 @@
       clearTimeout(closeTimer);
       closeTimer = null;
     }
+    if (staggerTimer) {
+      clearTimeout(staggerTimer);
+      staggerTimer = null;
+    }
+    // If close lands while the unfold is still running, freeze the clip at its
+    // current shape first so the close transition shrinks from where the eye
+    // is, instead of snapping to the fully open card.
+    if (root.classList.contains("of-opening")) {
+      const liveClip = getComputedStyle(root).clipPath;
+      root.classList.remove("of-opening", "of-stagger");
+      if (liveClip && liveClip !== "none") {
+        root.style.clipPath = liveClip;
+        void root.offsetWidth;
+        root.style.clipPath = "";
+      }
+    } else {
+      root.classList.remove("of-stagger");
+    }
     positionLauncher();
+    setMorphSize();
     root.classList.remove("of-entering");
     root.classList.add("of-closing");
     closeTimer = setTimeout(() => {
@@ -906,7 +1039,7 @@
       root.classList.add("of-closed");
       root.classList.remove("of-closing");
       root.setAttribute("aria-hidden", "true");
-    }, 300);
+    }, 380);
     launcherTimer = setTimeout(() => {
       launcherTimer = null;
       if (!closed || !launcher) return;
@@ -930,15 +1063,21 @@
       clearTimeout(closeTimer);
       closeTimer = null;
     }
+    if (staggerTimer) {
+      clearTimeout(staggerTimer);
+      staggerTimer = null;
+    }
     if (launcher) {
       launcher.classList.remove("show");
       launcher.setAttribute("aria-hidden", "true");
       setLauncherAttention(false);
     }
+    setMorphSize();
+    root.classList.remove("of-closing", "of-stagger");
+    root.classList.add("of-opening", "of-stagger");
+    root.classList.add("of-entering");
     root.classList.remove("of-closed");
     root.removeAttribute("aria-hidden");
-    root.classList.remove("of-closing");
-    root.classList.add("of-entering");
     // Paint the start state once so removing it animates instead of snapping.
     void root.offsetWidth;
     requestAnimationFrame(() => {
@@ -949,7 +1088,20 @@
         try { btn.focus({ preventScroll: true }); } catch {}
       }
     });
+    staggerTimer = setTimeout(() => {
+      staggerTimer = null;
+      if (root) root.classList.remove("of-stagger");
+    }, 700);
     requestAnimationFrame(clampPanel);
+  }
+
+  function setMorphSize() {
+    if (!root || !launcher) return;
+    const w = Math.round(launcher.offsetWidth || 132);
+    const h = Math.round(launcher.offsetHeight || 44);
+    root.style.setProperty("--of-morph-w", w + "px");
+    root.style.setProperty("--of-morph-h", h + "px");
+    root.style.setProperty("--of-morph-r", Math.min(h / 2, 22) + "px");
   }
 
   function positionLauncher() {
