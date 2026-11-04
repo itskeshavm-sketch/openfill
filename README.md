@@ -67,7 +67,8 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
   a liquid-glass surface and springs out of the panel corner on a short handoff.
   Reopening is a single morph: the pill's footprint unclips into the card while
   the panel content follows the moving edge, rather than the whole card zooming
-  like a TV menu.
+  like a TV menu. Collapsing or expanding the header bar grows the body out of
+  the header on the same spring instead of switching it on in one frame.
   This local build sets `FORCE_FULL_MOTION = true` in `extension/src/panel.js`,
   so the full morph still plays when Windows or Chrome reports
   **prefers-reduced-motion: reduce**; set it to `false` to honor the system

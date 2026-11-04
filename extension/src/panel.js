@@ -29,6 +29,7 @@
   let closeTimer = null;
   let staggerTimer = null;
   let launcherTimer = null;
+  let bodyAnim = null;
   let suppressClickUntil = 0;
   let memoryCount = 0;
   let memoryPrompt = [];
@@ -184,6 +185,7 @@
     #openfill-panel-root .of-head {
       display: flex; align-items: center; gap: 10px; padding: 11px 12px;
       cursor: grab; touch-action: none; user-select: none; border-bottom: 1px solid transparent;
+      transition: border-bottom-color .26s cubic-bezier(.2, .8, .2, 1);
     }
     #openfill-panel-root.of-dragging .of-head { cursor: grabbing; }
     #openfill-panel-root.of-open .of-head { border-bottom-color: var(--of-border); }
@@ -222,6 +224,9 @@
     }
     #openfill-panel-root .of-body { display: none; padding: 12px; flex-direction: column; gap: 10px; }
     #openfill-panel-root.of-open .of-body { display: flex; }
+    /* Keep the body mounted while it animates shut, even after .of-open is
+       removed, so the panel collapses instead of disappearing. */
+    #openfill-panel-root.of-body-anim .of-body { display: flex; overflow: hidden; }
     #openfill-panel-root .of-status-row {
       display: flex; gap: 8px; align-items: flex-start; padding: 9px 10px;
       border: 1px solid var(--of-border); border-radius: 11px; background: rgba(7, 11, 20, .45);
@@ -639,8 +644,8 @@
     document.documentElement.appendChild(root);
     createLauncher();
     wire(fields, provider);
-    if (collapsed) collapse();
-    else expand();
+    if (collapsed) collapse(false);
+    else expand(false);
     restorePanelPosition();
     window.addEventListener("resize", () => requestAnimationFrame(() => {
       clampPanel();
@@ -1343,22 +1348,148 @@
     st.innerHTML = "📌 Tracked: <b>" + u.esc((record.company || "") + " — " + (record.title || "").slice(0, 40)) + "</b>";
   }
 
-  function collapse() {
-    if (!root) return;
-    root.classList.remove("of-open");
+  function setToggleState(open) {
     const tog = root.querySelector(".of-tog");
     const head = root.querySelector(".of-head");
-    if (tog) { tog.textContent = "+"; tog.title = "Expand"; }
-    if (head) head.title = "Drag to move · click to expand";
+    if (tog) {
+      tog.textContent = open ? "−" : "+";
+      tog.title = open ? "Collapse" : "Expand";
+    }
+    if (head) head.title = open ? "Drag to move · click to collapse" : "Drag to move · click to expand";
+  }
+
+  function stopBodyAnim() {
+    if (bodyAnim) {
+      bodyAnim.onfinish = null;
+      bodyAnim.cancel();
+      bodyAnim = null;
+    }
+    if (!root) return;
+    const body = root.querySelector(".of-body");
+    root.classList.remove("of-body-anim");
+    if (body) {
+      body.style.height = "";
+      body.style.opacity = "";
+      body.style.transform = "";
+      body.style.paddingTop = "";
+      body.style.paddingBottom = "";
+    }
+  }
+
+  /* The collapsed bar and the expanded card are the same panel, so the body
+     grows out of the header instead of switching display in one frame. */
+  function collapse(animate = true) {
+    if (!root) return;
+    const body = root.querySelector(".of-body");
+    const wasOpen = root.classList.contains("of-open");
+    if (!body || !wasOpen) {
+      root.classList.remove("of-open");
+      setToggleState(false);
+      stopBodyAnim();
+      requestAnimationFrame(clampPanel);
+      return;
+    }
+    const from = body.getBoundingClientRect().height;
+    root.classList.add("of-body-anim");
+    root.classList.remove("of-open");
+    setToggleState(false);
+    if (!animate || !FORCE_FULL_MOTION || from <= 0) {
+      stopBodyAnim();
+      requestAnimationFrame(clampPanel);
+      return;
+    }
+    if (bodyAnim) {
+      bodyAnim.onfinish = null;
+      bodyAnim.cancel();
+      bodyAnim = null;
+    }
+    const cs = getComputedStyle(body);
+    bodyAnim = body.animate(
+      [
+        {
+          height: from + "px",
+          paddingTop: cs.paddingTop,
+          paddingBottom: cs.paddingBottom,
+          opacity: 1,
+          transform: "translateY(0)",
+        },
+        {
+          height: "0px",
+          paddingTop: "0px",
+          paddingBottom: "0px",
+          opacity: 0,
+          transform: "translateY(4px)",
+        },
+      ],
+      { duration: 260, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "both" }
+    );
+    bodyAnim.onfinish = () => {
+      const anim = bodyAnim;
+      bodyAnim = null;
+      if (anim) anim.cancel();
+      root.classList.remove("of-body-anim");
+      body.style.height = "";
+      body.style.opacity = "";
+      body.style.transform = "";
+      body.style.paddingTop = "";
+      body.style.paddingBottom = "";
+      requestAnimationFrame(clampPanel);
+    };
     requestAnimationFrame(clampPanel);
   }
-  function expand() {
+
+  function expand(animate = true) {
     if (!root) return;
+    const body = root.querySelector(".of-body");
+    const wasOpen = root.classList.contains("of-open");
     root.classList.add("of-open");
-    const tog = root.querySelector(".of-tog");
-    const head = root.querySelector(".of-head");
-    if (tog) { tog.textContent = "−"; tog.title = "Collapse"; }
-    if (head) head.title = "Drag to move · click to collapse";
+    setToggleState(true);
+    if (!body) return;
+    if (!animate || !FORCE_FULL_MOTION || (wasOpen && !bodyAnim)) {
+      stopBodyAnim();
+      requestAnimationFrame(clampPanel);
+      return;
+    }
+    root.classList.add("of-body-anim");
+    const natural = body.scrollHeight;
+    const from = bodyAnim ? body.getBoundingClientRect().height : 0;
+    if (bodyAnim) {
+      bodyAnim.onfinish = null;
+      bodyAnim.cancel();
+      bodyAnim = null;
+    }
+    const cs = getComputedStyle(body);
+    bodyAnim = body.animate(
+      [
+        {
+          height: from + "px",
+          paddingTop: from > 0 ? cs.paddingTop : "0px",
+          paddingBottom: from > 0 ? cs.paddingBottom : "0px",
+          opacity: from > 0 ? 1 : 0,
+          transform: "translateY(" + (from > 0 ? 0 : 6) + "px)",
+        },
+        {
+          height: natural + "px",
+          paddingTop: cs.paddingTop,
+          paddingBottom: cs.paddingBottom,
+          opacity: 1,
+          transform: "translateY(0)",
+        },
+      ],
+      { duration: 340, easing: "cubic-bezier(.22, 1, .36, 1)", fill: "both" }
+    );
+    bodyAnim.onfinish = () => {
+      const anim = bodyAnim;
+      bodyAnim = null;
+      if (anim) anim.cancel();
+      root.classList.remove("of-body-anim");
+      body.style.height = "";
+      body.style.opacity = "";
+      body.style.transform = "";
+      body.style.paddingTop = "";
+      body.style.paddingBottom = "";
+      requestAnimationFrame(clampPanel);
+    };
     requestAnimationFrame(clampPanel);
   }
 
