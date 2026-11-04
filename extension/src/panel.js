@@ -63,7 +63,7 @@
       overflow: hidden;
       opacity: .97;
       transform-origin: 100% 100%;
-      transition: opacity .2s ease, transform .3s cubic-bezier(.2, .9, .3, 1.1);
+      transition: opacity .2s ease, transform .3s cubic-bezier(.22, 1, .36, 1);
     }
     #openfill-panel-root:hover { opacity: 1; }
     #openfill-panel-root.of-dragging { opacity: 1; }
@@ -265,6 +265,44 @@
       z-index: 2147483546;
       right: 18px;
       bottom: 18px;
+      display: block;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      -webkit-appearance: none;
+      appearance: none;
+      color: #e8eefc;
+      font: 13px/1.2 ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      cursor: pointer;
+      opacity: 0;
+      visibility: hidden;
+      transform: translate3d(0, 10px, 0) scale(.86);
+      transform-origin: 100% 100%;
+      pointer-events: none;
+      will-change: transform, opacity;
+      transition:
+        opacity .15s cubic-bezier(.4, 0, .2, 1),
+        transform .22s cubic-bezier(.4, 0, .2, 1),
+        visibility 0s linear .22s;
+    }
+    #openfill-launcher-root.show {
+      opacity: 1;
+      visibility: visible;
+      transform: translate3d(0, 0, 0) scale(1);
+      pointer-events: auto;
+      transition:
+        opacity .2s cubic-bezier(.2, .8, .2, 1),
+        transform .32s cubic-bezier(.22, 1, .36, 1),
+        visibility 0s;
+    }
+    #openfill-launcher-root:focus-visible {
+      outline: 2px solid rgba(124, 168, 255, .75); outline-offset: 3px;
+    }
+    /* The surface owns the hover lift and paint effects, leaving the root
+       free to animate one compositor-only entrance transform. */
+    #openfill-launcher-root .of-launcher-surface {
+      position: relative;
       display: flex;
       align-items: center;
       gap: 9px;
@@ -276,48 +314,42 @@
         linear-gradient(180deg, rgba(17, 27, 46, .98), rgba(11, 18, 32, .98));
       box-shadow: 0 16px 38px rgba(2, 6, 23, .5), 0 1px 0 rgba(255, 255, 255, .05) inset;
       color: #e8eefc;
-      font: 13px/1.2 ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       cursor: pointer;
-      opacity: 0;
-      visibility: hidden;
-      transform: translateY(12px) scale(.72);
+      transform: translate3d(0, 0, 0) scale(1);
       transform-origin: 100% 100%;
-      pointer-events: none;
-      transition:
-        opacity .18s ease,
-        transform .32s cubic-bezier(.2, .9, .3, 1.15),
-        visibility 0s linear .32s,
-        box-shadow .2s,
-        border-color .2s;
+      transition: transform .18s cubic-bezier(.22, 1, .36, 1);
+      will-change: transform;
     }
-    #openfill-launcher-root.show {
-      opacity: 1;
-      visibility: visible;
-      transform: translateY(0) scale(1);
-      pointer-events: auto;
-      transition:
-        opacity .18s ease,
-        transform .32s cubic-bezier(.2, .9, .3, 1.15),
-        visibility 0s,
-        box-shadow .2s,
-        border-color .2s;
-    }
-    #openfill-launcher-root.show:hover {
-      transform: translateY(-2px) scale(1.01);
-      border-color: rgba(109, 141, 255, .5);
+    #openfill-launcher-root .of-launcher-surface::before {
+      content: "";
+      position: absolute;
+      z-index: 0;
+      inset: -1px;
+      border: 1px solid rgba(109, 141, 255, .5);
+      border-radius: inherit;
       box-shadow: 0 20px 44px rgba(2, 6, 23, .58), 0 0 0 1px rgba(109, 141, 255, .16) inset;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s cubic-bezier(.2, .8, .2, 1);
+      will-change: opacity;
     }
-    #openfill-launcher-root.show:active { transform: translateY(0) scale(.96); }
-    #openfill-launcher-root:focus-visible {
-      outline: 2px solid rgba(124, 168, 255, .75); outline-offset: 3px;
+    #openfill-launcher-root.show:hover .of-launcher-surface {
+      transform: translate3d(0, -2px, 0) scale(1.01);
+    }
+    #openfill-launcher-root.show:hover .of-launcher-surface::before { opacity: 1; }
+    #openfill-launcher-root.show:active .of-launcher-surface {
+      transform: translate3d(0, 0, 0) scale(.96);
+      transition-duration: .1s;
     }
     #openfill-launcher-root .of-launcher-brand {
+      position: relative; z-index: 1;
       width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
       flex: none; font-size: 10.5px; font-weight: 900; letter-spacing: -.4px; color: #06111f;
       background: linear-gradient(135deg, var(--of-accent), var(--of-accent-2));
       box-shadow: 0 6px 16px rgba(109, 141, 255, .38);
     }
     #openfill-launcher-root .of-launcher-copy {
+      position: relative; z-index: 1;
       display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
     }
     #openfill-launcher-root .of-launcher-copy b {
@@ -328,24 +360,59 @@
       color: var(--of-muted); line-height: 1.1;
     }
     #openfill-launcher-root .of-launcher-dot {
-      position: absolute; top: 5px; right: 6px; width: 8px; height: 8px; border-radius: 50%;
+      position: absolute; z-index: 1; top: 5px; right: 6px; width: 8px; height: 8px; border-radius: 50%;
       background: var(--of-accent-2);
-      box-shadow: 0 0 0 3px #0b1220, 0 0 12px rgba(53, 208, 186, .8);
-      opacity: 0; transform: scale(.3); transition: opacity .18s, transform .22s;
+      box-shadow: 0 0 0 3px #0b1220, 0 0 10px rgba(53, 208, 186, .55);
+      opacity: 0; transform: scale(.3);
+      pointer-events: none;
+      will-change: transform, opacity;
+      transition: opacity .18s cubic-bezier(.2, .8, .2, 1), transform .24s cubic-bezier(.22, 1, .36, 1);
+    }
+    /* The attention pulse uses transform/opacity only. Animating box-shadow
+       here would repaint the pill on every frame. */
+    #openfill-launcher-root .of-launcher-dot::after {
+      content: "";
+      position: absolute;
+      inset: -2px;
+      border: 1.5px solid rgba(53, 208, 186, .9);
+      border-radius: 50%;
+      opacity: 0;
+      transform: scale(.6);
+      pointer-events: none;
+      will-change: transform, opacity;
     }
     #openfill-launcher-root.of-attention .of-launcher-dot {
-      opacity: 1; transform: scale(1); animation: of-dot 1.6s ease-in-out infinite;
+      opacity: 1; transform: scale(1);
+      animation: of-dot-core 1.8s cubic-bezier(.2, .7, .3, 1) infinite;
     }
-    @keyframes of-dot {
-      0%, 100% { transform: scale(1); box-shadow: 0 0 0 3px #0b1220, 0 0 10px rgba(53, 208, 186, .65); }
-      50% { transform: scale(.78); box-shadow: 0 0 0 3px #0b1220, 0 0 16px rgba(53, 208, 186, .95); }
+    #openfill-launcher-root.of-attention .of-launcher-dot::after {
+      animation: of-dot-ring 1.8s cubic-bezier(.2, .7, .3, 1) infinite;
+    }
+    @keyframes of-dot-core {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(.82); opacity: .82; }
+    }
+    @keyframes of-dot-ring {
+      0% { transform: scale(.6); opacity: .85; }
+      70%, 100% { transform: scale(2.4); opacity: 0; }
     }
     @media (prefers-reduced-motion: reduce) {
       #openfill-panel-root,
       #openfill-launcher-root,
+      #openfill-launcher-root .of-launcher-surface,
+      #openfill-launcher-root .of-launcher-surface::before,
       #openfill-launcher-root .of-launcher-dot {
         transition-duration: .01ms !important;
         animation-duration: .01ms !important;
+      }
+      #openfill-launcher-root.of-attention .of-launcher-dot {
+        animation: none !important;
+        opacity: 1 !important;
+        transform: scale(1) !important;
+      }
+      #openfill-launcher-root.of-attention .of-launcher-dot::after {
+        animation: none !important;
+        opacity: 0 !important;
       }
     }
   `;
@@ -425,9 +492,11 @@
     launcher.setAttribute("aria-controls", "openfill-panel-root");
     launcher.setAttribute("aria-hidden", "true");
     launcher.innerHTML =
-      '<span class="of-launcher-brand">OF</span>' +
-      '<span class="of-launcher-copy"><b>OpenFill</b><span>Autofill</span></span>' +
-      '<span class="of-launcher-dot" aria-hidden="true"></span>';
+      '<span class="of-launcher-surface">' +
+        '<span class="of-launcher-brand">OF</span>' +
+        '<span class="of-launcher-copy"><b>OpenFill</b><span>Autofill</span></span>' +
+        '<span class="of-launcher-dot" aria-hidden="true"></span>' +
+      '</span>';
     launcher.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -719,7 +788,7 @@
       root.classList.add("of-closed");
       root.classList.remove("of-closing");
       root.setAttribute("aria-hidden", "true");
-    }, 280);
+    }, 300);
     launcherTimer = setTimeout(() => {
       launcherTimer = null;
       if (!closed || !launcher) return;
