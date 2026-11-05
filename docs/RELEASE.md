@@ -55,6 +55,8 @@ zip contains no `sk_…` values.
       `e2e-assistant.js`, and `e2e-options.js` pass.
 - [ ] **Settings → Run the built-in self-test** reports 68/68 with no console
       errors.
+- [ ] **Settings → Open the demo application** fills the form from the sample
+      profile and leaves the intentional blanks empty.
 - [ ] Version in `manifest.json` is new.
 - [ ] Public zip contains no `sk_…` key and no `src/secrets.js` values.
 - [ ] Zip opens with `manifest.json` at the root, not inside an `extension/`

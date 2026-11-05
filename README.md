@@ -163,6 +163,14 @@ makes no network or AI calls, and never reads or writes your profile, saved
 answers, API key, or application history. Use it for a quick check; the E2E
 suites remain the exhaustive coverage.
 
+**Settings → Open the demo application** opens `extension/demo.html`, a realistic
+fictional application with a **Fill this application** button. It runs the same
+parser, matcher, filler, and history planner directly in the page against a
+sample profile, so you can see a complete form populate without a localhost
+server. Chrome does not inject content scripts into extension pages, so the demo
+uses the core directly instead of the floating panel. It never reads or writes
+your stored profile, answers, key, or job history.
+
 `tools/test-form.html` is the localhost sandbox: run
 `node tools/serve-test.js` and open `http://localhost:8788`. It exercises every
 supported control type, profile category, repeated employer/education block,
@@ -231,6 +239,7 @@ extension/
   options.html/js      — sidebar settings + Assistant chat, profile, resume, answers
   dashboard.html/js    — application list + export
   selftest.html/js     — packaged in-browser diagnostics against memory fixtures
+  demo.html/js         — fictional full application with a local Fill button
   icons/               — Page Fold mark: logo.svg, logo-glyph.svg, generated PNGs
 tools/
   gen-icons.js         — rasterizes the Page Fold PNGs (zero deps)

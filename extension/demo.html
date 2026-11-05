@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Senior Software Engineer — Northstar Labs</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #172033;
+      --muted: #667085;
+      --line: #d7dee9;
+      --blue: #2f6fed;
+      --blue-dark: #1d4ed8;
+      --green: #087443;
+      --amber: #b54708;
+      --bg: #eef3f9;
+      --card: #ffffff;
+      --navy: #0f1b33;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(900px 420px at 100% -10%, rgba(47, 111, 237, .10), transparent 62%),
+        var(--bg);
+      font: 14px/1.55 ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    a { color: var(--blue); }
+    .topbar { background: var(--navy); color: #fff; }
+    .topbar-inner {
+      max-width: 980px; margin: 0 auto; padding: 13px 20px;
+      display: flex; align-items: center; gap: 11px;
+    }
+    .brandmark {
+      width: 32px; height: 32px; flex: none; border-radius: 9px;
+      display: grid; place-items: center; font-weight: 900; font-size: 15px;
+      color: #06281d;
+      background: linear-gradient(135deg, #7cf0d8, #35d0ba 58%, #4f8cff);
+      box-shadow: 0 6px 16px rgba(2, 6, 15, .35);
+    }
+    .brandname { font-weight: 800; letter-spacing: -.15px; }
+    .brandname span { color: #9fb3d9; font-weight: 500; margin-left: 4px; }
+    .topnav { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+    .topnav a { color: #c7d5ee; text-decoration: none; font-size: 12px; }
+    .topnav a:hover { color: #fff; text-decoration: underline; }
+    .shell { max-width: 980px; margin: 0 auto; padding: 22px 20px 48px; }
+    .hero-card {
+      border-radius: 16px; padding: 24px 26px;
+      color: #fff; background: linear-gradient(135deg, #10203d, #1a3566 62%, #244a86);
+      box-shadow: 0 18px 40px rgba(15, 27, 51, .18);
+    }
+    .eyebrow {
+      font-size: 10.5px; font-weight: 800; letter-spacing: .1em;
+      text-transform: uppercase; color: #9fc6ff;
+    }
+    .hero-card h1 {
+      margin: 6px 0 0; font-size: 26px; line-height: 1.15;
+      letter-spacing: -.6px;
+    }
+    .meta { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 11px; }
+    .pill {
+      border: 1px solid rgba(255, 255, 255, .18); background: rgba(255, 255, 255, .09);
+      border-radius: 999px; padding: 3px 9px; font-size: 11.5px; color: #e7efff;
+    }
+    .hero-copy { margin: 12px 0 0; max-width: 720px; color: #c7d5ee; font-size: 13px; }
+    .demo-bar {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      margin-top: 16px; padding: 12px 14px;
+      border: 1px solid var(--line); border-radius: 12px; background: var(--card);
+      box-shadow: 0 8px 24px rgba(15, 27, 51, .05);
+    }
+    .demo-bar .note { flex: 1; min-width: 230px; color: var(--muted); font-size: 12px; }
+    .demo-bar .note b { color: #344054; }
+    .btn {
+      border: 1px solid var(--line); border-radius: 9px; padding: 9px 14px;
+      font: inherit; font-weight: 700; cursor: pointer; background: #fff; color: #344054;
+      white-space: nowrap;
+    }
+    .btn:hover { background: #f8fafc; }
+    .btn.primary {
+      border-color: transparent; color: #fff;
+      background: linear-gradient(135deg, #3d7bf5, var(--blue));
+      box-shadow: 0 7px 18px rgba(47, 111, 237, .24);
+    }
+    .btn.primary:hover { filter: brightness(1.06); }
+    .btn:disabled { opacity: .55; cursor: not-allowed; filter: none; }
+    .status {
+      margin: 12px 0 14px; padding: 10px 12px;
+      border: 1px solid var(--line); border-radius: 10px;
+      background: var(--card); color: var(--muted); font-size: 12.5px;
+    }
+    .status.ok { border-color: #a7e3c5; background: #f0fdf6; color: var(--green); }
+    .status.warn { border-color: #f7c98b; background: #fff8ed; color: var(--amber); }
+    .form-card {
+      border: 1px solid var(--line); border-radius: 16px; background: var(--card);
+      padding: 24px; box-shadow: 0 12px 34px rgba(15, 27, 51, .07);
+    }
+    .section { margin-top: 26px; }
+    .section:first-child { margin-top: 0; }
+    .section-title {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 13px; color: #475467;
+      font-size: 11px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase;
+    }
+    .section-title::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+    .block-title {
+      margin: 22px 0 12px; padding-top: 18px; border-top: 1px dashed #e4e9f1;
+      color: #1d2939; font-size: 15px; letter-spacing: -.2px;
+    }
+    .block-title:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
+    .grid2, .grid3 { display: grid; gap: 12px; }
+    .grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .field { min-width: 0; }
+    .field + .field { margin-top: 0; }
+    .field label {
+      display: block; margin-bottom: 5px;
+      color: #344054; font-size: 12px; font-weight: 600;
+    }
+    .req { color: #d92d20; }
+    input, select, textarea {
+      width: 100%; border: 1px solid var(--line); border-radius: 8px;
+      padding: 9px 10px; background: #fff; color: var(--ink);
+      font: inherit; outline: none;
+    }
+    input::placeholder, textarea::placeholder { color: #98a2b3; }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--blue); box-shadow: 0 0 0 3px rgba(47, 111, 237, .15);
+    }
+    textarea { resize: vertical; min-height: 84px; }
+    .of-demo-filled {
+      border-color: #86efac !important;
+      box-shadow: 0 0 0 1px #86efac inset;
+    }
+    .checkline {
+      display: flex; align-items: flex-start; gap: 8px;
+      color: #344054; font-size: 12.5px;
+    }
+    .checkline input { width: auto; margin: 3px 0 0; flex: none; accent-color: var(--blue); }
+    .form-actions {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line);
+    }
+    .form-note { color: var(--muted); font-size: 11.5px; }
+    .foot { margin-top: 16px; color: var(--muted); font-size: 11px; line-height: 1.55; }
+    .foot b { color: #475467; }
+    @media (max-width: 720px) {
+      .shell { padding: 16px 12px 34px; }
+      .hero-card { padding: 20px; }
+      .hero-card h1 { font-size: 22px; }
+      .form-card { padding: 18px; }
+      .grid2, .grid3 { grid-template-columns: 1fr; }
+      .topnav { gap: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brandmark" aria-hidden="true">N</div>
+      <div class="brandname">Northstar Labs <span>Careers</span></div>
+      <nav class="topnav" aria-label="Demo links">
+        <a href="selftest.html">Self-test</a>
+        <a href="options.html">OpenFill settings</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="hero-card" aria-labelledby="demo-hero-title">
+      <div class="eyebrow">Open application &middot; Fictional demo</div>
+      <h1 id="demo-hero-title">Senior Software Engineer</h1>
+      <div class="meta">
+        <span class="pill">Remote &mdash; United States</span>
+        <span class="pill">Full-time</span>
+        <span class="pill">Engineering</span>
+      </div>
+      <p class="hero-copy">
+        Northstar Labs builds tools that make complex work feel simple. We are looking for a
+        senior engineer to help shape the platform behind that mission.
+      </p>
+    </section>
+
+    <section class="demo-bar" id="demo-bar" aria-label="Demo controls">
+      <div class="note">
+        <b>Demo application.</b> Fill uses OpenFill's parser, matcher, and filler directly in this
+        page. Nothing is sent, submitted, or saved.
+      </div>
+      <button class="btn primary" id="demo-fill" type="button">Fill this application</button>
+      <button class="btn ghost" id="demo-clear" type="button">Clear fields</button>
+    </section>
+
+    <div class="status" id="demo-status" role="status" aria-live="polite">
+      Ready. Click <b>Fill this application</b> to use the sample profile.
+    </div>
+
+    <section class="form-card">
+      <form id="demo-form" autocomplete="off">
+        <div class="section">
+          <div class="section-title">Personal information</div>
+          <div class="grid2">
+            <div class="field">
+              <label for="demo-first">First name <span class="req">*</span></label>
+              <input id="demo-first" name="demo_first" required />
+            </div>
+            <div class="field">
+              <label for="demo-last">Last name <span class="req">*</span></label>
+              <input id="demo-last" name="demo_last" required />
+            </div>
+          </div>
+          <div class="grid2" style="margin-top:12px">
+            <div class="field">
+              <label for="demo-preferred">Preferred name</label>
+              <input id="demo-preferred" name="demo_preferred" />
+            </div>
+            <div class="field">
+              <label for="demo-email">Email address <span class="req">*</span></label>
+              <input id="demo-email" name="demo_email" type="email" required />
+            </div>
+          </div>
+          <div class="grid2" style="margin-top:12px">
+            <div class="field">
+              <label for="demo-phone">Phone number <span class="req">*</span></label>
+              <input id="demo-phone" name="demo_phone" type="tel" placeholder="+1 (555) 000-0000" required />
+            </div>
+            <div class="field">
+              <label for="demo-birth">Date of birth</label>
+              <input id="demo-birth" name="demo_birth" type="date" />
+            </div>
+          </div>
+          <div class="grid2" style="margin-top:12px">
+            <div class="field">
+              <label for="demo-street">Street address</label>
+              <input id="demo-street" name="demo_street" />
+            </div>
+            <div class="field">
+              <label for="demo-address2">Address line 2</label>
+              <input id="demo-address2" name="demo_address2" />
+            </div>
+          </div>
+          <div class="grid3" style="margin-top:12px">
+            <div class="field">
+              <label for="demo-city">City</label>
+              <input id="demo-city" name="demo_city" />
+            </div>
+            <div class="field">
+              <label for="demo-state">State / Province</label>
+              <input id="demo-state" name="demo_state" />
+            </div>
+            <div class="field">
+              <label for="demo-zip">Postal code</label>
+              <input id="demo-zip" name="demo_zip" />
+            </div>
+          </div>
+          <div class="grid2" style="margin-top:12px">
+            <div class="field">
+              <label for="demo-country">Country</label>
+              <select id="demo-country" name="demo_country">
+                <option value="">Select&hellip;</option>
+                <option>United States</option>
+                <option>Canada</option>
+                <option>United Kingdom</option>
+                <option>India</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="demo-linkedin">LinkedIn</label>
+              <input id="demo-linkedin" name="demo_linkedin" type="url" />
+            </div>
+          </div>
+          <div class="grid3" style="margin-top:12px">
+            <div class="field">
+              <label for="demo-github">GitHub</label>
+              <input id="demo-github" name="demo_github" type="url" />
+            </div>
+            <div class="field">
+              <label for="demo-portfolio">Portfolio</label>
+              <input id="demo-portfolio" name="demo_portfolio" type="url" />
+            </div>
+            <div class="field">
+              <label for="demo-website">Website</label>
+              <input id="demo-website" name="demo_website" type="url" />
+            </div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">Education</div>
+          <div class="grid2">
+            <div class="field">
+              <label for="demo-school">School / University</label>
+              <input id="demo-school" name="demo_school" />
+            </div>
+            <div class="field">
+              <label for="demo-degree">Highest degree</label>
+              <select id="demo-degree" name="demo_degree">
+                <option value="">Select&hellip;</option>
+                <option>B.S.</option>
+                <option>M.S.</option>
+                <option>MBA</option>
+                <option>PhD</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid3" style="margin-top:12px">
+            <div class="field">
+              <label for="demo-major">Major</label>
+              <input id="demo-major" name="demo_major" />
+            </div>
+            <div class="field">
+              <label for="demo-grad">Graduation year</label>
+              <input id="demo-grad" name="demo_grad" />
+            </div>
+            <div class="field">
+              <label for="demo-gpa">GPA</label>
+              <input id="demo-gpa" name="demo_gpa" />
+            </div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">Work experience</div>
+          <h3 class="block-title">Current employment</h3>
+          <div class="grid2">
+            <div class="field">
+              <label for="demo-company">Current company</label>
+              <input id="demo-company" name="demo_company" />
+            </div>
+            <div class="field">
+              <label for="demo-title">Current title</label>
+              <input id="demo-title" name="demo_title" />
+            </div>
+          </div>
+          <div class="grid3" style="margin-top:12px">
+            <div class="field">
+              <label for="demo-current-start">Start date</label>
+              <input id="demo-current-start" name="demo_current_start" type="month" />
+            </div>
+            <div class="field">
+              <label for="demo-years">Total years of experience</label>
+              <input id="demo-years" name="demo_years" type="number" min="0" max="60" />
+            </div>
+            <div class="field">
+              <label for="demo-skills">Skills</label>
+              <input id="demo-skills" name="demo_skills" />
+            </div>
+          </div>
+
+          <h3 class="block-title">Previous Employer 1</h3>
+          <div class="grid2">
+            <div class="field">
+              <label for="demo-prev-company">Company name</label>
+              <input id="demo-prev-company" name="demo_prev_company" />
+            </div>
+            <div class="field">
+              <label for="demo-prev-title">Job title</label>
+              <input id="demo-prev-title" name="demo_prev_title" />
+            </div>
+          </div>
+          <div class="grid2" style="margin-top:12px">
+            <div class="field">
+              <label for="demo-prev-start">Start date</label>
+              <input id="demo-prev-start" name="demo_prev_start" type="month" />
+            </div>
+            <div class="field">
+              <label for="demo-prev-end">End date</label>
+              <input id="demo-prev-end" name="demo_prev_end" type="month" />
+            </div>
+          </div>
+          <div class="field" style="margin-top:12px">
+            <label for="demo-prev-summary">What did you do there? (roles &amp; responsibilities)</label>
+            <textarea id="demo-prev-summary" name="demo_prev_summary" rows="3"></textarea>
+          </div>
+        </div>
+
+        <div class="section">
+          <h2 class="section-title" style="margin-bottom:13px">Application questions</h2>
+          <div class="grid2">
+            <div class="field">
+              <label for="demo-auth">Are you authorized to work in the United States?</label>
+              <select id="demo-auth" name="demo_auth">
+                <option value="">Select&hellip;</option>
+                <option>Yes</option>
+                <option>No</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="demo-sponsor">Will you require sponsorship to work in the United States?</label>
+              <select id="demo-sponsor" name="demo_sponsor">
+                <option value="">Select&hellip;</option>
+                <option>Yes</option>
+                <option>No</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid2" style="margin-top:12px">
+            <div class="field">
+              <label for="demo-over18">Are you over the age of 18?</label>
+              <select id="demo-over18" name="demo_over18">
+                <option value="">Select&hellip;</option>
+                <option>Yes</option>
+                <option>No</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="demo-expected">Expected compensation</label>
+              <input id="demo-expected" name="demo_expected" />
+            </div>
+          </div>
+          <div class="field" style="margin-top:12px">
+            <label for="demo-why">Why do you want to work here?</label>
+            <textarea id="demo-why" name="demo_why" rows="4"></textarea>
+          </div>
+          <div class="grid3" style="margin-top:12px">
+            <div class="field">
+              <label for="demo-veteran">Veteran status</label>
+              <select id="demo-veteran" name="demo_veteran">
+                <option value="">Select&hellip;</option>
+                <option>Yes</option>
+                <option>No</option>
+                <option>Prefer not to say</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="demo-disability">Disability status</label>
+              <select id="demo-disability" name="demo_disability">
+                <option value="">Select&hellip;</option>
+                <option>Yes</option>
+                <option>No</option>
+                <option>Prefer not to say</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="demo-gender">Gender</label>
+              <select id="demo-gender" name="demo_gender">
+                <option value="">Select&hellip;</option>
+                <option>Male</option>
+                <option>Female</option>
+                <option>Non-binary</option>
+                <option>Prefer not to say</option>
+              </select>
+            </div>
+          </div>
+          <label class="checkline" for="demo-consent" style="margin-top:14px">
+            <input type="checkbox" id="demo-consent" name="demo_consent" />
+            <span>I agree to the terms and privacy policy.</span>
+          </label>
+        </div>
+
+        <div class="form-actions">
+          <button class="btn ghost" type="submit" disabled>Submit application</button>
+          <span class="form-note">Submission is disabled in this demo.</span>
+        </div>
+      </form>
+    </section>
+
+    <div class="foot">
+      <b>Fictional company and profile.</b> This page is packaged with OpenFill so the core
+      fill behavior can be tried without a localhost server. It never reads or writes your
+      profile, saved answers, API key, or application history.
+    </div>
+  </main>
+
+  <script src="src/util.js"></script>
+  <script src="src/config.js"></script>
+  <script src="src/parser.js"></script>
+  <script src="src/matcher.js"></script>
+  <script src="src/filler.js"></script>
+  <script src="src/historyFill.js"></script>
+  <script src="demo.js"></script>
+</body>
+</html>

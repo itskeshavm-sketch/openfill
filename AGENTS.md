@@ -42,6 +42,7 @@ extension/
                          Assistant chat
   dashboard.html/js      local application tracker + CSV/JSON export
   selftest.html/js       packaged in-browser diagnostics: real modules, memory fixtures
+  demo.html/js           fictional full application; local Fill button, sample profile
   src/
     secrets.js           local-only keys (gitignored; public build uses a stub)
     util.js              DOM/storage/glob helpers; window.__OF.util
@@ -171,7 +172,9 @@ node tools/test-assistant.js
 node tools/test-site-memory.js
 
 # built-in self-test: Settings -> Run the built-in self-test
-# (or open extension/selftest.html directly; no server, no headless Chrome)
+# demo application: Settings -> Open the demo application
+# (or open extension/selftest.html / extension/demo.html directly;
+#  no server, no headless Chrome)
 
 # real Chromium E2E
 node tools/e2e-form.js
@@ -198,14 +201,15 @@ Expected counts after a healthy change:
 | `e2e-form-hard.js` | 151 |
 | `e2e-site-memory.js` | 72 |
 | `e2e-assistant.js` | 56 |
-| `test-release.js` | 36 |
+| `test-release.js` | 37 |
 | `extension/selftest.html` | 68 |
 
 The E2E scripts exit nonzero on failure and print `FAIL …`; a pass prints
 `ALL … PASSED (n)`. Do not “fix” a count by deleting assertions unless the
 behavior was intentionally removed. The packaged self-test should report
 68/68 in well under a second; it is the quick check, not a replacement for the
-E2E suites.
+E2E suites. The demo application should fill its core fields and leave the
+intentional blanks (gender, consent, expected compensation) empty.
 
 ## Release
 
@@ -222,7 +226,7 @@ a shared zip.
 
 After a change, run at least the relevant unit suite plus `e2e-form`,
 `e2e-site-memory`, and `e2e-form-hard`; run `e2e-assistant` for AI/assistant
-changes. Then rebuild, verify 36 release checks, rerun release E2E with `OF_EXT`,
+changes. Then rebuild, verify 37 release checks, rerun release E2E with `OF_EXT`,
 and report the new SHA-256.
 
 ## Known gotchas
