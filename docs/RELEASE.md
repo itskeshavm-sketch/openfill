@@ -53,6 +53,8 @@ zip contains no `sk_…` values.
 - [ ] `node tools/test-release.js` passes.
 - [ ] `node tools/e2e-form.js`, `e2e-form-hard.js`, `e2e-site-memory.js`,
       `e2e-assistant.js`, and `e2e-options.js` pass.
+- [ ] **Settings → Run the built-in self-test** reports 68/68 with no console
+      errors.
 - [ ] Version in `manifest.json` is new.
 - [ ] Public zip contains no `sk_…` key and no `src/secrets.js` values.
 - [ ] Zip opens with `manifest.json` at the root, not inside an `extension/`

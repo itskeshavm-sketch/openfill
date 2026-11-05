@@ -66,6 +66,7 @@ try {
   check("background worker present", pub.files.has(manifest.background.service_worker));
   check("popup present", pub.files.has(manifest.action.default_popup));
   check("options page present", pub.files.has(manifest.options_page));
+  check("built-in self-test is packaged", pub.files.has("selftest.html") && pub.files.has("selftest.js"));
   for (const p of Object.values(manifest.icons || {})) check("icon present: " + p, pub.files.has(p));
 
   const zippedManifest = JSON.parse(textOf(pub.files, "manifest.json"));

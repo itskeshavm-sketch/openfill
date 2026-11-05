@@ -155,6 +155,14 @@ application page with the unpacked extension, and reports which fields the
 parser/matcher recognise. It never clicks Fill and never submits. Results and
 known ATS gaps are in [`docs/LIVE-SITES.md`](docs/LIVE-SITES.md).
 
+**Settings → Run the built-in self-test** opens `extension/selftest.html`, a
+packaged diagnostics page that loads the real parser, matcher, filler, history
+planner, site-memory helpers, and tracker against fixtures built in memory. It
+runs in a fraction of a second, needs no localhost server or headless browser,
+makes no network or AI calls, and never reads or writes your profile, saved
+answers, API key, or application history. Use it for a quick check; the E2E
+suites remain the exhaustive coverage.
+
 `tools/test-form.html` is the localhost sandbox: run
 `node tools/serve-test.js` and open `http://localhost:8788`. It exercises every
 supported control type, profile category, repeated employer/education block,
@@ -222,6 +230,7 @@ extension/
   popup.html/js        — toolbar popup
   options.html/js      — sidebar settings + Assistant chat, profile, resume, answers
   dashboard.html/js    — application list + export
+  selftest.html/js     — packaged in-browser diagnostics against memory fixtures
   icons/               — Page Fold mark: logo.svg, logo-glyph.svg, generated PNGs
 tools/
   gen-icons.js         — rasterizes the Page Fold PNGs (zero deps)
