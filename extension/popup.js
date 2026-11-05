@@ -1,5 +1,6 @@
 "use strict";
 
+document.getElementById("demo").href = chrome.runtime.getURL("demo.html");
 document.getElementById("dashboard").href = chrome.runtime.getURL("dashboard.html");
 document.getElementById("settings").href = chrome.runtime.getURL("options.html");
 document.getElementById("assistant").href = chrome.runtime.getURL("options.html#assistant");
@@ -24,6 +25,9 @@ document.getElementById("assistant").href = chrome.runtime.getURL("options.html#
 })();
 document.getElementById("goProfile").onclick = () => {
   chrome.tabs.create({ url: chrome.runtime.getURL("options.html#profile") });
+};
+document.getElementById("goDemo").onclick = () => {
+  chrome.tabs.create({ url: chrome.runtime.getURL("demo.html?welcome=1") });
 };
 
 async function activeTab() {

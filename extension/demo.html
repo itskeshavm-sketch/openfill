@@ -73,6 +73,30 @@
     }
     .demo-bar .note { flex: 1; min-width: 230px; color: var(--muted); font-size: 12px; }
     .demo-bar .note b { color: #344054; }
+    .welcome {
+      display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap;
+      margin-top: 16px; padding: 14px 16px;
+      border: 1px solid #9fd9cc; border-radius: 12px;
+      background: linear-gradient(135deg, #effcf8, #f4f9ff);
+      box-shadow: 0 8px 24px rgba(15, 27, 51, .05);
+    }
+    .welcome[hidden] { display: none; }
+    .welcome-mark {
+      width: 26px; height: 26px; flex: none; border-radius: 50%;
+      display: grid; place-items: center;
+      color: #fff; background: linear-gradient(135deg, #35d0ba, #2f8f7c);
+      font-weight: 900; font-size: 13px;
+    }
+    .welcome-copy { flex: 1; min-width: 240px; color: #344054; font-size: 12.5px; }
+    .welcome-copy b { color: #0b5e4a; }
+    .welcome-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .welcome-actions .btn { padding: 7px 11px; font-size: 12px; }
+    @keyframes demoPulse {
+      0%, 100% { box-shadow: 0 7px 18px rgba(47, 111, 237, .24), 0 0 0 0 rgba(47, 111, 237, .38); }
+      50% { box-shadow: 0 7px 18px rgba(47, 111, 237, .24), 0 0 0 7px rgba(47, 111, 237, 0); }
+    }
+    #demo-fill.pulse { animation: demoPulse 1.9s ease-out infinite; }
+    @media (prefers-reduced-motion: reduce) { #demo-fill.pulse { animation: none; } }
     .btn {
       border: 1px solid var(--line); border-radius: 9px; padding: 9px 14px;
       font: inherit; font-weight: 700; cursor: pointer; background: #fff; color: #344054;
@@ -181,6 +205,19 @@
         Northstar Labs builds tools that make complex work feel simple. We are looking for a
         senior engineer to help shape the platform behind that mission.
       </p>
+    </section>
+
+    <section class="welcome" id="demo-welcome" hidden aria-label="OpenFill is installed">
+      <div class="welcome-mark" aria-hidden="true">✓</div>
+      <div class="welcome-copy">
+        <b>OpenFill is installed.</b> This is a live demo application. Click
+        <b>Fill this application</b> below to watch OpenFill complete the form from a
+        sample profile. Nothing is sent, submitted, or saved.
+      </div>
+      <div class="welcome-actions">
+        <a class="btn" href="options.html#profile" target="_blank">Add my details</a>
+        <a class="btn ghost" href="selftest.html" target="_blank">Run the self-test</a>
+      </div>
     </section>
 
     <section class="demo-bar" id="demo-bar" aria-label="Demo controls">

@@ -96,7 +96,10 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
    or the `extension/` folder in a local checkout that has `src/secrets.js`.
    A fresh clone has no `src/secrets.js`; run `node tools/build-release.js`
    first to produce a keyless unpacked folder.
-3. Click the puzzle piece → pin **OpenFill**.
+3. Click the puzzle piece → pin **OpenFill**. A fresh install opens the
+   **demo application** automatically: click **Fill this application** to see a
+   complete form populate from a sample profile. No server, network, or API key
+   is needed for the demo.
 4. Open OpenFill **Settings** → choose **Mercury 3** (default) or **Cline** →
    paste that provider's API key → **Test AI models**. A local checkout may
    pre-wire keys in the gitignored `src/secrets.js`; public release builds ship a
@@ -161,15 +164,18 @@ planner, site-memory helpers, and tracker against fixtures built in memory. It
 runs in a fraction of a second, needs no localhost server or headless browser,
 makes no network or AI calls, and never reads or writes your profile, saved
 answers, API key, or application history. Use it for a quick check; the E2E
-suites remain the exhaustive coverage.
+suites remain the exhaustive coverage. The page also links to the demo
+application at the top.
 
-**Settings → Open the demo application** opens `extension/demo.html`, a realistic
-fictional application with a **Fill this application** button. It runs the same
-parser, matcher, filler, and history planner directly in the page against a
-sample profile, so you can see a complete form populate without a localhost
-server. Chrome does not inject content scripts into extension pages, so the demo
-uses the core directly instead of the floating panel. It never reads or writes
-your stored profile, answers, key, or job history.
+**Settings → Demo application** opens `extension/demo.html`, a realistic
+fictional application with a **Fill this application** button. It also opens
+automatically on a fresh install, and is linked from the toolbar popup and the
+self-test page. It runs the same parser, matcher, filler, and history planner
+directly in the page against a sample profile, so you can see a complete form
+populate without a localhost server. Chrome does not inject content scripts into
+extension pages, so the demo uses the core directly instead of the floating
+panel. It never reads or writes your stored profile, answers, key, or job
+history.
 
 `tools/test-form.html` is the localhost sandbox: run
 `node tools/serve-test.js` and open `http://localhost:8788`. It exercises every

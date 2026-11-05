@@ -67,6 +67,16 @@
     .summary-copy { flex: 1; min-width: 200px; color: var(--muted); font-size: 12px; }
     .summary.ok .summary-copy { color: #c7f9e9; }
     .summary.bad .summary-copy { color: #fecdd3; }
+    .demo-callout {
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+      margin: 0 0 16px; padding: 12px 14px;
+      border: 1px solid rgba(53, 208, 186, .3); border-radius: 12px;
+      background: linear-gradient(135deg, rgba(53, 208, 186, .08), rgba(109, 141, 255, .07));
+    }
+    .demo-callout .copy { flex: 1; min-width: 220px; color: var(--muted); font-size: 12px; }
+    .demo-callout .copy b { color: var(--text); }
+    .btn.demo { border-color: rgba(53, 208, 186, .4); background: rgba(53, 208, 186, .1); color: #8ff0df; text-decoration: none; }
+    .btn.demo:hover { background: rgba(53, 208, 186, .17); }
     .grid {
       display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(340px, .85fr);
       gap: 16px; align-items: start;
@@ -180,6 +190,14 @@
         <button class="btn" id="copyBtn" type="button">Copy report</button>
       </div>
     </header>
+
+    <div class="demo-callout">
+      <div class="copy">
+        <b>Want to see it fill a real application?</b> Open the packaged demo — a
+        fictional job application with a one-click Fill button. No server needed.
+      </div>
+      <a class="btn demo" href="demo.html" target="_blank">Open demo application →</a>
+    </div>
 
     <div class="summary" id="summary" role="status" aria-live="polite">
       <div class="stat pass"><b id="statPass">–</b><span>passed</span></div>

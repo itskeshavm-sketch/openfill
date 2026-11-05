@@ -42,7 +42,7 @@ extension/
                          Assistant chat
   dashboard.html/js      local application tracker + CSV/JSON export
   selftest.html/js       packaged in-browser diagnostics: real modules, memory fixtures
-  demo.html/js           fictional full application; local Fill button, sample profile
+  demo.html/js           fictional full application; opens on install, local Fill button
   src/
     secrets.js           local-only keys (gitignored; public build uses a stub)
     util.js              DOM/storage/glob helpers; window.__OF.util
@@ -172,8 +172,9 @@ node tools/test-assistant.js
 node tools/test-site-memory.js
 
 # built-in self-test: Settings -> Run the built-in self-test
-# demo application: Settings -> Open the demo application
-# (or open extension/selftest.html / extension/demo.html directly;
+# demo application: Settings -> Demo application, popup -> Demo, or self-test CTA
+# (a fresh install opens demo.html?welcome=1 automatically; or open
+#  extension/selftest.html / extension/demo.html directly;
 #  no server, no headless Chrome)
 
 # real Chromium E2E

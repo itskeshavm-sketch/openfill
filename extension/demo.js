@@ -16,6 +16,8 @@
   const clearBtn = document.getElementById("demo-clear");
   const statusEl = document.getElementById("demo-status");
   const demoBar = document.getElementById("demo-bar");
+  const welcomeEl = document.getElementById("demo-welcome");
+  const isWelcome = new URLSearchParams(location.search).get("welcome") === "1";
 
   const PROFILE = {
     fullName: "Riley Chen",
@@ -113,6 +115,8 @@
     }
 
     fillBtn.disabled = true;
+    fillBtn.classList.remove("pulse");
+    if (welcomeEl) welcomeEl.hidden = true;
     clearHighlights();
     setStatus("Filling the application with the sample profile…");
 
@@ -158,6 +162,12 @@
     form.reset();
     clearHighlights();
     setStatus("Cleared. Click Fill this application to try the sample profile again.");
+  }
+
+  if (isWelcome && welcomeEl) {
+    welcomeEl.hidden = false;
+    fillBtn.classList.add("pulse");
+    setStatus("OpenFill is installed. Click Fill this application to see it complete this fictional form.");
   }
 
   form.addEventListener("submit", (e) => {

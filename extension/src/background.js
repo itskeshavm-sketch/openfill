@@ -383,7 +383,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
 /* ---------- context menu: track job ---------- */
 
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener((details) => {
   // Seed locally-stored settings with the pre-wired key so the popup/connection
   // status reflect it immediately; user-saved settings always win afterwards.
   chrome.storage.local.get("settings", ({ settings }) => {
@@ -405,6 +405,11 @@ chrome.runtime.onInstalled.addListener(() => {
   try {
     updateBadge();
   } catch {}
+  // A fresh install should show what OpenFill does before asking for anything.
+  // The demo is a packaged extension page, so this needs no server or network.
+  if (details && details.reason === "install") {
+    chrome.tabs.create({ url: chrome.runtime.getURL("demo.html?welcome=1") }, () => void chrome.runtime.lastError);
+  }
 });
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
