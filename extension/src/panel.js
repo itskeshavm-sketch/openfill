@@ -201,11 +201,10 @@
     #openfill-panel-root.of-dragging .of-head { cursor: grabbing; }
     #openfill-panel-root.of-open .of-head { border-bottom-color: var(--of-border); }
     #openfill-panel-root .of-brand {
-      width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center;
-      flex: none; font-size: 11px; font-weight: 900; letter-spacing: -.4px; color: #06111f;
-      background: linear-gradient(135deg, var(--of-accent), var(--of-accent-2));
-      box-shadow: 0 6px 18px rgba(109, 141, 255, .35);
+      width: 30px; height: 30px; display: grid; place-items: center; flex: none;
+      filter: drop-shadow(0 6px 14px rgba(2, 6, 15, .45));
     }
+    #openfill-panel-root .of-brand svg { width: 30px; height: 30px; display: block; }
     #openfill-panel-root .of-title { min-width: 0; flex: 1; }
     #openfill-panel-root .of-title b { display: block; font-size: 13px; letter-spacing: -.1px; }
     #openfill-panel-root .of-title span { display: block; font-size: 10.5px; color: var(--of-muted); margin-top: 1px; }
@@ -531,17 +530,10 @@
     }
     #openfill-launcher-root .of-launcher-brand {
       position: relative; z-index: 1;
-      width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
-      flex: none; font-size: 10.5px; font-weight: 900; letter-spacing: -.4px; color: #06111f;
-      background:
-        radial-gradient(circle at 32% 22%, rgba(255, 255, 255, .85), rgba(255, 255, 255, 0) 42%),
-        linear-gradient(135deg, var(--of-accent), var(--of-accent-2));
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, .5),
-        inset 0 -2px 5px rgba(6, 17, 31, .22),
-        0 6px 16px rgba(109, 141, 255, .34);
-      text-shadow: 0 1px 0 rgba(255, 255, 255, .25);
+      width: 32px; height: 32px; display: grid; place-items: center; flex: none;
+      filter: drop-shadow(0 4px 10px rgba(2, 6, 15, .5));
     }
+    #openfill-launcher-root .of-launcher-brand svg { width: 32px; height: 32px; display: block; }
     #openfill-launcher-root .of-launcher-copy {
       position: relative; z-index: 1;
       display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
@@ -694,10 +686,51 @@
     document.documentElement.appendChild(style);
   }
 
+  // Inline Page Fold mark. Each instance gets its own gradient/filter ids so
+  // the panel and launcher can coexist in the same host document.
+  const BRAND_ID = "of" + Math.random().toString(36).slice(2, 8);
+  function brandMark(prefix) {
+    const p = prefix;
+    return `<svg viewBox="0 0 128 128" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="${p}-tile" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#172a4c"/><stop offset=".55" stop-color="#0f1a30"/><stop offset="1" stop-color="#080e1b"/>
+        </linearGradient>
+        <radialGradient id="${p}-glow" cx=".28" cy=".12" r=".9">
+          <stop offset="0" stop-color="#ffffff" stop-opacity=".2"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="${p}-paper" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#ffffff"/><stop offset=".58" stop-color="#eef3fb"/><stop offset="1" stop-color="#d9e3f4"/>
+        </linearGradient>
+        <linearGradient id="${p}-fold" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#8ff0df"/><stop offset="1" stop-color="#35d0ba"/>
+        </linearGradient>
+        <linearGradient id="${p}-check" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#35d0ba"/><stop offset="1" stop-color="#3c74e8"/>
+        </linearGradient>
+        <filter id="${p}-shadow" x="-40%" y="-30%" width="180%" height="180%">
+          <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#02060f" flood-opacity=".5"/>
+        </filter>
+      </defs>
+      <rect x="3" y="3" width="122" height="122" rx="30" fill="url(#${p}-tile)"/>
+      <rect x="3" y="3" width="122" height="122" rx="30" fill="url(#${p}-glow)"/>
+      <rect x="3" y="3" width="122" height="122" rx="30" fill="none" stroke="#ffffff" stroke-opacity=".18" stroke-width="2"/>
+      <rect x="9" y="9" width="110" height="110" rx="24" fill="none" stroke="#ffffff" stroke-opacity=".055" stroke-width="1"/>
+      <g filter="url(#${p}-shadow)">
+        <path d="M44 22H76L94 40V98C94 102.4 90.4 106 86 106H44C39.6 106 36 102.4 36 98V30C36 25.6 39.6 22 44 22Z" fill="url(#${p}-paper)"/>
+      </g>
+      <path d="M76 22L94 40H82C78.7 40 76 37.3 76 34V22Z" fill="url(#${p}-fold)"/>
+      <path d="M36 86H94V98C94 102.4 90.4 106 86 106H44C39.6 106 36 102.4 36 98V86Z" fill="#35d0ba" fill-opacity=".1"/>
+      <rect x="48" y="50" width="32" height="5" rx="2.5" fill="#b7c6df"/>
+      <rect x="48" y="62" width="24" height="5" rx="2.5" fill="#c8d4e7"/>
+      <path d="M49 88L59 98L80 77" fill="none" stroke="url(#${p}-check)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+  }
+
   function innerHTML() {
     return `
       <div class="of-head" title="Drag to move · click to expand">
-        <span class="of-brand">OF</span>
+        <span class="of-brand">${brandMark(BRAND_ID + "p")}</span>
         <div class="of-title"><b>OpenFill</b><span>Local-first autofill</span></div>
         <span class="of-count"></span>
         <button class="of-tog" type="button" title="Collapse">−</button>
@@ -745,7 +778,7 @@
     launcher.setAttribute("aria-hidden", "true");
     launcher.innerHTML =
       '<span class="of-launcher-surface">' +
-        '<span class="of-launcher-brand">OF</span>' +
+        '<span class="of-launcher-brand">' + brandMark(BRAND_ID + "l") + '</span>' +
         '<span class="of-launcher-copy"><b>OpenFill</b><span>Autofill</span></span>' +
         '<span class="of-launcher-dot" aria-hidden="true"></span>' +
       '</span>';

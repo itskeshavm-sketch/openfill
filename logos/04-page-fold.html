@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenFill logo — 04 Page Fold</title>
+<style>
+  :root{
+    --bg:#070b14;
+    --text:#e8eefc;
+    --muted:#93a3bf;
+    --line:rgba(148,163,184,.16);
+    --indigo:#6d8dff;
+    --teal:#35d0ba;
+  }
+  *{box-sizing:border-box}
+  html{color-scheme:dark}
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      radial-gradient(60% 50% at 15% 0%, rgba(109,141,255,.16), transparent 60%),
+      radial-gradient(50% 50% at 90% 10%, rgba(53,208,186,.10), transparent 60%),
+      linear-gradient(180deg,#070b14,#05080f 60%,#070b14);
+    color:var(--text);
+    font-family:ui-sans-serif,-apple-system,"Segoe UI Variable Display","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;
+    background-image:
+      linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+    background-size:64px 64px;
+    mask-image:radial-gradient(70% 60% at 50% 18%, #000, transparent 82%);
+    -webkit-mask-image:radial-gradient(70% 60% at 50% 18%, #000, transparent 82%);
+  }
+  .page{max-width:1120px;margin:0 auto;padding:56px 28px 90px;position:relative}
+  .kicker{display:inline-flex;align-items:center;gap:10px;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:650}
+  .kicker .dot{width:7px;height:7px;border-radius:50%;background:var(--teal);box-shadow:0 0 14px var(--teal)}
+  h1{font-size:clamp(34px,5vw,56px);letter-spacing:-.045em;line-height:1;margin:16px 0 12px;font-weight:750}
+  .lede{max-width:660px;margin:0;color:var(--muted);font-size:16px;line-height:1.6}
+  .stage{
+    position:relative;margin-top:34px;min-height:450px;border:1px solid var(--line);border-radius:32px;
+    background:
+      radial-gradient(70% 90% at 50% 0%, rgba(109,141,255,.10), transparent 60%),
+      linear-gradient(155deg, rgba(22,34,58,.72), rgba(8,13,24,.9));
+    box-shadow:0 40px 100px rgba(2,6,18,.55), inset 0 1px 0 rgba(255,255,255,.06);
+    display:grid;place-items:center;padding:64px 32px;overflow:hidden;
+  }
+  .stage::before{
+    content:"";position:absolute;inset:-40%;
+    background:radial-gradient(closest-side, rgba(109,141,255,.14), transparent 70%);
+    filter:blur(20px);pointer-events:none;
+  }
+  .stage::after{
+    content:"";position:absolute;left:10%;right:10%;bottom:0;height:1px;
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.16),transparent);
+  }
+  .stage-glow{
+    position:absolute;width:520px;height:520px;border-radius:50%;
+    background:radial-gradient(circle, rgba(53,208,186,.12), transparent 64%);
+    filter:blur(10px);pointer-events:none;
+  }
+  .lockup{display:flex;align-items:center;gap:clamp(18px,3vw,32px);position:relative;z-index:1}
+  .mark{width:clamp(96px,14vw,144px);height:auto;filter:drop-shadow(0 24px 40px rgba(3,8,20,.55))}
+  .wordmark{font-size:clamp(40px,6.2vw,68px);font-weight:750;letter-spacing:-.055em;line-height:.95}
+  .wordmark .fill{
+    background:linear-gradient(100deg,#c9d6ff 0%,#6d8dff 46%,#35d0ba 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .tagline{margin-top:9px;color:var(--muted);font-size:clamp(12px,1.3vw,15px);letter-spacing:.01em}
+  .stage-caption{position:absolute;left:28px;bottom:20px;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:rgba(147,163,191,.55)}
+  .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:22px;margin-top:22px}
+  @media(max-width:820px){.grid{grid-template-columns:1fr}}
+  .card{border:1px solid var(--line);border-radius:24px;background:linear-gradient(160deg,rgba(18,28,48,.7),rgba(9,15,27,.8));padding:26px;position:relative;overflow:hidden}
+  .card h2{font-size:11px;text-transform:uppercase;letter-spacing:.16em;color:var(--muted);margin:0 0 22px;font-weight:650}
+  .sizes{display:flex;align-items:flex-end;gap:20px;flex-wrap:wrap}
+  .size{display:grid;gap:10px;justify-items:center;color:var(--muted);font-size:10px;letter-spacing:.08em}
+  .size .icon{display:grid;place-items:center;border:1px solid var(--line);border-radius:18px;background:rgba(255,255,255,.025);padding:13px}
+  .light{background:linear-gradient(155deg,#f8fafd,#e7edf7);color:#0b1220;border-color:rgba(15,23,42,.08);box-shadow:0 22px 60px rgba(3,8,20,.3)}
+  .light h2{color:#687792}
+  .light-lockup{display:flex;align-items:center;gap:16px}
+  .light .glyph{width:62px;height:62px;filter:drop-shadow(0 10px 18px rgba(30,41,59,.16))}
+  .light .wordmark{font-size:34px;letter-spacing:-.05em;color:#0b1220}
+  .light .wordmark .fill{background:linear-gradient(100deg,#4a6cf0,#0f9f8a);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .light-note{margin:18px 0 0;color:#5b6b86;font-size:12px;line-height:1.55}
+  .context{grid-column:1/-1;padding:26px 26px 30px}
+  .toolbar{display:flex;align-items:center;gap:14px;padding:10px 12px;border:1px solid rgba(148,163,184,.14);border-radius:14px;background:rgba(5,9,17,.5)}
+  .traffic{display:flex;gap:5px;flex:none}
+  .traffic i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.16)}
+  .url{flex:1;display:flex;align-items:center;gap:8px;min-width:0;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.06);border-radius:8px;padding:6px 10px;color:#8fa0bd;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .url .lock{width:8px;height:8px;border:1.5px solid #6f7f9a;border-radius:2px;position:relative;flex:none;margin-top:2px}
+  .url .lock::before{content:"";position:absolute;left:1px;top:-4px;width:4px;height:4px;border:1.5px solid #6f7f9a;border-bottom:0;border-radius:3px 3px 0 0}
+  .ext{width:32px;height:32px;display:grid;place-items:center;border-radius:9px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);flex:none}
+  .toolbar-body{position:relative;margin-top:16px;min-height:150px;border:1px solid rgba(148,163,184,.10);border-radius:16px;background:rgba(255,255,255,.018);padding:20px;overflow:hidden}
+  .ghost-form{display:grid;gap:13px;max-width:330px}
+  .ghost-row{display:flex;align-items:center;gap:12px}
+  .ghost-label{height:6px;width:66px;border-radius:3px;background:rgba(255,255,255,.10);flex:none}
+  .ghost-input{height:18px;flex:1;border-radius:5px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.06)}
+  .mini-pill{position:absolute;right:20px;bottom:18px;display:flex;align-items:center;gap:9px;padding:8px 14px 8px 8px;border-radius:24px;border:1px solid rgba(255,255,255,.16);background:linear-gradient(155deg,rgba(30,45,74,.92),rgba(10,17,31,.94));box-shadow:0 18px 36px rgba(2,6,18,.55), inset 0 1px 0 rgba(255,255,255,.16);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+  .mini-pill b{display:block;font-size:12px;line-height:1.1;letter-spacing:-.01em}
+  .mini-pill small{display:block;font-size:9px;color:#9aabc7;margin-top:2px}
+  .mini-pill .dot{width:6px;height:6px;border-radius:50%;background:var(--teal);box-shadow:0 0 10px var(--teal);margin-left:4px}
+  .footer{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;margin-top:26px;color:rgba(147,163,191,.7);font-size:11px}
+  .palette{display:flex;gap:16px;flex-wrap:wrap}
+  .swatch{display:flex;align-items:center;gap:7px}
+  .swatch i{width:11px;height:11px;border-radius:3px;background:var(--c);box-shadow:0 0 0 1px rgba(255,255,255,.08)}
+  @media(prefers-reduced-motion:no-preference){
+    .stage-glow{animation:drift 9s ease-in-out infinite}
+    @keyframes drift{0%,100%{transform:translate3d(-8px,4px,0)}50%{transform:translate3d(10px,-6px,0)}}
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
+  <defs>
+    <linearGradient id="tile4" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#172a4c"/>
+      <stop offset=".55" stop-color="#0f1a30"/>
+      <stop offset="1" stop-color="#080e1b"/>
+    </linearGradient>
+    <radialGradient id="tileGlow4" cx=".28" cy=".12" r=".9">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".20"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="paper4" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset=".58" stop-color="#eef3fb"/>
+      <stop offset="1" stop-color="#d9e3f4"/>
+    </linearGradient>
+    <linearGradient id="fold4" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8ff0df"/>
+      <stop offset="1" stop-color="#35d0ba"/>
+    </linearGradient>
+    <linearGradient id="check4" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#35d0ba"/>
+      <stop offset="1" stop-color="#3c74e8"/>
+    </linearGradient>
+    <linearGradient id="paper4l" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2b3c63"/>
+      <stop offset="1" stop-color="#131d33"/>
+    </linearGradient>
+    <filter id="pageShadow4" x="-40%" y="-30%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#02060f" flood-opacity=".5"/>
+    </filter>
+  </defs>
+  <symbol id="mark4" viewBox="0 0 128 128">
+    <rect x="3" y="3" width="122" height="122" rx="30" fill="url(#tile4)"/>
+    <rect x="3" y="3" width="122" height="122" rx="30" fill="url(#tileGlow4)"/>
+    <rect x="3" y="3" width="122" height="122" rx="30" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="2"/>
+    <rect x="9" y="9" width="110" height="110" rx="24" fill="none" stroke="rgba(255,255,255,.055)" stroke-width="1"/>
+    <g filter="url(#pageShadow4)">
+      <path d="M44 22H76L94 40V98C94 102.4 90.4 106 86 106H44C39.6 106 36 102.4 36 98V30C36 25.6 39.6 22 44 22Z" fill="url(#paper4)"/>
+    </g>
+    <path d="M76 22L94 40H82C78.7 40 76 37.3 76 34V22Z" fill="url(#fold4)"/>
+    <path d="M36 86H94V98C94 102.4 90.4 106 86 106H44C39.6 106 36 102.4 36 98V86Z" fill="rgba(53,208,186,.10)"/>
+    <rect x="48" y="50" width="32" height="5" rx="2.5" fill="#b7c6df"/>
+    <rect x="48" y="62" width="24" height="5" rx="2.5" fill="#c8d4e7"/>
+    <path d="M49 88L59 98L80 77" fill="none" stroke="url(#check4)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="glyph4" viewBox="0 0 128 128">
+    <g filter="url(#pageShadow4)">
+      <path d="M44 22H76L94 40V98C94 102.4 90.4 106 86 106H44C39.6 106 36 102.4 36 98V30C36 25.6 39.6 22 44 22Z" fill="url(#paper4l)"/>
+    </g>
+    <path d="M76 22L94 40H82C78.7 40 76 37.3 76 34V22Z" fill="url(#fold4)"/>
+    <rect x="48" y="50" width="32" height="5" rx="2.5" fill="rgba(255,255,255,.38)"/>
+    <rect x="48" y="62" width="24" height="5" rx="2.5" fill="rgba(255,255,255,.26)"/>
+    <path d="M49 88L59 98L80 77" fill="none" stroke="url(#check4)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+</svg>
+
+<div class="page">
+  <header>
+    <div class="kicker"><span class="dot"></span>OpenFill · Logo concept 04</div>
+    <h1>Page Fold</h1>
+    <p class="lede">A page with a folded corner and a confident check. It says application, not spreadsheet; complete, not submitted. The fold doubles as a small arrow of progress.</p>
+  </header>
+
+  <section class="stage">
+    <div class="stage-glow" aria-hidden="true"></div>
+    <div class="lockup">
+      <svg class="mark" viewBox="0 0 128 128" aria-hidden="true"><use href="#mark4"/></svg>
+      <div>
+        <div class="wordmark">Open<span class="fill">Fill</span></div>
+        <div class="tagline">Every field, filled. Nothing invented.</div>
+      </div>
+    </div>
+    <div class="stage-caption">Primary lockup · horizontal</div>
+  </section>
+
+  <div class="grid">
+    <section class="card">
+      <h2>App icon</h2>
+      <div class="sizes">
+        <div class="size"><div class="icon"><svg width="96" height="96" viewBox="0 0 128 128" aria-hidden="true"><use href="#mark4"/></svg></div><span>96</span></div>
+        <div class="size"><div class="icon"><svg width="64" height="64" viewBox="0 0 128 128" aria-hidden="true"><use href="#mark4"/></svg></div><span>64</span></div>
+        <div class="size"><div class="icon"><svg width="48" height="48" viewBox="0 0 128 128" aria-hidden="true"><use href="#mark4"/></svg></div><span>48</span></div>
+        <div class="size"><div class="icon"><svg width="32" height="32" viewBox="0 0 128 128" aria-hidden="true"><use href="#mark4"/></svg></div><span>32</span></div>
+        <div class="size"><div class="icon"><svg width="16" height="16" viewBox="0 0 128 128" aria-hidden="true"><use href="#mark4"/></svg></div><span>16</span></div>
+      </div>
+    </section>
+
+    <section class="card light">
+      <h2>On light</h2>
+      <div class="light-lockup">
+        <svg class="glyph" viewBox="0 0 128 128" aria-hidden="true"><use href="#glyph4"/></svg>
+        <div class="wordmark">Open<span class="fill">Fill</span></div>
+      </div>
+      <p class="light-note">On light surfaces the page flips to navy so the fold and check stay crisp. The silhouette is unchanged.</p>
+    </section>
+  </div>
+
+  <section class="card context">
+    <h2>In the toolbar</h2>
+    <div class="toolbar">
+      <div class="traffic" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="url"><span class="lock" aria-hidden="true"></span>jobs.acme.com/apply</div>
+      <div class="ext"><svg width="26" height="26" viewBox="0 0 128 128" aria-hidden="true"><use href="#mark4"/></svg></div>
+    </div>
+    <div class="toolbar-body">
+      <div class="ghost-form" aria-hidden="true">
+        <div class="ghost-row"><span class="ghost-label"></span><span class="ghost-input"></span></div>
+        <div class="ghost-row"><span class="ghost-label" style="width:48px"></span><span class="ghost-input"></span></div>
+        <div class="ghost-row"><span class="ghost-label" style="width:58px"></span><span class="ghost-input"></span></div>
+      </div>
+      <div class="mini-pill">
+        <svg width="30" height="30" viewBox="0 0 128 128" aria-hidden="true"><use href="#mark4"/></svg>
+        <span><b>OpenFill</b><small>Autofill</small></span>
+        <i class="dot" aria-hidden="true"></i>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="palette">
+      <span class="swatch"><i style="--c:#6d8dff"></i>Indigo</span>
+      <span class="swatch"><i style="--c:#35d0ba"></i>Teal</span>
+      <span class="swatch"><i style="--c:#0b1220"></i>Navy</span>
+      <span class="swatch"><i style="--c:#e8eefc"></i>Paper</span>
+    </div>
+    <span>Concept 04 / 05</span>
+  </footer>
+</div>
+</body>
+</html>

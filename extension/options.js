@@ -15,6 +15,17 @@ const AS = window.__OF && window.__OF.assistant;
 let SETTINGS = { provider: DEFAULT_PROVIDER, providerConfigs: {} };
 let DIRTY = false;
 
+const ASSISTANT_AVATAR =
+  '<svg viewBox="0 0 128 128" aria-hidden="true" focusable="false">' +
+    '<rect x="3" y="3" width="122" height="122" rx="30" fill="#101a30"/>' +
+    '<rect x="3" y="3" width="122" height="122" rx="30" fill="none" stroke="#ffffff" stroke-opacity=".14" stroke-width="2"/>' +
+    '<path d="M44 22H76L94 40V98C94 102.4 90.4 106 86 106H44C39.6 106 36 102.4 36 98V30C36 25.6 39.6 22 44 22Z" fill="#f4f7ff"/>' +
+    '<path d="M76 22L94 40H82C78.7 40 76 37.3 76 34V22Z" fill="#35d0ba"/>' +
+    '<rect x="48" y="50" width="32" height="5" rx="2.5" fill="#b7c6df"/>' +
+    '<rect x="48" y="62" width="24" height="5" rx="2.5" fill="#c8d4e7"/>' +
+    '<path d="M49 88L59 98L80 77" fill="none" stroke="#2bb8a2" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>' +
+  '</svg>';
+
 function esc(v) {
   return String(v == null ? "" : v)
     .replace(/&/g, "&amp;")
@@ -1149,7 +1160,7 @@ function renderChat() {
     const updates = Array.isArray(m.updates) ? m.updates : [];
     const questions = Array.isArray(m.questions) ? m.questions : [];
     return `<div class="msg ${isUser ? "user" : "assistant"}">` +
-      `<div class="avatar ${isUser ? "user" : ""}">${isUser ? "YOU" : "OF"}</div>` +
+      `<div class="avatar ${isUser ? "user" : "brand"}">${isUser ? "YOU" : ASSISTANT_AVATAR}</div>` +
       `<div><div class="bubble">${esc(m.content)}</div>` +
       (updates.length ? `<div class="updates">${updates.map((u) => `<span class="chip">✓ ${esc(u)}</span>`).join("")}</div>` : "") +
       (questions.length ? `<div class="followups">${questions.map((q) => `<div class="followup">${esc(q)}</div>`).join("")}</div>` : "") +
@@ -1169,7 +1180,7 @@ function showTyping() {
   const el = document.createElement("div");
   el.id = "assistantTyping";
   el.className = "msg assistant";
-  el.innerHTML = `<div class="avatar">OF</div><div class="bubble"><span class="typing"><span></span><span></span><span></span></span></div>`;
+  el.innerHTML = `<div class="avatar brand">${ASSISTANT_AVATAR}</div><div class="bubble"><span class="typing"><span></span><span></span><span></span></span></div>`;
   box.appendChild(el);
   scrollChat();
 }

@@ -222,9 +222,9 @@ extension/
   popup.html/js        — toolbar popup
   options.html/js      — sidebar settings + Assistant chat, profile, resume, answers
   dashboard.html/js    — application list + export
-  icons/               — generated (tools/gen-icons.js)
+  icons/               — Page Fold mark: logo.svg, logo-glyph.svg, generated PNGs
 tools/
-  gen-icons.js         — regenerates icons (no binary assets in git)
+  gen-icons.js         — rasterizes the Page Fold PNGs (zero deps)
   test-form.html       — standard localhost sandbox (v4)
   test-form-hard.html  — hard-mode sandbox (v5): same questions, new layout
   serve-test.js        — serves / and /hard on http://localhost:8788

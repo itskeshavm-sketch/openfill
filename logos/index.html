@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenFill — five logo directions</title>
+<style>
+  :root{
+    --text:#e8eefc;
+    --muted:#93a3bf;
+    --line:rgba(148,163,184,.16);
+    --indigo:#6d8dff;
+    --teal:#35d0ba;
+  }
+  *{box-sizing:border-box}
+  html{color-scheme:dark}
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      radial-gradient(60% 50% at 15% 0%, rgba(109,141,255,.16), transparent 60%),
+      radial-gradient(50% 50% at 90% 10%, rgba(53,208,186,.10), transparent 60%),
+      linear-gradient(180deg,#070b14,#05080f 60%,#070b14);
+    color:var(--text);
+    font-family:ui-sans-serif,-apple-system,"Segoe UI Variable Display","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;
+    background-image:
+      linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+    background-size:64px 64px;
+    mask-image:radial-gradient(70% 60% at 50% 18%, #000, transparent 82%);
+    -webkit-mask-image:radial-gradient(70% 60% at 50% 18%, #000, transparent 82%);
+  }
+  .page{max-width:1180px;margin:0 auto;padding:56px 28px 80px;position:relative}
+  .kicker{display:inline-flex;align-items:center;gap:10px;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);font-weight:650}
+  .kicker .dot{width:7px;height:7px;border-radius:50%;background:var(--teal);box-shadow:0 0 14px var(--teal)}
+  h1{font-size:clamp(34px,5vw,56px);letter-spacing:-.045em;line-height:1.02;margin:16px 0 14px;font-weight:750;max-width:760px}
+  .lede{max-width:680px;margin:0;color:var(--muted);font-size:16px;line-height:1.6}
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:38px}
+  @media(max-width:820px){.grid{grid-template-columns:1fr}}
+  .card{
+    position:relative;display:flex;flex-direction:column;gap:18px;padding:24px;border:1px solid var(--line);border-radius:24px;
+    background:linear-gradient(160deg,rgba(18,28,48,.72),rgba(9,15,27,.82));
+    color:inherit;text-decoration:none;overflow:hidden;
+    transition:transform .22s cubic-bezier(.2,.8,.2,1),border-color .22s ease,background .22s ease;
+  }
+  .card::after{
+    content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .22s ease;
+    background:radial-gradient(70% 80% at 20% 0%, rgba(109,141,255,.14), transparent 62%);
+  }
+  .card:hover{transform:translateY(-3px);border-color:rgba(109,141,255,.42)}
+  .card:hover::after{opacity:1}
+  .card:focus-visible{outline:2px solid rgba(124,168,255,.8);outline-offset:3px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:12px;position:relative;z-index:1}
+  .num{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:rgba(147,163,191,.72)}
+  .tag{font-size:10px;letter-spacing:.08em;text-transform:uppercase;padding:5px 8px;border:1px solid var(--line);border-radius:999px;color:var(--muted)}
+  .lockup{display:flex;align-items:center;gap:16px;position:relative;z-index:1}
+  .mark{width:76px;height:76px;filter:drop-shadow(0 16px 28px rgba(3,8,20,.5));flex:none}
+  .wordmark{font-size:30px;font-weight:750;letter-spacing:-.05em;line-height:.95}
+  .wordmark .fill{
+    background:linear-gradient(100deg,#c9d6ff 0%,#6d8dff 46%,#35d0ba 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .desc{margin:0;color:var(--muted);font-size:13px;line-height:1.55;position:relative;z-index:1;max-width:420px}
+  .link{margin-top:auto;display:inline-flex;align-items:center;gap:7px;font-size:12px;color:#a9bcff;position:relative;z-index:1}
+  .arrow{transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+  .card:hover .arrow{transform:translateX(3px)}
+  .footer{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;margin-top:28px;color:rgba(147,163,191,.66);font-size:11px}
+  .footer .promise{color:rgba(232,238,252,.78)}
+  @media(prefers-reduced-motion:no-preference){
+    .card{will-change:transform}
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
+  <defs>
+    <!-- 01 Fill Stack -->
+    <linearGradient id="tile1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b2a4e"/><stop offset=".55" stop-color="#111b31"/><stop offset="1" stop-color="#080e1b"/></linearGradient>
+    <radialGradient id="tileGlow1" cx=".28" cy=".12" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="arm1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f4f7ff"/><stop offset=".52" stop-color="#cfdaff"/><stop offset="1" stop-color="#35d0ba"/></linearGradient>
+    <linearGradient id="stem1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f7ff"/><stop offset="1" stop-color="#9fb4ff"/></linearGradient>
+
+    <!-- 02 Caret Spark -->
+    <linearGradient id="tile2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1a2448"/><stop offset=".55" stop-color="#101a30"/><stop offset="1" stop-color="#080e1b"/></linearGradient>
+    <radialGradient id="tileGlow2" cx=".28" cy=".12" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="caret2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#b9c9ff"/></linearGradient>
+    <linearGradient id="spark2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eafffb"/><stop offset=".45" stop-color="#35d0ba"/><stop offset="1" stop-color="#6d8dff"/></linearGradient>
+
+    <!-- 03 Liquid O -->
+    <linearGradient id="tile3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16264a"/><stop offset=".55" stop-color="#0f1a30"/><stop offset="1" stop-color="#080e1b"/></linearGradient>
+    <radialGradient id="tileGlow3" cx=".28" cy=".12" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="ring3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a4ffee"/><stop offset=".3" stop-color="#35d0ba"/><stop offset=".64" stop-color="#6d8dff"/><stop offset="1" stop-color="#9fb4ff"/></linearGradient>
+    <linearGradient id="liquid3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a4ffee"/><stop offset=".38" stop-color="#35d0ba"/><stop offset="1" stop-color="#4a8dff"/></linearGradient>
+    <radialGradient id="innerGlow3" cx=".5" cy=".28" r=".7"><stop offset="0" stop-color="#6d8dff" stop-opacity=".22"/><stop offset="1" stop-color="#6d8dff" stop-opacity="0"/></radialGradient>
+    <clipPath id="inner3"><circle cx="64" cy="64" r="31"/></clipPath>
+
+    <!-- 04 Page Fold -->
+    <linearGradient id="tile4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#172a4c"/><stop offset=".55" stop-color="#0f1a30"/><stop offset="1" stop-color="#080e1b"/></linearGradient>
+    <radialGradient id="tileGlow4" cx=".28" cy=".12" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="paper4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".58" stop-color="#eef3fb"/><stop offset="1" stop-color="#d9e3f4"/></linearGradient>
+    <linearGradient id="fold4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8ff0df"/><stop offset="1" stop-color="#35d0ba"/></linearGradient>
+    <linearGradient id="check4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#35d0ba"/><stop offset="1" stop-color="#3c74e8"/></linearGradient>
+    <filter id="pageShadow4" x="-40%" y="-30%" width="180%" height="180%"><feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#02060f" flood-opacity=".5"/></filter>
+
+    <!-- 05 OF Monogram -->
+    <linearGradient id="tile5" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#172347"/><stop offset=".55" stop-color="#0f1a30"/><stop offset="1" stop-color="#080e1b"/></linearGradient>
+    <radialGradient id="tileGlow5" cx=".28" cy=".12" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="mono5" gradientUnits="userSpaceOnUse" x1="20" y1="20" x2="108" y2="108"><stop offset="0" stop-color="#fff"/><stop offset=".38" stop-color="#cdd9ff"/><stop offset=".68" stop-color="#6d8dff"/><stop offset="1" stop-color="#35d0ba"/></linearGradient>
+  </defs>
+
+  <symbol id="mark1" viewBox="0 0 128 128">
+    <rect x="3" y="3" width="122" height="122" rx="30" fill="url(#tile1)"/>
+    <rect x="3" y="3" width="122" height="122" rx="30" fill="url(#tileGlow1)"/>
+    <rect x="3" y="3" width="122" height="122" rx="30" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="2"/>
+    <rect x="9" y="9" width="110" height="110" rx="24" fill="none" stroke="rgba(255,255,255,.055)" stroke-width="1"/>
+    <rect x="34" y="33" width="15" height="61" rx="7.5" fill="url(#stem1)"/>
+    <rect x="34" y="33" width="60" height="15" rx="7.5" fill="url(#arm1)"/>
+    <rect x="34" y="56" width="45" height="15" rx="7.5" fill="url(#arm1)"/>
+    <rect x="34" y="79" width="31" height="15" rx="7.5" fill="url(#arm1)"/>
+    <rect x="37.5" y="37" width="3" height="50" rx="1.5" fill="rgba(255,255,255,.5)"/>
+  </symbol>
+
+  <symbol id="mark2" viewBox="0 0 128 128">
+    <rect x="3" y="3" width="122" height="122" rx="30" fill="url(#tile2)"/>
+    <rect x="3" y="3" width="122" height="122" rx="30" fill="url(#tileGlow2)"/>
+    <rect x="3" y="3" width="122" height="122" rx="30" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="2"/>
+    <rect x="9" y="9" width="110" height="110" rx="24" fill="none" stroke="rgba(255,255,255,.055)" stroke-width="1"/>
+    <rect x="36" y="94" width="56" height="4" rx="2" fill="rgba(255,255,255,.16)"/>
+    <rect x="36" y="94" width="26" height="4" rx="2" fill="#35d0ba" opacity=".8"/>
+    <rect x="43" y="35" width="14" height="55" rx="7" fill="url(#caret2)"/>
+    <path d="M82 30C84.6 41.2 89.8 46.4 101 49C89.8 51.6 84.6 56.8 82 68C79.4 56.8 74.2 51.6 63 49C74.2 46.4 79.4 41.2 82 30Z" fill="url(#spark2)"/>
+    <circle cx="99" cy="72" r="3.4" fill="#35d0ba" opacity=".75"/>
+  </symbol>
+
+  <symbol id="mark3" viewBox="0 0 128 128">
+    <rect x="3" y="3" width="122" height="122" rx="30" fill="url(#tile3)"/>
+    <rect x="3" y="3" width="122" height="122" rx="30" fill="url(#tileGlow3)"/>
+    <rect x="3" y="3" width="122" height="122" rx="30" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="2"/>
+    <rect x="9" y="9" width="110" height="110" rx="24" fill="none" stroke="rgba(255,255,255,.055)" stroke-width="1"/>
+    <g clip-path="url(#inner3)">
+      <circle cx="64" cy="56" r="27" fill="url(#innerGlow3)"/>
+      <path d="M20 68C32 60 44 76 56 68C68 60 80 76 92 68C104 60 116 76 128 68L128 110L20 110Z" fill="url(#liquid3)"/>
+      <path d="M20 68C32 60 44 76 56 68C68 60 80 76 92 68C104 60 116 76 128 68" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2.2" stroke-linecap="round"/>
+      <circle cx="78" cy="78" r="3.2" fill="rgba(255,255,255,.5)"/>
+      <circle cx="53" cy="84" r="1.8" fill="rgba(255,255,255,.35)"/>
+    </g>
+    <circle cx="64" cy="64" r="38" fill="none" stroke="url(#ring3)" stroke-width="14"/>
+    <path d="M32 46A39 39 0 0 1 48 30" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="2.5" stroke-linecap="round"/>
+  </symbol>
+
+  <symbol id="mark4" viewBox="0 0 128 128">
+    <rect x="3" y="3" width="122" height="122" rx="30" fill="url(#tile4)"/>
+    <rect x="3" y="3" width="122" height="122" rx="30" fill="url(#tileGlow4)"/>
+    <rect x="3" y="3" width="122" height="122" rx="30" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="2"/>
+    <rect x="9" y="9" width="110" height="110" rx="24" fill="none" stroke="rgba(255,255,255,.055)" stroke-width="1"/>
+    <g filter="url(#pageShadow4)">
+      <path d="M44 22H76L94 40V98C94 102.4 90.4 106 86 106H44C39.6 106 36 102.4 36 98V30C36 25.6 39.6 22 44 22Z" fill="url(#paper4)"/>
+    </g>
+    <path d="M76 22L94 40H82C78.7 40 76 37.3 76 34V22Z" fill="url(#fold4)"/>
+    <path d="M36 86H94V98C94 102.4 90.4 106 86 106H44C39.6 106 36 102.4 36 98V86Z" fill="rgba(53,208,186,.10)"/>
+    <rect x="48" y="50" width="32" height="5" rx="2.5" fill="#b7c6df"/>
+    <rect x="48" y="62" width="24" height="5" rx="2.5" fill="#c8d4e7"/>
+    <path d="M49 88L59 98L80 77" fill="none" stroke="url(#check4)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+
+  <symbol id="mark5" viewBox="0 0 128 128">
+    <rect x="3" y="3" width="122" height="122" rx="30" fill="url(#tile5)"/>
+    <rect x="3" y="3" width="122" height="122" rx="30" fill="url(#tileGlow5)"/>
+    <rect x="3" y="3" width="122" height="122" rx="30" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="2"/>
+    <rect x="9" y="9" width="110" height="110" rx="24" fill="none" stroke="rgba(255,255,255,.055)" stroke-width="1"/>
+    <rect x="25" y="27" width="58" height="74" rx="15" fill="none" stroke="url(#mono5)" stroke-width="14"/>
+    <path d="M83 35V93" fill="none" stroke="url(#mono5)" stroke-width="14" stroke-linecap="round"/>
+    <path d="M83 35H105" fill="none" stroke="url(#mono5)" stroke-width="14" stroke-linecap="round"/>
+    <path d="M83 64H97" fill="none" stroke="url(#mono5)" stroke-width="14" stroke-linecap="round"/>
+  </symbol>
+</svg>
+
+<div class="page">
+  <header>
+    <div class="kicker"><span class="dot"></span>OpenFill · Brand exploration</div>
+    <h1>Five ways to wear the fill.</h1>
+    <p class="lede">Each page shows the primary lockup, app-icon sizes, a light-surface variant, and the mark in a browser toolbar. Pick a number and we'll take it from there.</p>
+  </header>
+
+  <div class="grid">
+    <a class="card" href="01-fill-stack.html">
+      <div class="top"><span class="num">Concept 01</span><span class="tag">Monogram</span></div>
+      <div class="lockup">
+        <svg class="mark" viewBox="0 0 128 128" aria-hidden="true"><use href="#mark1"/></svg>
+        <div class="wordmark">Open<span class="fill">Fill</span></div>
+      </div>
+      <p class="desc">An F built from three fill levels. Reads as progress and as a form being completed; the teal edges are the moment a field fills.</p>
+      <span class="link">Open concept <span class="arrow">→</span></span>
+    </a>
+
+    <a class="card" href="02-caret-spark.html">
+      <div class="top"><span class="num">Concept 02</span><span class="tag">AI autofill</span></div>
+      <div class="lockup">
+        <svg class="mark" viewBox="0 0 128 128" aria-hidden="true"><use href="#mark2"/></svg>
+        <div class="wordmark">Open<span class="fill">Fill</span></div>
+      </div>
+      <p class="desc">A text caret meets an AI spark. The caret says fill; the spark says think. Two marks, one gesture.</p>
+      <span class="link">Open concept <span class="arrow">→</span></span>
+    </a>
+
+    <a class="card" href="03-liquid-o.html">
+      <div class="top"><span class="num">Concept 03</span><span class="tag">Liquid glass</span></div>
+      <div class="lockup">
+        <svg class="mark" viewBox="0 0 128 128" aria-hidden="true"><use href="#mark3"/></svg>
+        <div class="wordmark">Open<span class="fill">Fill</span></div>
+      </div>
+      <p class="desc">An O holding a tide of color. The ring is the open form; the liquid is the fill. The closest match to the panel's glass material.</p>
+      <span class="link">Open concept <span class="arrow">→</span></span>
+    </a>
+
+    <a class="card" href="04-page-fold.html">
+      <div class="top"><span class="num">Concept 04</span><span class="tag">Application</span></div>
+      <div class="lockup">
+        <svg class="mark" viewBox="0 0 128 128" aria-hidden="true"><use href="#mark4"/></svg>
+        <div class="wordmark">Open<span class="fill">Fill</span></div>
+      </div>
+      <p class="desc">A page with a folded corner and a confident check. It says application, not spreadsheet; complete, not submitted.</p>
+      <span class="link">Open concept <span class="arrow">→</span></span>
+    </a>
+
+    <a class="card" href="05-of-monogram.html">
+      <div class="top"><span class="num">Concept 05</span><span class="tag">Ligature</span></div>
+      <div class="lockup">
+        <svg class="mark" viewBox="0 0 128 128" aria-hidden="true"><use href="#mark5"/></svg>
+        <div class="wordmark">Open<span class="fill">Fill</span></div>
+      </div>
+      <p class="desc">A geometric OF ligature: the O closes on the F's stem. Compact, corporate, and built to survive a 16 px toolbar.</p>
+      <span class="link">Open concept <span class="arrow">→</span></span>
+    </a>
+  </div>
+
+  <footer class="footer">
+    <span class="promise">Every field, filled. Nothing invented.</span>
+    <span>5 directions · OpenFill 1.2</span>
+  </footer>
+</div>
+</body>
+</html>

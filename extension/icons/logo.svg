@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="ofLogoTitle ofLogoDesc">
+  <title id="ofLogoTitle">OpenFill</title>
+  <desc id="ofLogoDesc">A white application page with a folded teal corner and a teal-to-indigo check mark on a dark navy tile.</desc>
+  <defs>
+    <linearGradient id="ofTile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#172a4c"/>
+      <stop offset=".55" stop-color="#0f1a30"/>
+      <stop offset="1" stop-color="#080e1b"/>
+    </linearGradient>
+    <radialGradient id="ofTileGlow" cx=".28" cy=".12" r=".9">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ofPaper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset=".58" stop-color="#eef3fb"/>
+      <stop offset="1" stop-color="#d9e3f4"/>
+    </linearGradient>
+    <linearGradient id="ofFold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8ff0df"/>
+      <stop offset="1" stop-color="#35d0ba"/>
+    </linearGradient>
+    <linearGradient id="ofCheck" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#35d0ba"/>
+      <stop offset="1" stop-color="#3c74e8"/>
+    </linearGradient>
+    <filter id="ofPageShadow" x="-40%" y="-30%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#02060f" flood-opacity=".5"/>
+    </filter>
+  </defs>
+  <rect x="3" y="3" width="122" height="122" rx="30" fill="url(#ofTile)"/>
+  <rect x="3" y="3" width="122" height="122" rx="30" fill="url(#ofTileGlow)"/>
+  <rect x="3" y="3" width="122" height="122" rx="30" fill="none" stroke="#ffffff" stroke-opacity=".18" stroke-width="2"/>
+  <rect x="9" y="9" width="110" height="110" rx="24" fill="none" stroke="#ffffff" stroke-opacity=".055" stroke-width="1"/>
+  <g filter="url(#ofPageShadow)">
+    <path d="M44 22H76L94 40V98C94 102.4 90.4 106 86 106H44C39.6 106 36 102.4 36 98V30C36 25.6 39.6 22 44 22Z" fill="url(#ofPaper)"/>
+  </g>
+  <path d="M76 22L94 40H82C78.7 40 76 37.3 76 34V22Z" fill="url(#ofFold)"/>
+  <path d="M36 86H94V98C94 102.4 90.4 106 86 106H44C39.6 106 36 102.4 36 98V86Z" fill="#35d0ba" fill-opacity=".1"/>
+  <rect x="48" y="50" width="32" height="5" rx="2.5" fill="#b7c6df"/>
+  <rect x="48" y="62" width="24" height="5" rx="2.5" fill="#c8d4e7"/>
+  <path d="M49 88L59 98L80 77" fill="none" stroke="url(#ofCheck)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

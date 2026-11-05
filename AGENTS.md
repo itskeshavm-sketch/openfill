@@ -72,7 +72,7 @@ tools/
   build-release.js       public zip builder (keyless BYOK stub, sha256 sidecar)
   test-release.js        release zip checks
   audit-live.js          read-only parser/matcher audit of a live page
-  gen-icons.js           regenerates icons (no binary assets in git)
+  gen-icons.js           rasterizes the Page Fold PNGs (zero deps)
 docs/
   ANALYSIS.md            behavioral spec distilled from the analyzed product
   LIVE-SITES.md          live ATS audit results and known gaps
