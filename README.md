@@ -65,6 +65,8 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
   bubble to unfold the panel with the same report, correction prompt, size and
   position; the bubble gets a dot when a correction is waiting. The bubble uses
   a liquid-glass surface and springs out of the panel corner on a short handoff.
+  Hold and drag the bubble to park it anywhere in the viewport — it remembers
+  where you left it and opens the panel around that spot.
   Reopening is a single morph: the pill's footprint unclips into the card while
   the panel content follows the moving edge, rather than the whole card zooming
   like a TV menu. Collapsing or expanding the header bar grows the body out of
@@ -141,7 +143,7 @@ node tools/test-site-memory.js    # per-host field keys, merge/forget, option re
 node tools/test-release.js        # public zip: manifest, referenced files, no API keys, sha256
 node tools/sim-mapping.js         # live mapping: A skip, B blank profile, C offline
 node tools/e2e-options.js         # real Chromium: provider switch, file import, save
-node tools/e2e-form.js            # real Chromium: 183 checks across the full sandbox form
+node tools/e2e-form.js            # real Chromium: 189 checks across the full sandbox form
 node tools/e2e-form-hard.js       # real Chromium: 151 checks on the hard-mode layout
 node tools/e2e-site-memory.js     # real Chromium: 72 checks for jump-to-field, remember -> reuse -> forget
 node tools/e2e-assistant.js       # real Chromium + fake provider: 56 checks for chat auto-apply

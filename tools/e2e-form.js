@@ -412,6 +412,93 @@ const resumeFiles = {
     eq("refill still keeps education rows", edited.edu2.school, "Sample University");
   }
 
+  async function dragLauncher() {
+    await closePanel();
+    await sleep(500);
+    const before = await evaluate(`(() => {
+      const l = document.getElementById('openfill-launcher-root');
+      const r = l.getBoundingClientRect();
+      return {
+        left: r.left, top: r.top, width: r.width, height: r.height,
+        closed: document.getElementById('openfill-panel-root').classList.contains('of-closed'),
+      };
+    })()`);
+    check("launcher pill is visible before dragging", before.width > 40 && before.height > 20 && before.closed, before);
+
+    const startX = before.left + before.width / 2;
+    const startY = before.top + before.height / 2;
+    const targetX = Math.max(60, before.left - 180);
+    const targetY = Math.max(60, before.top - 140);
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", x: startX, y: startY, button: "left", buttons: 1, clickCount: 1 });
+    await sleep(30);
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: startX - 16, y: startY - 10, button: "left", buttons: 1 });
+    await sleep(30);
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: targetX, y: targetY, button: "left", buttons: 1 });
+    await sleep(30);
+    await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: targetX, y: targetY, button: "left", buttons: 0, clickCount: 1 });
+    await sleep(220);
+    const dragged = await evaluate(`(() => {
+      const l = document.getElementById('openfill-launcher-root');
+      const r = l.getBoundingClientRect();
+      return {
+        left: r.left, top: r.top, width: r.width, height: r.height,
+        closed: document.getElementById('openfill-panel-root').classList.contains('of-closed'),
+      };
+    })()`);
+    check(
+      "launcher pill can be dragged",
+      dragged.left < before.left - 40 || dragged.top < before.top - 40,
+      { before, dragged }
+    );
+    check("dragging the pill does not open the panel", dragged.closed, dragged);
+
+    // A click that lands within the drag's suppression window must be ignored.
+    const clickX = dragged.left + dragged.width / 2;
+    const clickY = dragged.top + dragged.height / 2;
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", x: clickX, y: clickY, button: "left", buttons: 1, clickCount: 1 });
+    await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: clickX, y: clickY, button: "left", buttons: 0, clickCount: 1 });
+    await sleep(50);
+    check(
+      "a click immediately after a drag is ignored",
+      await evaluate(`document.getElementById('openfill-panel-root').classList.contains('of-closed')`),
+      "panel opened during suppression"
+    );
+
+    await sleep(600);
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", x: clickX, y: clickY, button: "left", buttons: 1, clickCount: 1 });
+    await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: clickX, y: clickY, button: "left", buttons: 0, clickCount: 1 });
+    await waitEval(
+      `!document.getElementById('openfill-panel-root').classList.contains('of-closed')`,
+      5000,
+      "panel open from dragged pill"
+    );
+    await sleep(400);
+    const opened = await evaluate(`(() => {
+      const r = document.getElementById('openfill-panel-root').getBoundingClientRect();
+      return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    })()`);
+    check(
+      "panel opens around the dragged pill",
+      opened.left <= dragged.left + 2 && opened.top <= dragged.top + 2 &&
+        opened.right >= dragged.left + dragged.width - 2 &&
+        opened.bottom >= dragged.top + dragged.height - 2,
+      { dragged, opened }
+    );
+
+    await closePanel();
+    await sleep(500);
+    const closed = await evaluate(`(() => {
+      const r = document.getElementById('openfill-launcher-root').getBoundingClientRect();
+      return { left: r.left, top: r.top };
+    })()`);
+    check(
+      "closing folds back to the dragged pill",
+      Math.abs(closed.left - dragged.left) < 3 && Math.abs(closed.top - dragged.top) < 3,
+      { dragged, closed }
+    );
+    await openLauncher();
+  }
+
   async function collapsedCloseReopen() {
     await evaluate(`document.querySelector('#openfill-panel-root .of-tog').click()`);
     await sleep(150);
@@ -472,6 +559,7 @@ const resumeFiles = {
     await dragPanel();
     await clickFill();
     await closeReopenPanel();
+    await dragLauncher();
     await collapsedCloseReopen();
 
     const got = await evaluate(`(() => {

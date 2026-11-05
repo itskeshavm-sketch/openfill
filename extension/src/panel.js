@@ -30,6 +30,10 @@
   let staggerTimer = null;
   let launcherTimer = null;
   let bodyAnim = null;
+  let launcherDrag = null;
+  let suppressLauncherClickUntil = 0;
+  let panelMoved = false;
+  let launcherManual = false;
   let suppressClickUntil = 0;
   let memoryCount = 0;
   let memoryPrompt = [];
@@ -74,6 +78,13 @@
       --of-morph-w: 132px;
       --of-morph-h: 44px;
       --of-morph-r: 22px;
+      /* The pill's footprint inside the panel. The defaults put it at the
+         bottom-right; JS recomputes the four insets from the actual pill
+         position so a dragged pill still unfolds/folds from where it sits. */
+      --of-morph-top: calc(100% - var(--of-morph-h));
+      --of-morph-right: 0px;
+      --of-morph-bottom: 0px;
+      --of-morph-left: calc(100% - var(--of-morph-w));
       /* The open state keeps a clip a little larger than the card so the
          drop shadow is not cut off. The closed state is the pill's exact
          footprint at this same corner. */
@@ -115,10 +126,10 @@
     #openfill-panel-root.of-closing {
       opacity: .97;
       clip-path: inset(
-        calc(100% - var(--of-morph-h))
-        0
-        0
-        calc(100% - var(--of-morph-w))
+        var(--of-morph-top)
+        var(--of-morph-right)
+        var(--of-morph-bottom)
+        var(--of-morph-left)
         round var(--of-morph-r)
       );
       pointer-events: none;
@@ -134,10 +145,10 @@
     @keyframes of-unfold {
       0% {
         clip-path: inset(
-          calc(100% - var(--of-morph-h))
-          0
-          0
-          calc(100% - var(--of-morph-w))
+          var(--of-morph-top)
+          var(--of-morph-right)
+          var(--of-morph-bottom)
+          var(--of-morph-left)
           round var(--of-morph-r)
         );
         animation-timing-function: cubic-bezier(.42, 0, .16, 1);
@@ -395,7 +406,10 @@
       appearance: none;
       color: #e8eefc;
       font: 13px/1.2 ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      cursor: pointer;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
       opacity: 0;
       visibility: hidden;
       transform: translate3d(0, 16px, 0) scale(.72);
@@ -444,7 +458,7 @@
       -webkit-backdrop-filter: blur(12px) saturate(1.55);
       backdrop-filter: blur(12px) saturate(1.55);
       color: #eef4ff;
-      cursor: pointer;
+      cursor: inherit;
       transform: translate3d(0, 0, 0) scale(1);
       transform-origin: 100% 100%;
       transition: transform .5s cubic-bezier(.34, 1.32, .45, 1);
@@ -502,6 +516,18 @@
     #openfill-launcher-root.show:active .of-launcher-surface {
       transform: translate3d(0, 0, 0) scale(.955);
       transition: transform .12s cubic-bezier(.3, 0, .6, 1);
+    }
+    /* While the pill is being dragged it should track the pointer, not keep
+       its hover lift. The root moves via left/top; the surface only settles
+       by a hair so the pill still feels held. */
+    #openfill-launcher-root.of-dragging,
+    #openfill-launcher-root.of-dragging .of-launcher-surface { cursor: grabbing; }
+    #openfill-launcher-root.of-dragging .of-launcher-surface,
+    #openfill-launcher-root.of-dragging.show:hover .of-launcher-surface,
+    #openfill-launcher-root.of-dragging.show:active .of-launcher-surface {
+      --of-sheen: 1;
+      transform: translate3d(0, 0, 0) scale(.98);
+      transition: transform .18s cubic-bezier(.2, .8, .2, 1);
     }
     #openfill-launcher-root .of-launcher-brand {
       position: relative; z-index: 1;
@@ -646,10 +672,17 @@
     wire(fields, provider);
     if (collapsed) collapse(false);
     else expand(false);
-    restorePanelPosition();
+    restorePositions();
     window.addEventListener("resize", () => requestAnimationFrame(() => {
       clampPanel();
-      clampLauncher();
+      if (closed) {
+        clampLauncher();
+      } else if (launcherManual) {
+        clampLauncher(true);
+      } else if (!panelMoved) {
+        positionLauncher();
+        saveLauncherPosition();
+      }
     }));
   }
 
@@ -706,8 +739,8 @@
     launcher.id = "openfill-launcher-root";
     applyMotionPreference(launcher);
     launcher.type = "button";
-    launcher.title = "Open OpenFill";
-    launcher.setAttribute("aria-label", "Open OpenFill panel");
+    launcher.title = "Open OpenFill — drag to move";
+    launcher.setAttribute("aria-label", "Open OpenFill panel — drag to move");
     launcher.setAttribute("aria-controls", "openfill-panel-root");
     launcher.setAttribute("aria-hidden", "true");
     launcher.innerHTML =
@@ -719,9 +752,11 @@
     launcher.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
+      if (performance.now() < suppressLauncherClickUntil) return;
       openPanel();
     });
     document.documentElement.appendChild(launcher);
+    wireLauncherDrag();
     // One small glass pane: attach after layout so the displacement map is
     // built at the pill's real size before the entrance animation starts.
     const surface = launcher.querySelector(".of-launcher-surface");
@@ -966,6 +1001,7 @@
       const dy = e.clientY - drag.startY;
       if (!drag.moved && Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
       drag.moved = true;
+      panelMoved = true;
       root.classList.add("of-dragging");
       movePanel(e.clientX - drag.offsetX, e.clientY - drag.offsetY, drag.width, drag.height);
       e.preventDefault();
@@ -994,6 +1030,60 @@
       collapsed = !collapsed;
       collapsed ? collapse() : expand();
     });
+  }
+
+  /* The pill is the panel's resting form, so it uses the same click-vs-drag
+     threshold as the header. Pointer capture keeps the drag alive when the
+     cursor outruns the pill; a drag never counts as an open click. */
+  function wireLauncherDrag() {
+    if (!launcher) return;
+
+    launcher.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || !closed) return;
+      const rect = launcher.getBoundingClientRect();
+      launcherDrag = {
+        id: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        offsetX: e.clientX - rect.left,
+        offsetY: e.clientY - rect.top,
+        width: rect.width,
+        height: rect.height,
+        moved: false,
+      };
+      try { launcher.setPointerCapture(e.pointerId); } catch {}
+    });
+
+    launcher.addEventListener("pointermove", (e) => {
+      if (!launcherDrag || e.pointerId !== launcherDrag.id) return;
+      const dx = e.clientX - launcherDrag.startX;
+      const dy = e.clientY - launcherDrag.startY;
+      if (!launcherDrag.moved && Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
+      launcherDrag.moved = true;
+      launcher.classList.add("of-dragging");
+      moveLauncher(
+        e.clientX - launcherDrag.offsetX,
+        e.clientY - launcherDrag.offsetY,
+        launcherDrag.width,
+        launcherDrag.height
+      );
+      e.preventDefault();
+    });
+
+    const end = (e) => {
+      if (!launcherDrag || e.pointerId !== launcherDrag.id) return;
+      const moved = launcherDrag.moved;
+      launcherDrag = null;
+      launcher.classList.remove("of-dragging");
+      try { launcher.releasePointerCapture(e.pointerId); } catch {}
+      if (moved) {
+        suppressLauncherClickUntil = performance.now() + 500;
+        launcherManual = true;
+        saveLauncherPosition();
+      }
+    };
+    launcher.addEventListener("pointerup", end);
+    launcher.addEventListener("pointercancel", end);
   }
 
   /* Closing hides the entire card without changing whether its body was
@@ -1034,8 +1124,15 @@
     } else {
       root.classList.remove("of-stagger");
     }
-    positionLauncher();
+    if (panelMoved || !launcherManual) {
+      positionLauncher();
+      launcherManual = false;
+    } else {
+      ensureLauncherPosition();
+    }
+    saveLauncherPosition();
     setMorphSize();
+    panelMoved = false;
     root.classList.remove("of-entering");
     root.classList.add("of-closing");
     closeTimer = setTimeout(() => {
@@ -1077,12 +1174,21 @@
       launcher.setAttribute("aria-hidden", "true");
       setLauncherAttention(false);
     }
-    setMorphSize();
+    stopBodyAnim();
     root.classList.remove("of-closing", "of-stagger");
+    root.classList.remove("of-closed");
+    // Keep the first frame invisible while the panel is measured and anchored
+    // to the pill, so reopening never flashes at the old card position.
+    root.style.visibility = "hidden";
+    anchorPanelToLauncher();
+    setMorphSize();
+    savePanelPosition();
+    saveLauncherPosition();
     root.classList.add("of-opening", "of-stagger");
     root.classList.add("of-entering");
-    root.classList.remove("of-closed");
     root.removeAttribute("aria-hidden");
+    root.style.visibility = "";
+    panelMoved = false;
     // Paint the start state once so removing it animates instead of snapping.
     void root.offsetWidth;
     requestAnimationFrame(() => {
@@ -1100,6 +1206,21 @@
     requestAnimationFrame(clampPanel);
   }
 
+  function launcherBox() {
+    const rect = launcher.getBoundingClientRect();
+    const left = parseFloat(launcher.style.left);
+    const top = parseFloat(launcher.style.top);
+    return {
+      left: Number.isFinite(left) ? left : rect.left,
+      top: Number.isFinite(top) ? top : rect.top,
+      width: launcher.offsetWidth || rect.width || 132,
+      height: launcher.offsetHeight || rect.height || 44,
+    };
+  }
+
+  /* The morph starts and ends at the pill's actual footprint, not always at
+     the panel's bottom-right. Four inset variables keep the clip-path and the
+     keyframes in sync after the pill has been dragged or the panel clamped. */
   function setMorphSize() {
     if (!root || !launcher) return;
     const w = Math.round(launcher.offsetWidth || 132);
@@ -1107,6 +1228,35 @@
     root.style.setProperty("--of-morph-w", w + "px");
     root.style.setProperty("--of-morph-h", h + "px");
     root.style.setProperty("--of-morph-r", Math.min(h / 2, 22) + "px");
+
+    const panelLeft = parseFloat(root.style.left);
+    const panelTop = parseFloat(root.style.top);
+    const panelRect = root.getBoundingClientRect();
+    const px = Number.isFinite(panelLeft) ? panelLeft : panelRect.left;
+    const py = Number.isFinite(panelTop) ? panelTop : panelRect.top;
+    const pw = root.offsetWidth || 344;
+    const ph = root.offsetHeight || 60;
+    const box = launcherBox();
+    const left = Math.max(0, Math.round(box.left - px));
+    const top = Math.max(0, Math.round(box.top - py));
+    const right = Math.max(0, Math.round(pw - (box.left - px) - w));
+    const bottom = Math.max(0, Math.round(ph - (box.top - py) - h));
+    root.style.setProperty("--of-morph-left", left + "px");
+    root.style.setProperty("--of-morph-top", top + "px");
+    root.style.setProperty("--of-morph-right", right + "px");
+    root.style.setProperty("--of-morph-bottom", bottom + "px");
+  }
+
+  /* Open the card around the pill: its bottom-right corner lands on the
+     pill's bottom-right, then the viewport clamp keeps the card on screen.
+     When the pill came from the panel's own corner this is a no-op, so the
+     stored panel position survives close/reopen. */
+  function anchorPanelToLauncher() {
+    if (!root || !launcher) return;
+    const box = launcherBox();
+    const w = root.offsetWidth || 344;
+    const h = root.offsetHeight || 60;
+    movePanel(box.left + box.width - w, box.top + box.height - h, w, h);
   }
 
   function positionLauncher() {
@@ -1133,26 +1283,68 @@
     launcher.style.bottom = "auto";
   }
 
-  function clampLauncher() {
-    if (!launcher || !launcher.classList.contains("show")) return;
+  function ensureLauncherPosition() {
+    if (!launcher) return;
+    const left = parseFloat(launcher.style.left);
+    const top = parseFloat(launcher.style.top);
+    if (Number.isFinite(left) && Number.isFinite(top)) return;
+    positionLauncher();
+    launcherManual = false;
+  }
+
+  function moveLauncher(left, top, width, height) {
+    if (!launcher) return;
     const margin = 8;
-    const rect = launcher.getBoundingClientRect();
-    const maxLeft = Math.max(margin, window.innerWidth - rect.width - margin);
-    const maxTop = Math.max(margin, window.innerHeight - rect.height - margin);
-    const left = Math.min(Math.max(rect.left, margin), maxLeft);
-    const top = Math.min(Math.max(rect.top, margin), maxTop);
-    launcher.style.left = Math.round(left) + "px";
-    launcher.style.top = Math.round(top) + "px";
+    const w = width || launcher.offsetWidth || 132;
+    const h = height || launcher.offsetHeight || 44;
+    const maxLeft = Math.max(margin, window.innerWidth - w - margin);
+    const maxTop = Math.max(margin, window.innerHeight - h - margin);
+    launcher.style.left = Math.round(Math.min(Math.max(left, margin), maxLeft)) + "px";
+    launcher.style.top = Math.round(Math.min(Math.max(top, margin), maxTop)) + "px";
     launcher.style.right = "auto";
     launcher.style.bottom = "auto";
+  }
+
+  function clampLauncher(force) {
+    if (!launcher || (!force && !launcher.classList.contains("show"))) return;
+    const left = parseFloat(launcher.style.left);
+    const top = parseFloat(launcher.style.top);
+    if (!Number.isFinite(left) || !Number.isFinite(top)) return;
+    const w = launcher.offsetWidth || 132;
+    const h = launcher.offsetHeight || 44;
+    const margin = 8;
+    const maxLeft = Math.max(margin, window.innerWidth - w - margin);
+    const maxTop = Math.max(margin, window.innerHeight - h - margin);
+    const nextLeft = Math.round(Math.min(Math.max(left, margin), maxLeft));
+    const nextTop = Math.round(Math.min(Math.max(top, margin), maxTop));
+    if (nextLeft === Math.round(left) && nextTop === Math.round(top)) return;
+    launcher.style.left = nextLeft + "px";
+    launcher.style.top = nextTop + "px";
+    launcher.style.right = "auto";
+    launcher.style.bottom = "auto";
+    saveLauncherPosition();
+  }
+
+  function saveLauncherPosition() {
+    if (!launcher) return;
+    const left = parseFloat(launcher.style.left);
+    const top = parseFloat(launcher.style.top);
+    if (!Number.isFinite(left) || !Number.isFinite(top)) return;
+    u.set({
+      launcherPosition: {
+        left: Math.round(left),
+        top: Math.round(top),
+        manual: !!launcherManual,
+      },
+    }).catch(() => {});
   }
 
   function setLauncherAttention(on, reason) {
     if (!launcher) return;
     launcher.classList.toggle("of-attention", !!on);
     const suffix = on && reason ? " — " + reason : "";
-    launcher.title = "Open OpenFill" + suffix;
-    launcher.setAttribute("aria-label", "Open OpenFill panel" + suffix);
+    launcher.title = "Open OpenFill — drag to move" + suffix;
+    launcher.setAttribute("aria-label", "Open OpenFill panel — drag to move" + suffix);
   }
 
   function movePanel(left, top, width, height) {
@@ -1179,23 +1371,44 @@
   }
 
   function savePanelPosition() {
-    if (!root || !root.style.left) return;
-    const rect = root.getBoundingClientRect();
-    u.set({ panelPosition: { left: Math.round(rect.left), top: Math.round(rect.top) } }).catch(() => {});
+    if (!root) return;
+    const left = parseFloat(root.style.left);
+    const top = parseFloat(root.style.top);
+    if (!Number.isFinite(left) || !Number.isFinite(top)) return;
+    u.set({ panelPosition: { left: Math.round(left), top: Math.round(top) } }).catch(() => {});
   }
 
-  function restorePanelPosition() {
-    u.get("panelPosition").then((v) => {
-      const pos = v && v.panelPosition;
-      if (!root || !pos) return;
-      const left = Number(pos.left);
-      const top = Number(pos.top);
-      if (!Number.isFinite(left) || !Number.isFinite(top)) return;
-      root.style.left = left + "px";
-      root.style.top = top + "px";
-      root.style.right = "auto";
-      root.style.bottom = "auto";
-      clampPanel();
+  function restorePositions() {
+    Promise.all([u.get("panelPosition"), u.get("launcherPosition")]).then(([pv, lv]) => {
+      if (!root || !launcher) return;
+      const pos = pv && pv.panelPosition;
+      if (pos) {
+        const left = Number(pos.left);
+        const top = Number(pos.top);
+        if (Number.isFinite(left) && Number.isFinite(top)) {
+          root.style.left = Math.round(left) + "px";
+          root.style.top = Math.round(top) + "px";
+          root.style.right = "auto";
+          root.style.bottom = "auto";
+          clampPanel();
+        }
+      }
+      const lp = lv && lv.launcherPosition;
+      const left = lp ? Number(lp.left) : NaN;
+      const top = lp ? Number(lp.top) : NaN;
+      if (Number.isFinite(left) && Number.isFinite(top)) {
+        launcherManual = !!lp.manual;
+        launcher.style.left = Math.round(left) + "px";
+        launcher.style.top = Math.round(top) + "px";
+        launcher.style.right = "auto";
+        launcher.style.bottom = "auto";
+        if (launcherManual) clampLauncher(true);
+        else positionLauncher();
+      } else {
+        launcherManual = false;
+        positionLauncher();
+      }
+      saveLauncherPosition();
     }).catch(() => {});
   }
 

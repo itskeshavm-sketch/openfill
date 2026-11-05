@@ -1,0 +1,263 @@
+# OpenFill — agent notes
+
+OpenFill is a **local-first, bring-your-own-key Manifest V3 Chrome extension** that
+autofills job applications, imports resumes, keeps structured work/education
+history, remembers per-site corrections, drafts free-text answers with the user's
+AI provider, and tracks applications locally. It is a clean-room reimplementation
+of the *behavior* of commercial autofill copilots; do not copy code, selectors,
+prompts, or strings from those products.
+
+Read this file before changing code. `README.md` is the user-facing overview;
+`docs/` contains the behavioral spec, live-site audit, model log, and release
+checklist.
+
+## Non-negotiable product rules
+
+- **Never invent facts.** AI may only use the profile, structured history, saved
+  answers, and the full resume text. Unknown dates, GPAs, employers, schools,
+  degrees, and summaries stay blank.
+- **EEO / veteran / disability / sponsorship are never AI-inferred.** They are
+  only filled from explicit profile values. Veteran and disability default to
+  **“No”**, never **“Prefer not to say”**. Work authorization may only be changed
+  when the user states it.
+- **Never submit a real application.** Fill buttons only fill. No click on
+  Apply/Submit, no synthetic submit events, no credential/account creation.
+- **Local-first / no telemetry.** Everything is in `chrome.storage.local`. The
+  only network call is the AI request to the endpoint the user configured.
+- **BYOK.** The public build ships a keyless `src/secrets.js` stub. A local
+  checkout may have live keys in the gitignored `extension/src/secrets.js`; never
+  commit, print, package, or share that file.
+- **No framework, no build step.** Plain classic scripts under `window.__OF`,
+  loaded in manifest order. Keep modules namespaced and re-injection safe.
+- Preserve the full master resume text as AI context. Structured profile fields
+  are not the whole resume.
+
+## Repository map
+
+```
+extension/
+  manifest.json          MV3 manifest; content-script order matters
+  popup.html/js          toolbar popup (opens the panel / options)
+  options.html/js        Settings, profile, resume, history, saved answers,
+                         Assistant chat
+  dashboard.html/js      local application tracker + CSV/JSON export
+  src/
+    secrets.js           local-only keys (gitignored; public build uses a stub)
+    util.js              DOM/storage/glob helpers; window.__OF.util
+    config.js            profile schema, aliases, custom-field helpers
+    providers.js         Mercury/Cline registry, provider-scoped models
+    sites.js             ATS URL recipes
+    llm.js               content-side AI client (HTTP happens in the SW)
+    parser.js            DOM form parsing + label discovery
+    parseResume.js       layout repair + deterministic resume -> profile parser
+    history.js           work/education grounding, keys, sanitizers
+    historyFill.js       repeated Previous Employer / Education block filling
+    siteMemory.js        per-host correction memory, field keys, forget/merge
+    assistant.js         assistant gaps, context, strict reply parsing, dates
+    mapCore.js           shared AI mapping pipeline (options page + Node sim)
+    zipLite.js           local PDF/DOCX/ZIP text extraction
+    matcher.js           deterministic + LLM field mapping
+    filler.js            React-safe value injection
+    tracker.js           job record building + submission detection
+    liquidGlass.js       namespaced liquid-glass engine for the launcher pill
+    panel.js             floating panel UI + launcher pill
+    content.js           orchestration, AI answers, tracking
+    background.js        service worker: BYOK proxy, context menus, commands
+tools/
+  test-form.html         standard localhost sandbox (v4)
+  test-form-hard.html    hard-mode sandbox (v5): same questions, new layout
+  serve-test.js          serves / and /hard on http://localhost:8788
+  e2e-*.js               real Chromium checks (see test matrix)
+  test-*.js              plain Node unit checks
+  build-release.js       public zip builder (keyless BYOK stub, sha256 sidecar)
+  test-release.js        release zip checks
+  audit-live.js          read-only parser/matcher audit of a live page
+  gen-icons.js           regenerates icons (no binary assets in git)
+docs/
+  ANALYSIS.md            behavioral spec distilled from the analyzed product
+  LIVE-SITES.md          live ATS audit results and known gaps
+  MODELS.md              provider/model testing log
+  RELEASE.md             packaging, install, key handling, store checklist
+```
+
+## Runtime architecture
+
+Content scripts run in this order (see `manifest.json`):
+
+`secrets.js` → `util.js` → `config.js` → `sites.js` → `llm.js` → `parser.js` →
+`matcher.js` → `filler.js` → `historyFill.js` → `siteMemory.js` → `tracker.js` →
+`liquidGlass.js` → `panel.js` → `content.js`.
+
+- `content.js` scans the form, runs deterministic matching, optional LLM mapping,
+  history planning, filling, AI answers, and submission tracking.
+- `panel.js` injects its own CSS and DOM into the page. The panel is a fixed card;
+  the launcher is a separate fixed `<button>`.
+- `background.js` owns AI HTTP calls, resume file storage, fill broadcasts, context
+  menus, commands, and the fill-report map. The service worker can sleep; content
+  code must tolerate a missing response.
+- `all_frames: true`; only the top frame shows UI. Frames parse their own forms.
+
+## Storage keys
+
+`profile`, `answers`, `fillCategories`, `settings`, `resumeFiles`, `jobs`,
+`siteMemory`, `panelPosition`, `launcherPosition`, plus options-page chat state.
+Profile custom fields use `profile.customFields` definitions and flat
+`profile.custom_<slug>` values.
+
+`siteMemory` is keyed by hostname and stores field label/selector → value, with
+select/radio option identity and learned custom-field metadata. **Forget this
+site's mappings** removes the host entries. Corrections never overwrite existing
+profile values, and EEO/work-auth values stay site-only.
+
+## Panel, launcher, and motion
+
+All of this lives in `extension/src/panel.js` unless noted.
+
+- `FORCE_FULL_MOTION = true` near the top bypasses the OS/Chrome
+  `prefers-reduced-motion` preference so the full spring stays visible. Set it to
+  `false` to honor the system setting. `.of-force-motion` is applied to both the
+  panel and launcher roots; reduced-motion CSS is gated with
+  `:not(.of-force-motion)`.
+- The launcher pill is a single liquid-glass pane. `liquidGlass.js` creates the
+  SVG displacement filter, specular rim, and pointer-tracked sheen. It is
+  namespaced (`window.__OF.liquidGlass`) and attaches only to the launcher
+  surface; it never auto-inits or touches host-page `[data-liquid]` elements.
+- The pill and panel are the same object in two forms. Closing folds the card into
+  the pill; opening unclips the pill footprint into the card.
+- The open morph is a **clip-path unfold** (`of-unfold`, 500ms): start at the
+  pill's footprint, reach the full card at 62%, then bloom the shadow. The dark
+  card layer fades in over 340ms. Content staggers bottom-up; the header fades
+  last. This is deliberately not a scale/zoom.
+- The panel header is draggable. A 4px movement threshold distinguishes a click
+  (toggle body) from a drag (move panel). Drag end saves `panelPosition`; a
+  500ms click suppression prevents an accidental toggle.
+- The launcher pill is draggable too. It uses pointer capture, the same 4px
+  threshold, viewport clamping, and saves `launcherPosition`. A click after a drag
+  must not open the panel.
+- When the panel is open and not dragged, the pill keeps its own position and the
+  panel anchors its bottom-right corner to the pill's bottom-right corner before
+  opening. If the panel was dragged while open, closing returns the pill to the
+  panel's bottom-right corner. Morph geometry is computed from the actual pill
+  box relative to the panel box, so the unfold/fold always starts at the pill even
+  after clamping.
+- Collapsing/expanding the body (header click or `+`/`−`) uses WAAPI height,
+  padding, opacity, and a small translate: expand 340ms
+  `cubic-bezier(.22,1,.36,1)`, collapse 260ms `cubic-bezier(.4,0,.2,1)`. The body
+  stays mounted with `.of-body-anim` while closing. Finished animations are
+  cancelled so `fill:both` cannot leak into the next toggle.
+- Close/reopen preserves panel position, collapsed state, fill report, and a
+  pending correction prompt. A teal attention dot marks a pending correction.
+- Panel/launcher z-index is `2147483546`. Keep host-page CSS from winning; the
+  panel CSS is scoped under `#openfill-panel-root` / `#openfill-launcher-root`.
+
+## Commands
+
+There is no `package.json`; run the scripts directly with Node 18+.
+
+```powershell
+# local sandbox (keep running in one terminal)
+node tools/serve-test.js
+# http://localhost:8788/       standard
+# http://localhost:8788/hard   hard-mode layout
+
+# unit checks
+node tools/test-providers.js
+node tools/test-parse-resume.js
+node tools/test-history.js
+node tools/test-pdf.js
+node tools/test-ziplite.js
+node tools/test-assistant.js
+node tools/test-site-memory.js
+
+# real Chromium E2E
+node tools/e2e-form.js
+node tools/e2e-form-hard.js
+node tools/e2e-site-memory.js
+node tools/e2e-assistant.js
+node tools/e2e-options.js
+
+# live mapping (needs keys / can rate-limit)
+node tools/sim-mapping.js
+node tools/audit-live.js <url>
+```
+
+Set `OF_EXT=dist/openfill-1.2.0` to run E2E against the packaged folder instead
+of `extension/`. E2E scripts prefer Playwright's Chromium under
+`%LOCALAPPDATA%\ms-playwright`; `e2e-options.js` accepts `CHROME=/path/to/chrome`
+when branded Chrome 137+ refuses `--load-extension`.
+
+Expected counts after a healthy change:
+
+| Script | Checks |
+|---|---|
+| `e2e-form.js` | 189 |
+| `e2e-form-hard.js` | 151 |
+| `e2e-site-memory.js` | 72 |
+| `e2e-assistant.js` | 56 |
+| `test-release.js` | 35 |
+
+The E2E scripts exit nonzero on failure and print `FAIL …`; a pass prints
+`ALL … PASSED (n)`. Do not “fix” a count by deleting assertions unless the
+behavior was intentionally removed.
+
+## Release
+
+```powershell
+node tools/build-release.js
+node tools/test-release.js
+```
+
+Output: `dist/openfill-<version>/`, `dist/openfill-<version>.zip`, and
+`.zip.sha256`. The builder walks `extension/` only, replaces
+`src/secrets.js` with a keyless stub, and refuses a non-`x.y.z` version. Bump
+`extension/manifest.json` before a public release. Never use `--with-secrets` for
+a shared zip.
+
+After a change, run at least the relevant unit suite plus `e2e-form`,
+`e2e-site-memory`, and `e2e-form-hard`; run `e2e-assistant` for AI/assistant
+changes. Then rebuild, verify 35 release checks, rerun release E2E with `OF_EXT`,
+and report the new SHA-256.
+
+## Known gotchas
+
+- **Reduced motion:** Windows may report animation effects off and Chrome may
+  report `prefers-reduced-motion: reduce`. The local build intentionally forces
+  full motion; tests/recordings must not assume reduced motion.
+- **Headless/occluded Chrome throttles rAF and WAAPI.** For deterministic motion
+  screenshots, pause the animation and set `currentTime`, or use a headed/focused
+  page. Do not diagnose a motion bug from a throttled headless frame alone.
+- **Workday** public applications often open at an account/sign-in wall. OpenFill
+  intentionally does not create accounts or handle credentials.
+- **Ashby education month selects** remain manual: structured education rows store
+  years only.
+- **Mercury rate limits** can fail `e2e-options` live checks with “Rate limit
+  reached”; that is provider throttling, not a code regression. Use the offline
+  assistant E2E and unit suites for deterministic coverage.
+- **Secrets:** `extension/src/secrets.js` is gitignored and may contain live keys.
+  Check `git status` before committing; never paste key values into chat or logs.
+- **Chrome extension reload:** after editing `extension/`, reload the unpacked
+  extension in `chrome://extensions` before manual testing.
+- **Host-page CSS:** the panel is injected into arbitrary pages. Keep selectors
+  scoped and avoid relying on host styles. `all_frames` means duplicate IDs can
+  exist in iframes; only the top frame owns the UI.
+- **No submit:** submission detection only observes thank-you/confirmation
+  screens. Never add a code path that clicks Apply/Submit.
+
+## Change checklist
+
+1. Read the relevant module and its tests before editing.
+2. Keep changes scoped and consistent with the existing plain-JS style.
+3. Run `node --check` on edited JS files.
+4. Run the relevant unit tests and all three core E2E suites.
+5. For UI/motion changes, verify with a headed browser or deterministic frames.
+6. Commit with an imperative subject and a body explaining the behavior change.
+7. Rebuild the release, run `test-release.js`, run release E2E with `OF_EXT`,
+   and update the reported SHA-256.
+
+## Current state
+
+- Extension version: **1.2.0** (check `extension/manifest.json`).
+- Public release: `dist/openfill-1.2.0.zip` (keyless BYOK stub).
+- HEAD and working tree: run `git log --oneline -5` and `git status --short`.
+  Do not assume the release hash in an old chat is still current; rebuild after
+  edits.
