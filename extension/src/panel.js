@@ -92,7 +92,7 @@
       transform-origin: 100% 100%;
       transition:
         opacity .24s cubic-bezier(.2, .8, .2, 1),
-        clip-path .5s cubic-bezier(.42, 0, .16, 1);
+        clip-path .34s cubic-bezier(.42, 0, .16, 1);
     }
     /* The dark card lives on its own layer so the morph can start as the
        pill's smoked glass and settle into the panel's solid surface. */
@@ -106,7 +106,7 @@
         radial-gradient(420px 220px at 100% 0%, rgba(109, 141, 255, .16), transparent 65%),
         linear-gradient(180deg, #111b2e, #0b1220);
       opacity: 1;
-      transition: opacity .34s cubic-bezier(.2, .8, .2, 1);
+      transition: opacity .22s cubic-bezier(.2, .8, .2, 1);
     }
     #openfill-panel-root.of-entering::before {
       opacity: 0;
@@ -131,12 +131,12 @@
       pointer-events: none;
       transition:
         opacity .12s cubic-bezier(.4, 0, 1, 1),
-        clip-path .36s cubic-bezier(.32, .72, .3, 1);
+        clip-path .26s cubic-bezier(.32, .72, .3, 1);
     }
     /* Unfold from the pill's exact footprint, hold a rounded card while the
        content arrives, then let the shadow bloom into the final card. */
     #openfill-panel-root.of-opening {
-      animation: of-unfold .5s both;
+      animation: of-unfold .34s both;
     }
     @keyframes of-unfold {
       0% {
@@ -163,23 +163,23 @@
     #openfill-panel-root .of-head,
     #openfill-panel-root .of-body > * {
       transition:
-        opacity .28s cubic-bezier(.2, .8, .2, 1),
-        transform .4s cubic-bezier(.16, 1, .3, 1);
+        opacity .18s cubic-bezier(.2, .8, .2, 1),
+        transform .26s cubic-bezier(.16, 1, .3, 1);
     }
     #openfill-panel-root.of-entering .of-head,
     #openfill-panel-root.of-entering .of-body > * {
       opacity: 0;
       transform: translateY(8px);
     }
-    #openfill-panel-root.of-stagger .of-head { transition-delay: .2s; }
-    #openfill-panel-root.of-stagger .of-body > *:nth-child(1) { transition-delay: .16s; }
-    #openfill-panel-root.of-stagger .of-body > *:nth-child(2) { transition-delay: .14s; }
-    #openfill-panel-root.of-stagger .of-body > *:nth-child(3) { transition-delay: .12s; }
-    #openfill-panel-root.of-stagger .of-body > *:nth-child(4) { transition-delay: .1s; }
-    #openfill-panel-root.of-stagger .of-body > *:nth-child(5) { transition-delay: .08s; }
-    #openfill-panel-root.of-stagger .of-body > *:nth-child(6) { transition-delay: .06s; }
-    #openfill-panel-root.of-stagger .of-body > *:nth-child(7) { transition-delay: .05s; }
-    #openfill-panel-root.of-stagger .of-body > *:nth-child(8) { transition-delay: .04s; }
+    #openfill-panel-root.of-stagger .of-head { transition-delay: .09s; }
+    #openfill-panel-root.of-stagger .of-body > *:nth-child(1) { transition-delay: .07s; }
+    #openfill-panel-root.of-stagger .of-body > *:nth-child(2) { transition-delay: .06s; }
+    #openfill-panel-root.of-stagger .of-body > *:nth-child(3) { transition-delay: .05s; }
+    #openfill-panel-root.of-stagger .of-body > *:nth-child(4) { transition-delay: .04s; }
+    #openfill-panel-root.of-stagger .of-body > *:nth-child(5) { transition-delay: .03s; }
+    #openfill-panel-root.of-stagger .of-body > *:nth-child(6) { transition-delay: .02s; }
+    #openfill-panel-root.of-stagger .of-body > *:nth-child(7) { transition-delay: .01s; }
+    #openfill-panel-root.of-stagger .of-body > *:nth-child(8) { transition-delay: 0s; }
     #openfill-panel-root.of-closing .of-head,
     #openfill-panel-root.of-closing .of-body > * {
       opacity: 0;
@@ -407,8 +407,8 @@
       will-change: transform, opacity;
       transition:
         opacity .2s cubic-bezier(.4, 0, 1, 1),
-        transform .32s cubic-bezier(.5, 0, .75, 0),
-        visibility 0s linear .32s;
+        transform .24s cubic-bezier(.5, 0, .75, 0),
+        visibility 0s linear .24s;
     }
     #openfill-launcher-root.show {
       opacity: 1;
@@ -416,8 +416,8 @@
       transform: translate3d(0, 0, 0) scale(1);
       pointer-events: auto;
       transition:
-        opacity .2s cubic-bezier(.2, .8, .2, 1),
-        transform .52s cubic-bezier(.34, 1.32, .45, 1),
+        opacity .16s cubic-bezier(.2, .8, .2, 1),
+        transform .36s cubic-bezier(.34, 1.32, .45, 1),
         visibility 0s;
     }
     #openfill-launcher-root:focus-visible {
@@ -448,7 +448,7 @@
       cursor: inherit;
       transform: translate3d(0, 0, 0) scale(1);
       transform-origin: 100% 100%;
-      transition: transform .5s cubic-bezier(.34, 1.32, .45, 1);
+      transition: transform .34s cubic-bezier(.34, 1.32, .45, 1);
       will-change: transform;
       -webkit-tap-highlight-color: transparent;
     }
@@ -487,7 +487,7 @@
         rgba(255, 255, 255, .32), rgba(255, 255, 255, .07) 44%, transparent 72%);
       opacity: var(--of-sheen, 0);
       pointer-events: none;
-      transition: opacity .35s cubic-bezier(.2, .8, .2, 1);
+      transition: opacity .22s cubic-bezier(.2, .8, .2, 1);
     }
     #openfill-launcher-root.show:hover .of-launcher-surface,
     #openfill-launcher-root.show:focus-visible .of-launcher-surface {
@@ -1150,7 +1150,7 @@
       root.classList.add("of-closed");
       root.classList.remove("of-closing");
       root.setAttribute("aria-hidden", "true");
-    }, 380);
+    }, 270);
     launcherTimer = setTimeout(() => {
       launcherTimer = null;
       if (!closed || !launcher) return;
@@ -1160,7 +1160,7 @@
       if (focusWasInside) {
         try { launcher.focus({ preventScroll: true }); } catch {}
       }
-    }, 40);
+    }, 0);
   }
 
   function openPanel() {
@@ -1211,7 +1211,7 @@
     staggerTimer = setTimeout(() => {
       staggerTimer = null;
       if (root) root.classList.remove("of-stagger");
-    }, 700);
+    }, 520);
     requestAnimationFrame(clampPanel);
   }
 
@@ -1643,7 +1643,7 @@
           transform: "translateY(4px)",
         },
       ],
-      { duration: 260, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "both" }
+      { duration: 190, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "both" }
     );
     bodyAnim.onfinish = () => {
       const anim = bodyAnim;
@@ -1698,7 +1698,7 @@
           transform: "translateY(0)",
         },
       ],
-      { duration: 340, easing: "cubic-bezier(.22, 1, .36, 1)", fill: "both" }
+      { duration: 250, easing: "cubic-bezier(.22, 1, .36, 1)", fill: "both" }
     );
     bodyAnim.onfinish = () => {
       const anim = bodyAnim;

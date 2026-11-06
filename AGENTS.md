@@ -127,10 +127,12 @@ All of this lives in `extension/src/panel.js` unless noted.
   its opacity changes on hover.
 - The pill and panel are the same object in two forms. Closing folds the card into
   the pill; opening unclips the pill footprint into the card.
-- The open morph is a **clip-path unfold** (`of-unfold`, 500ms): start at the
+- The open morph is a **clip-path unfold** (`of-unfold`, 340ms): start at the
   pill's footprint, reach the full card at 62%, then bloom the shadow. The dark
-  card layer fades in over 340ms. Content staggers bottom-up; the header fades
-  last. This is deliberately not a scale/zoom.
+  card layer fades in over 220ms. Content staggers bottom-up (delays under
+  100ms); the header fades last. This is deliberately not a scale/zoom. Motion
+  is intentionally quick — total open ~350ms, close ~270ms, pill spring 360ms.
+  Do not creep these durations back up without a reason.
 - The panel header is draggable. A 4px movement threshold distinguishes a click
   (toggle body) from a drag (move panel). Drag end saves `panelPosition`; a
   500ms click suppression prevents an accidental toggle.
@@ -144,8 +146,8 @@ All of this lives in `extension/src/panel.js` unless noted.
   box relative to the panel box, so the unfold/fold always starts at the pill even
   after clamping.
 - Collapsing/expanding the body (header click or `+`/`−`) uses WAAPI height,
-  padding, opacity, and a small translate: expand 340ms
-  `cubic-bezier(.22,1,.36,1)`, collapse 260ms `cubic-bezier(.4,0,.2,1)`. The body
+  padding, opacity, and a small translate: expand 250ms
+  `cubic-bezier(.22,1,.36,1)`, collapse 190ms `cubic-bezier(.4,0,.2,1)`. The body
   stays mounted with `.of-body-anim` while closing. Finished animations are
   cancelled so `fill:both` cannot leak into the next toggle.
 - Close/reopen preserves panel position, collapsed state, fill report, and a
