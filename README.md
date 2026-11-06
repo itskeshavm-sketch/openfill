@@ -64,7 +64,8 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
   a small OpenFill bubble at the same corner (Escape also closes it). Click the
   bubble to unfold the panel with the same report, correction prompt, size and
   position; the bubble gets a dot when a correction is waiting. The bubble uses
-  a liquid-glass surface and springs out of the panel corner on a short handoff.
+  a lightweight glass-styled surface and springs out of the panel corner on a
+  short handoff.
   Hold and drag the bubble to park it anywhere in the viewport — it remembers
   where you left it and opens the panel around that spot.
   Reopening is a single morph: the pill's footprint unclips into the card while
@@ -237,7 +238,6 @@ extension/
     matcher.js         — deterministic + LLM field mapping
     filler.js          — React-safe value injection
     tracker.js         — job record building + submission detection
-    liquidGlass.js     — namespaced liquid-glass engine for the launcher pill
     panel.js           — floating panel UI
     content.js         — orchestration, AI answers, tracking
     background.js      — service worker: BYOK LLM proxy, context menus, commands

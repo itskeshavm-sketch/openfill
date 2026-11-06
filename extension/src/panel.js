@@ -111,12 +111,8 @@
     #openfill-panel-root.of-entering::before {
       opacity: 0;
     }
-    #openfill-panel-root.of-entering,
-    #openfill-panel-root.of-opening,
-    #openfill-panel-root.of-closing {
-      -webkit-backdrop-filter: blur(14px) saturate(1.5);
-      backdrop-filter: blur(14px) saturate(1.5);
-    }
+    /* The morph deliberately avoids backdrop-filter: blurring a large card
+       during a clip-path animation is a common source of jank. */
     #openfill-panel-root:hover { opacity: 1; }
     #openfill-panel-root.of-dragging { opacity: 1; }
     #openfill-panel-root.of-entering {
@@ -378,16 +374,10 @@
 
     /* The launcher is the panel's resting state: it appears at the panel's
        bottom-right corner, then morphs back into the panel when clicked.
-       The surface is a single liquid-glass pane; the root only carries the
-       compositor-friendly entrance/exit transform. */
-    .of-lg-defs {
-      position: absolute !important;
-      top: 0; left: 0;
-      display: block !important;
-      width: 0 !important; height: 0 !important;
-      overflow: hidden !important;
-      pointer-events: none;
-    }
+       The surface is a static, opaque glass-style gradient; the root only
+       carries the compositor-friendly entrance/exit transform. Keeping the
+       pill free of backdrop-filter and SVG displacement filters is deliberate:
+       those effects repaint on every scroll frame on busy host pages. */
     #openfill-launcher-root {
       --of-muted: #c3d0e6;
       --of-accent: #6d8dff;
@@ -448,14 +438,12 @@
         linear-gradient(160deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .03) 48%, rgba(255, 255, 255, .09)),
         radial-gradient(120% 180% at 8% 0%, rgba(109, 141, 255, .32), transparent 58%),
         radial-gradient(90% 140% at 100% 100%, rgba(53, 208, 186, .15), transparent 62%),
-        linear-gradient(158deg, rgba(28, 42, 70, .58), rgba(9, 16, 30, .50) 58%, rgba(14, 26, 46, .60));
+        linear-gradient(158deg, #1b2944, #09101e 58%, #0e1a2e);
       box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, .22),
         inset 0 -1px 0 rgba(255, 255, 255, .06),
         0 14px 34px rgba(2, 6, 23, .46),
         0 2px 8px rgba(2, 6, 23, .24);
-      -webkit-backdrop-filter: blur(12px) saturate(1.55);
-      backdrop-filter: blur(12px) saturate(1.55);
       color: #eef4ff;
       cursor: inherit;
       transform: translate3d(0, 0, 0) scale(1);
@@ -464,12 +452,8 @@
       will-change: transform;
       -webkit-tap-highlight-color: transparent;
     }
-    #openfill-launcher-root .of-launcher-surface.of-lg-ready {
-      -webkit-backdrop-filter: var(--of-lg-filter) blur(10px) saturate(1.6);
-      backdrop-filter: var(--of-lg-filter) blur(10px) saturate(1.6);
-    }
-    /* Specular rim: a masked 1.2px gradient ring whose bright edge turns
-       toward the pointer. Purely decorative, so it never eats clicks. */
+    /* Specular rim: a masked 1.2px gradient ring with a fixed highlight.
+       Purely decorative, so it never eats clicks. */
     #openfill-launcher-root .of-launcher-surface::before {
       content: "";
       position: absolute;
@@ -477,7 +461,7 @@
       inset: 0;
       border-radius: inherit;
       padding: 1.2px;
-      background: linear-gradient(var(--of-shine-angle, 115deg),
+      background: linear-gradient(115deg,
         rgba(255, 255, 255, .92),
         rgba(255, 255, 255, .18) 26%,
         rgba(255, 255, 255, .03) 52%,
@@ -491,15 +475,15 @@
       pointer-events: none;
       transition: opacity .28s cubic-bezier(.2, .8, .2, 1);
     }
-    /* Pointer-tracked specular sheen. The engine writes --of-mx / --of-my;
-       hover only changes opacity, so the glass never repaints per frame. */
+    /* Static specular sheen. Hover only changes opacity, so the pill never
+       repaints while the pointer moves across the page. */
     #openfill-launcher-root .of-launcher-surface::after {
       content: "";
       position: absolute;
       z-index: 0;
       inset: 0;
       border-radius: inherit;
-      background: radial-gradient(110px circle at var(--of-mx, 50%) var(--of-my, 50%),
+      background: radial-gradient(110px circle at 50% 50%,
         rgba(255, 255, 255, .32), rgba(255, 255, 255, .07) 44%, transparent 72%);
       opacity: var(--of-sheen, 0);
       pointer-events: none;
@@ -790,16 +774,8 @@
     });
     document.documentElement.appendChild(launcher);
     wireLauncherDrag();
-    // One small glass pane: attach after layout so the displacement map is
-    // built at the pill's real size before the entrance animation starts.
-    const surface = launcher.querySelector(".of-launcher-surface");
-    const glass = window.__OF && window.__OF.liquidGlass;
-    if (surface && glass) {
-      try {
-        glass.set({ refraction: 18, band: 30 });
-        glass.attach(surface);
-      } catch {}
-    }
+    // The launcher surface is a static CSS gradient. No SVG displacement
+    // filter or backdrop-filter is attached; both are expensive on busy pages.
   }
 
   function wire(fields, provider) {

@@ -61,7 +61,6 @@ extension/
     matcher.js           deterministic + LLM field mapping
     filler.js            React-safe value injection
     tracker.js           job record building + submission detection
-    liquidGlass.js       namespaced liquid-glass engine for the launcher pill
     panel.js             floating panel UI + launcher pill
     content.js           orchestration, AI answers, tracking
     background.js        service worker: BYOK proxy, context menus, commands
@@ -88,7 +87,7 @@ Content scripts run in this order (see `manifest.json`):
 
 `secrets.js` → `util.js` → `config.js` → `sites.js` → `llm.js` → `parser.js` →
 `matcher.js` → `filler.js` → `historyFill.js` → `siteMemory.js` → `tracker.js` →
-`liquidGlass.js` → `panel.js` → `content.js`.
+`panel.js` → `content.js`.
 
 - `content.js` scans the form, runs deterministic matching, optional LLM mapping,
   history planning, filling, AI answers, and submission tracking.
@@ -120,10 +119,12 @@ All of this lives in `extension/src/panel.js` unless noted.
   `false` to honor the system setting. `.of-force-motion` is applied to both the
   panel and launcher roots; reduced-motion CSS is gated with
   `:not(.of-force-motion)`.
-- The launcher pill is a single liquid-glass pane. `liquidGlass.js` creates the
-  SVG displacement filter, specular rim, and pointer-tracked sheen. It is
-  namespaced (`window.__OF.liquidGlass`) and attaches only to the launcher
-  surface; it never auto-inits or touches host-page `[data-liquid]` elements.
+- The launcher pill is a **static CSS surface**: an opaque dark gradient, a
+  masked specular rim, and a hover-only sheen. Do not add `backdrop-filter` or an
+  SVG displacement filter to it. Those effects repaint on every scroll frame on
+  busy host pages and were removed because they made the pill laggy. The pill
+  also has no global pointer-tracking listener; the sheen is centered and only
+  its opacity changes on hover.
 - The pill and panel are the same object in two forms. Closing folds the card into
   the pill; opening unclips the pill footprint into the card.
 - The open morph is a **clip-path unfold** (`of-unfold`, 500ms): start at the
@@ -202,7 +203,7 @@ Expected counts after a healthy change:
 | `e2e-form-hard.js` | 151 |
 | `e2e-site-memory.js` | 72 |
 | `e2e-assistant.js` | 56 |
-| `test-release.js` | 37 |
+| `test-release.js` | 36 |
 | `extension/selftest.html` | 68 |
 
 The E2E scripts exit nonzero on failure and print `FAIL …`; a pass prints
@@ -227,7 +228,7 @@ a shared zip.
 
 After a change, run at least the relevant unit suite plus `e2e-form`,
 `e2e-site-memory`, and `e2e-form-hard`; run `e2e-assistant` for AI/assistant
-changes. Then rebuild, verify 37 release checks, rerun release E2E with `OF_EXT`,
+changes. Then rebuild, verify 36 release checks, rerun release E2E with `OF_EXT`,
 and report the new SHA-256.
 
 ## Known gotchas
