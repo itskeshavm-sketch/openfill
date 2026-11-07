@@ -1033,6 +1033,22 @@ $("retryMapping").onclick = async () => {
   }
 };
 
+// Export the merged resume text — the exact reference the AI reads for answers
+// and the Assistant — as a plain .txt file the user can review or archive.
+$("exportReference").onclick = () => {
+  const text = ($("resumeText").value || "").trim() || window.__OF_MASTER || "";
+  if (!text) {
+    $("referenceStatus").textContent = "Nothing to export yet — add a resume file or paste text first.";
+    return;
+  }
+  const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "openfill-ai-reference.txt";
+  a.click();
+  $("referenceStatus").textContent = "Downloaded the reference text the AI reads.";
+};
+
 function parseJsonLoose(s) {
   if (!s) return null;
   try { return JSON.parse(s); } catch {}

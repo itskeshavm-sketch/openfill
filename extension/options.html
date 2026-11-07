@@ -542,6 +542,10 @@
           <label for="resumeText">Merged resume text (used as context for AI answers and the assistant)</label>
           <textarea id="resumeText" placeholder="Paste your resume text here…"></textarea>
           <p class="hint">The full master text is kept. It is never summarized before being sent to your configured AI provider.</p>
+          <div class="row" style="margin-top:9px">
+            <button id="exportReference" class="btn secondary small" type="button">Download this reference text (.txt)</button>
+            <span id="referenceStatus" class="hint"></span>
+          </div>
         </div>
       </section>
 
