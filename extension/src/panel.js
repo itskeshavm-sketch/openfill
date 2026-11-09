@@ -781,9 +781,26 @@
   function wire(fields, provider) {
     const pl = root.querySelector(".of-profile-link");
     const dash = root.querySelector(".of-dash");
+    // The panel lives in a normal web page, and Chrome blocks top-level
+    // navigation from a page to a chrome-extension:// URL
+    // (ERR_BLOCKED_BY_CLIENT). Keep the href for the status-bar preview, but
+    // open these through the worker's tabs API instead of the default action.
     pl.href = chrome.runtime.getURL("options.html");
     dash.href = chrome.runtime.getURL("dashboard.html");
-    pl.target = dash.target = "_blank";
+    const openViaWorker = (page) => (e) => {
+      e.preventDefault();
+      try {
+        chrome.runtime.sendMessage({ type: "openPage", page }, () => void chrome.runtime.lastError);
+      } catch {}
+    };
+    const plOpen = openViaWorker("options.html");
+    const dashOpen = openViaWorker("dashboard.html");
+    pl.addEventListener("click", plOpen);
+    dash.addEventListener("click", dashOpen);
+    // Middle-click would otherwise navigate straight to the blocked URL.
+    for (const [el, fn] of [[pl, plOpen], [dash, dashOpen]]) {
+      el.addEventListener("auxclick", (e) => { if (e.button === 1) fn(e); });
+    }
 
     root.querySelector(".of-tog").onclick = (e) => {
       e.stopPropagation();

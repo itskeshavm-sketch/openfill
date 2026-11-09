@@ -154,6 +154,9 @@ const resumeFiles = {
     "--no-first-run",
     "--no-default-browser-check",
     "--disable-gpu",
+    "--disable-background-timer-throttling",
+    "--disable-renderer-backgrounding",
+    "--disable-backgrounding-occluded-windows",
     "about:blank",
   ], { stdio: "ignore" });
 

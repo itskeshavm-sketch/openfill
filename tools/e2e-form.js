@@ -156,6 +156,9 @@ const resumeFiles = {
     "--no-first-run",
     "--no-default-browser-check",
     "--disable-gpu",
+    "--disable-background-timer-throttling",
+    "--disable-renderer-backgrounding",
+    "--disable-backgrounding-occluded-windows",
     "about:blank",
   ], { stdio: "ignore" });
 
@@ -554,6 +557,24 @@ const resumeFiles = {
     );
     await sleep(500);
     await seed();
+
+    // The panel's Settings/Applications links live in a host page, where Chrome
+    // blocks direct chrome-extension:// navigation. They must open through the
+    // worker's tabs API instead.
+    const opened = await evaluate(`new Promise((r) => chrome.runtime.sendMessage({ type: "openPage", page: "dashboard.html" }, (res) => r(!!(res && res.ok))))`);
+    const dashTarget = await waitFor(async () => {
+      const list = await jget("/json/list");
+      return list.find((t) => t.type === "page" && /\/dashboard\.html$/.test(t.url)) || null;
+    }, 8000, "dashboard tab from openPage").catch(() => null);
+    check("worker opens extension pages for panel links", opened === true && !!dashTarget, { opened, url: dashTarget && dashTarget.url });
+    if (dashTarget) {
+      await jget("/json/close/" + dashTarget.id).catch(() => {});
+      // Closing the dashboard can leave the launch's about:blank tab active,
+      // which freezes rAF/transitions in the form tab. Bring the test tab back.
+      const popupTarget = (await jget("/json/list")).find((t) => t.type === "page" && /\/popup\.html$/.test(t.url));
+      if (popupTarget) await jget("/json/activate/" + popupTarget.id).catch(() => {});
+      await sleep(200);
+    }
 
     await openPage(BASE, "document.readyState==='complete' && !!document.getElementById('prev4_company')", "test form load");
     await dragPanel();

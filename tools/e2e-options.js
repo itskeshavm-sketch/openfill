@@ -63,6 +63,9 @@ async function waitFor(fn, ms, label) {
     "--no-first-run",
     "--no-default-browser-check",
     "--disable-gpu",
+    "--disable-background-timer-throttling",
+    "--disable-renderer-backgrounding",
+    "--disable-backgrounding-occluded-windows",
     ...(process.env.OF_HEADED ? ["--window-size=800,700", "--window-position=-2000,-2000"] : []),
     "about:blank",
   ], { stdio: "ignore", detached: false });

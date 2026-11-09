@@ -152,6 +152,11 @@ All of this lives in `extension/src/panel.js` unless noted.
   cancelled so `fill:both` cannot leak into the next toggle.
 - Close/reopen preserves panel position, collapsed state, fill report, and a
   pending correction prompt. A teal attention dot marks a pending correction.
+- The panel's **Settings** and **Applications** links must open through the
+  worker (`openPage` message → `chrome.tabs.create`). A content script lives in
+  a normal web page, and Chrome blocks top-level navigation from a page to a
+  `chrome-extension://` URL with `ERR_BLOCKED_BY_CLIENT`. The popup can use plain
+  links because it is itself an extension page.
 - Panel/launcher z-index is `2147483546`. Keep host-page CSS from winning; the
   panel CSS is scoped under `#openfill-panel-root` / `#openfill-launcher-root`.
 
@@ -201,7 +206,7 @@ Expected counts after a healthy change:
 
 | Script | Checks |
 |---|---|
-| `e2e-form.js` | 189 |
+| `e2e-form.js` | 190 |
 | `e2e-form-hard.js` | 151 |
 | `e2e-site-memory.js` | 72 |
 | `e2e-assistant.js` | 56 |
@@ -240,7 +245,11 @@ and report the new SHA-256.
   full motion; tests/recordings must not assume reduced motion.
 - **Headless/occluded Chrome throttles rAF and WAAPI.** For deterministic motion
   screenshots, pause the animation and set `currentTime`, or use a headed/focused
-  page. Do not diagnose a motion bug from a throttled headless frame alone.
+  page. Do not diagnose a motion bug from a throttled headless frame alone. The
+  E2E scripts pass `--disable-background-timer-throttling`,
+  `--disable-renderer-backgrounding`, and
+  `--disable-backgrounding-occluded-windows` because the filler types per
+  character; without them a fill can stall past the 90s timeout on a busy PC.
 - **Workday** public applications often open at an account/sign-in wall. OpenFill
   intentionally does not create accounts or handle credentials.
 - **Ashby education month selects** remain manual: structured education rows store

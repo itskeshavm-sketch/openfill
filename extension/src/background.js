@@ -343,6 +343,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         sendResponse({ ok: true });
         return true;
       }
+      case "openPage": {
+        const page = msg.page === "dashboard.html" ? "dashboard.html" : "options.html";
+        chrome.tabs.create({ url: chrome.runtime.getURL(page) }, () => void chrome.runtime.lastError);
+        sendResponse({ ok: true });
+        return true;
+      }
       case "getFillReports": {
         sendResponse({ ok: true, reports: (state.fillReports.get(sender.tab ? sender.tab.id : -1) || []) });
         return true;
