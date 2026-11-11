@@ -561,8 +561,14 @@ const settings = {
       const root = document.getElementById("openfill-panel-root");
       if (!root) return;
       const body = root.querySelector(".of-body");
+      // A throttled headless renderer can freeze the expand animation at
+      // height 0, so cancel it and let the body use its natural height.
+      if (body && body.getAnimations) {
+        for (const a of body.getAnimations()) { try { a.cancel(); } catch {} }
+      }
       root.classList.add("of-open");
       root.classList.remove("of-body-anim");
+      root.classList.remove("of-closing");
       if (body) {
         body.style.height = "";
         body.style.opacity = "";
@@ -570,6 +576,15 @@ const settings = {
         body.style.paddingTop = "";
         body.style.paddingBottom = "";
       }
+      // Clamp into the new viewport explicitly: the panel's own resize
+      // handler runs in a rAF, which a throttled renderer may skip.
+      const margin = 8;
+      const w = root.offsetWidth || 346;
+      const h = root.offsetHeight || 60;
+      root.style.left = Math.round(Math.max(margin, window.innerWidth - w - margin)) + "px";
+      root.style.top = Math.round(Math.max(margin, window.innerHeight - h - margin)) + "px";
+      root.style.right = "auto";
+      root.style.bottom = "auto";
       window.dispatchEvent(new Event("resize"));
     })()`);
     await sleep(400);

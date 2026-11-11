@@ -193,12 +193,12 @@ async function waitFor(fn, ms, label) {
     console.log("  test output: " + testOut.replace(/\n/g, " | ").slice(0, 220));
 
     // ---- upload the glued + clean Sample fixtures as a multi-file merge ----
-    const glued = fs.readFileSync(path.join(root, "tools/resume-sample-tester-glued.txt"), "utf8");
-    const clean = fs.readFileSync(path.join(root, "tools/resume-sample-tester-clean.txt"), "utf8");
+    const glued = fs.readFileSync(path.join(root, "tools/resume-sample-glued.txt"), "utf8");
+    const clean = fs.readFileSync(path.join(root, "tools/resume-sample-clean.txt"), "utf8");
     await evaluate(`(() => {
       const dt = new DataTransfer();
-      dt.items.add(new File([${JSON.stringify(glued)}], "resume-sample-tester-glued.txt", { type: "text/plain" }));
-      dt.items.add(new File([${JSON.stringify(clean)}], "resume-sample-tester-clean.txt", { type: "text/plain" }));
+      dt.items.add(new File([${JSON.stringify(glued)}], "resume-sample-glued.txt", { type: "text/plain" }));
+      dt.items.add(new File([${JSON.stringify(clean)}], "resume-sample-clean.txt", { type: "text/plain" }));
       const inp = document.getElementById('resumeFile');
       inp.files = dt.files;
       inp.dispatchEvent(new Event('change', { bubbles: true }));

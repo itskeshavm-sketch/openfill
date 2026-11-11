@@ -47,7 +47,7 @@ for (const [name, ok] of checks) {
 // Real-world failure shape: a PDF whose text layer is one giant line
 // (no line breaks). Layout repair must recover sections, and education must
 // pick the HIGHEST degree with its own school/major/year.
-for (const fixture of ["resume-sample-tester-glued.txt", "resume-sample-tester-clean.txt"]) {
+for (const fixture of ["resume-sample-glued.txt", "resume-sample-clean.txt"]) {
   const raw = fs.readFileSync(path.join(root, "tools", fixture), "utf8");
   const a = parseResume(raw);
   const label = fixture.replace(/^resume-|\.txt$/g, "");

@@ -12,6 +12,64 @@ It is a clean-room reimplementation of the *behavior* of commercial copilots
 (Simplify Copilot was analyzed; see [`docs/ANALYSIS.md`](docs/ANALYSIS.md)) with an
 original implementation, no cloud accounts, no telemetry, and no server dependency.
 
+<p>
+  <b>Keywords:</b>
+  <code>#jobapplication</code> <code>#autofill</code> <code>#chromeextension</code>
+  <code>#jobsearch</code> <code>#jobseekers</code> <code>#career</code>
+  <code>#techjobs</code> <code>#hiring</code> <code>#recruiter</code>
+  <code>#resumetips</code> <code>#ATS</code> <code>#workday</code>
+  <code>#greenhouse</code> <code>#lever</code> <code>#ashby</code>
+  <code>#privacyfirst</code> <code>#opensource</code> <code>#bringyourownkey</code>
+  <code>#localfirst</code> <code>#no telemetry</code> <code>#productivity</code>
+  <code>#browserextension</code> <code>#developertools</code>
+  <code>#AIjobs</code> <code>#remotejobs</code> <code>#jobapplicant</code>
+</p>
+
+## Install as a Chrome extension
+
+### Option A — Chrome Web Store (easiest)
+
+1. Open the [Chrome Web Store](https://chromewebstore.google.com/) listing for
+   OpenFill and click **Add to Chrome**.
+2. Confirm **Add extension** in the Chrome prompt.
+3. Pin it: click the puzzle-piece icon in the toolbar → pin **OpenFill**.
+4. Open **Settings** → paste your AI provider key → **Test AI models**.
+5. Visit any job application and press **Alt+Shift+F**, or click **⚡ Fill fields**
+   in the floating panel.
+
+### Option B — Load the release zip (no store account needed)
+
+1. Download `openfill-<version>.zip` and unzip it.
+2. Open `chrome://extensions` and turn on **Developer mode** (top right).
+3. Click **Load unpacked** and select the unzipped folder — the one that
+   contains `manifest.json`.
+4. Pin **OpenFill** from the toolbar's puzzle-piece menu.
+5. A fresh install opens the **demo application** automatically. Click
+   **Fill this application** to watch a complete form populate from a sample
+   profile — no server, no network, and no API key required.
+6. Open **Settings** → pick **Mercury 3** (default) or **Cline** → paste that
+   provider's API key → **Test AI models**.
+
+### Option C — Build it yourself from source
+
+```bash
+git clone <this-repo> openfill
+cd openfill
+node tools/build-release.js   # -> dist/openfill-<version>/ and .zip
+```
+
+Then follow **Option B**, selecting `dist/openfill-<version>/`.
+
+> **No API keys ship with the extension.** The public build replaces
+> `src/secrets.js` with an empty stub, so every install starts in
+> bring-your-own-key mode and your key never leaves your browser.
+
+### Uninstalling
+
+`chrome://extensions` → OpenFill → **Remove**. That deletes the extension's
+local storage along with it — your profile, resume, answers and saved
+corrections all live only in your browser.
+
 ## Highlights
 
 - ⚡ **Generic autofill engine** — no 23 MB config needed: DOM-form parsing with
@@ -90,27 +148,6 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
 - 🔒 **Privacy**: everything lives in `chrome.storage.local`. The only network
   call is the one *you* configured for AI. No analytics, ever.
 
-## Install (Load unpacked)
-
-1. Open `chrome://extensions`, enable **Developer mode**.
-2. **Load unpacked** → select `dist/openfill-<version>/` from the release build,
-   or the `extension/` folder in a local checkout that has `src/secrets.js`.
-   A fresh clone has no `src/secrets.js`; run `node tools/build-release.js`
-   first to produce a keyless unpacked folder.
-3. Click the puzzle piece → pin **OpenFill**. A fresh install opens the
-   **demo application** automatically: click **Fill this application** to see a
-   complete form populate from a sample profile. No server, network, or API key
-   is needed for the demo.
-4. Open OpenFill **Settings** → choose **Mercury 3** (default) or **Cline** →
-   paste that provider's API key → **Test AI models**. A local checkout may
-   pre-wire keys in the gitignored `src/secrets.js`; public release builds ship a
-   keyless stub and always start with bring-your-own-key.
-5. Fill in your profile (or **Import JSON**), pick your resume files, then visit
-   any job application (e.g. pick any posting on a Greenhouse board) and press
-   **Alt+Shift+F** or click **⚡ Fill fields** in the floating panel (drag its
-   header to move it anywhere). The **Assistant** tab in Settings can also
-   collect missing facts and update your history from a sentence.
-
 ## Build a release
 
 ```bash
@@ -147,11 +184,12 @@ node tools/test-site-memory.js    # per-host field keys, merge/forget, option re
 node tools/test-release.js        # public zip: manifest, referenced files, no API keys, sha256
 node tools/sim-mapping.js         # live mapping: A skip, B blank profile, C offline
 node tools/e2e-options.js         # real Chromium: provider switch, file import, save
-node tools/e2e-form.js            # real Chromium: 189 checks across the full sandbox form
+node tools/e2e-form.js            # real Chromium: 193 checks across the full sandbox form
 node tools/e2e-form-hard.js       # real Chromium: 151 checks on the hard-mode layout
-node tools/e2e-site-memory.js     # real Chromium: 72 checks for jump-to-field, remember -> reuse -> forget
+node tools/e2e-site-memory.js     # real Chromium: 73 checks for jump-to-field, remember -> reuse -> forget
 node tools/e2e-assistant.js       # real Chromium + fake provider: 56 checks for chat auto-apply
 node tools/audit-live.js <url>    # read-only parser/matcher audit of a live application page
+node tools/scrub-pii.js --check   # assert no real personal data is in the working tree
 ```
 
 `tools/audit-live.js` is the real-site check: it seeds a profile, loads a public

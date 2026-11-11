@@ -37,6 +37,22 @@ Never upload a zip built with `--with-secrets`.
 | Version | `1.2.0` — the store requires a **higher** version than any previous upload |
 | Size | ~174 KB |
 
+### Hashtags
+
+Use these for the store listing, the GitHub repo topics, and any announcement
+post (X/Twitter, LinkedIn, Reddit, Hacker News, Product Hunt, Indie Hackers):
+
+```
+#jobapplication #autofill #chromeextension #jobsearch #jobseekers
+#career #techjobs #hiring #recruiter #resumetips #ATS #workday
+#greenhouse #lever #ashby #privacyfirst #opensource #bringyourownkey
+#localfirst #notelemetry #productivity #browserextension #developertools
+#AIjobs #remotejobs #jobapplicant #opensourceproject #privacy #BYOK
+```
+
+Short-form tag line for social posts:
+`Fill job applications in seconds — local-first, bring your own AI key. #autofill #jobsearch #chromeextension #opensource #privacyfirst`
+
 ### Detailed description
 
 ```
