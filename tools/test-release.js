@@ -83,6 +83,50 @@ try {
   });
   check("no API keys anywhere in the public zip", leaked.length === 0, leaked.join(", "));
 
+  // Stronger than the pattern scan: take the real literals from the local
+  // extension/src/secrets.js and prove none of them survive into the public
+  // build. A value only counts as a secret when it appears in secrets.js and
+  // nowhere else under extension/, so shared constants (model names, provider
+  // labels) are not false positives. Nothing is ever printed.
+  const localSecretsFile = path.join(root, "extension", "src", "secrets.js");
+  if (fs.existsSync(localSecretsFile)) {
+    const secretTxt = fs.readFileSync(localSecretsFile, "utf8");
+    const elsewhere = new Map();
+    const walk = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const abs = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(abs);
+        else if (entry.isFile() && path.resolve(abs) !== path.resolve(localSecretsFile)) {
+          elsewhere.set(abs, fs.readFileSync(abs, "utf8"));
+        }
+      }
+    };
+    walk(path.join(root, "extension"));
+    const candidates = [];
+    for (const m of secretTxt.matchAll(/(["'`])((?:(?!\1)[^"'`\n]){12,})\1/g)) {
+      const v = m[2];
+      if (/\s/.test(v)) continue;
+      const keyShaped = /\d/.test(v) && v.length >= 20;
+      if (!keyShaped && /^[A-Za-z_$][\w$]*$/.test(v)) continue;
+      if (/^(https?:|text\/|application\/|image\/)/i.test(v)) continue;
+      let shared = false;
+      for (const t of elsewhere.values()) {
+        if (t.includes(v)) { shared = true; break; }
+      }
+      if (!shared) candidates.push(v);
+    }
+    const survived = candidates.filter((v) =>
+      names.some((n) => /\.(?:js|html|json|css|txt|md)$/i.test(n) && textOf(pub.files, n).includes(v))
+    );
+    check(
+      "no local secret value survives into the public build",
+      survived.length === 0,
+      survived.length + " of " + candidates.length + " candidate secret(s) leaked"
+    );
+  } else {
+    check("no local secret value survives into the public build", true);
+  }
+
   const priv = buildInto(tmpPrivate, ["--with-secrets"]);
   const privSecrets = textOf(priv.files, "src/secrets.js");
   check("--with-secrets includes the local key file", SECRET_RE.test(privSecrets));

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "OpenFill — Open-Source Job Application Autofill (BYOK)",
   "version": "1.2.0",
-  "description": "Local-first, bring-your-own-AI-key autofill for job applications. Clean-room open-source alternative to commercial copilots. Mercury 3 by default; Cline free models selectable.",
+  "description": "Local-first, bring-your-own-key autofill for job applications. Open-source alternative to commercial copilots. Data stays on your device.",
   "author": "OpenFill contributors",
   "homepage_url": "https://github.com/openfill/openfill",
   "icons": {
@@ -12,13 +12,10 @@
     "128": "icons/128.png"
   },
   "permissions": [
-    "activeTab",
     "storage",
     "unlimitedStorage",
     "contextMenus",
-    "scripting",
-    "webNavigation",
-    "tabs"
+    "scripting"
   ],
   "host_permissions": [
     "http://*/*",
@@ -50,6 +47,10 @@
   "content_scripts": [
     {
       "matches": ["http://*/*", "https://*/*"],
+      "exclude_matches": [
+        "*://chromewebstore.google.com/*",
+        "*://chrome.google.com/webstore*"
+      ],
       "js": [
         "src/secrets.js",
         "src/util.js",

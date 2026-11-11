@@ -886,6 +886,42 @@ const resumeFiles = {
     check("saved answers ignore category switches", /Acme Retail is investing/.test(gated.why), gated.why);
     eq("saved answer still fills over-18", gated.over18, "Yes");
 
+    /* ---------- least-privilege permissions ----------
+       The extension does NOT declare the "tabs" or "webNavigation" permissions.
+       The popup still needs to read the active tab's URL and title, which the
+       host permissions already grant. Guard that so the permissions cannot be
+       re-added or broken unnoticed. */
+    await openPage(
+      "chrome-extension://" + extId + "/popup.html",
+      "location.protocol==='chrome-extension:' && document.readyState==='complete' && !!chrome.storage",
+      "popup page (permission check)"
+    );
+    await sleep(400);
+    // Open a real http tab so the check has a non-extension page to read.
+    const permTab = await jget("/json/new?" + encodeURIComponent(BASE), { method: "PUT" });
+    await sleep(700);
+    const permState = await evaluate(`(async () => {
+      const m = await chrome.runtime.getManifest();
+      const tabs = await chrome.tabs.query({});
+      const http = tabs.find((t) => /^https?:\\/\\//.test(t.url || ""));
+      return {
+        permissions: m.permissions || [],
+        hasTabs: (m.permissions || []).includes("tabs"),
+        hasWebNav: (m.permissions || []).includes("webNavigation"),
+        url: http ? http.url : "",
+        title: http ? http.title : "",
+        tabCount: tabs.length,
+      };
+    })()`);
+    check("manifest does not request the tabs permission", !permState.hasTabs, permState.permissions);
+    check("manifest does not request the webNavigation permission", !permState.hasWebNav, permState.permissions);
+    check(
+      "host permissions still expose the tab URL and title",
+      /^https?:\/\//.test(permState.url) && !!permState.title,
+      permState
+    );
+    if (permTab && permTab.id) await jget("/json/close/" + permTab.id).catch(() => {});
+
     const fail = checks.filter((x) => !x).length;
     console.log("\n" + (fail ? fail + " FAILED of " + checks.length : "ALL FORM CHECKS PASSED (" + checks.length + ")"));
     process.exitCode = fail ? 1 : 0;

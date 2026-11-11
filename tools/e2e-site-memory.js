@@ -553,7 +553,36 @@ const settings = {
     // Very short windows: the panel covers nearly everything, so it fades out
     // for a moment instead of hiding the field it just jumped to.
     await send("Emulation.setDeviceMetricsOverride", { width: 900, height: 520, deviceScaleFactor: 1, mobile: false });
-    await sleep(500);
+    // A metrics override can leave the panel mid-animation or un-clamped when
+    // the headless renderer is throttled, so settle it explicitly instead of
+    // racing a fixed sleep: the panel must be expanded and inside the new
+    // viewport for the peek behavior to be observable at all.
+    await evaluate(`(() => {
+      const root = document.getElementById("openfill-panel-root");
+      if (!root) return;
+      const body = root.querySelector(".of-body");
+      root.classList.add("of-open");
+      root.classList.remove("of-body-anim");
+      if (body) {
+        body.style.height = "";
+        body.style.opacity = "";
+        body.style.transform = "";
+        body.style.paddingTop = "";
+        body.style.paddingBottom = "";
+      }
+      window.dispatchEvent(new Event("resize"));
+    })()`);
+    await sleep(400);
+    const panelReady = await evaluate(`(() => {
+      const root = document.getElementById("openfill-panel-root");
+      const r = root.getBoundingClientRect();
+      const body = root.querySelector(".of-body");
+      return {
+        onScreen: r.left >= -1 && r.right <= window.innerWidth + 1,
+        expanded: body ? body.getBoundingClientRect().height > 50 : false,
+      };
+    })()`);
+    check("panel is expanded and inside the short viewport", panelReady.onScreen && panelReady.expanded, panelReady);
     await evaluate(`(() => {
       const row = document.querySelector('#openfill-panel-root .of-report .of-row[data-field-id="cgpa"]');
       if (row) row.click();

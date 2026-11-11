@@ -72,6 +72,7 @@ tools/
   test-*.js              plain Node unit checks
   build-release.js       public zip builder (keyless BYOK stub, sha256 sidecar)
   test-release.js        release zip checks
+  audit-release-secrets.js  proves no local secret value reaches the build
   audit-live.js          read-only parser/matcher audit of a live page
   gen-icons.js           rasterizes the Page Fold PNGs (zero deps)
 docs/
@@ -159,6 +160,19 @@ All of this lives in `extension/src/panel.js` unless noted.
   links because it is itself an extension page.
 - Panel/launcher z-index is `2147483546`. Keep host-page CSS from winning; the
   panel CSS is scoped under `#openfill-panel-root` / `#openfill-launcher-root`.
+- The manifest is **least-privilege on purpose**: it requests only `storage`,
+  `unlimitedStorage`, `contextMenus`, `scripting`, and host access. It must NOT
+  request `tabs`, `webNavigation`, `activeTab`, `history`, `downloads`, or
+  `cookies`. Host permissions alone still expose the active tab's URL and
+  title, which is all the popup needs. `tools/e2e-form.js` asserts the
+  permissions stay removed — do not re-add them.
+- The content script excludes the Chrome Web Store pages
+  (`chromewebstore.google.com`, `chrome.google.com/webstore`) so the
+  extension never runs on itself.
+- `docs/STORE.md` is the Chrome Web Store submission guide: listing copy,
+  permission justifications, the data-usage disclosure answers, and the
+  pre-upload checklist. `PRIVACY.md` is the published privacy policy. Keep both
+  factually in sync with the code.
 
 ## Commands
 
@@ -206,11 +220,11 @@ Expected counts after a healthy change:
 
 | Script | Checks |
 |---|---|
-| `e2e-form.js` | 190 |
+| `e2e-form.js` | 193 |
 | `e2e-form-hard.js` | 151 |
-| `e2e-site-memory.js` | 72 |
+| `e2e-site-memory.js` | 73 |
 | `e2e-assistant.js` | 56 |
-| `test-release.js` | 36 |
+| `test-release.js` | 37 |
 | `extension/selftest.html` | 68 |
 
 The E2E scripts exit nonzero on failure and print `FAIL …`; a pass prints
@@ -225,6 +239,7 @@ intentional blanks (gender, consent, expected compensation) empty.
 ```powershell
 node tools/build-release.js
 node tools/test-release.js
+node tools/audit-release-secrets.js
 ```
 
 Output: `dist/openfill-<version>/`, `dist/openfill-<version>.zip`, and
@@ -233,9 +248,15 @@ Output: `dist/openfill-<version>/`, `dist/openfill-<version>.zip`, and
 `extension/manifest.json` before a public release. Never use `--with-secrets` for
 a shared zip.
 
+The public build must contain **no API keys**. `test-release.js` and
+`audit-release-secrets.js` both prove it: the audit takes the real literals
+from the local `extension/src/secrets.js` and confirms none of them survive
+into the built folder or zip. It never prints a secret value, only counts.
+`docs/STORE.md` is the Chrome Web Store submission guide.
+
 After a change, run at least the relevant unit suite plus `e2e-form`,
 `e2e-site-memory`, and `e2e-form-hard`; run `e2e-assistant` for AI/assistant
-changes. Then rebuild, verify 36 release checks, rerun release E2E with `OF_EXT`,
+changes. Then rebuild, verify 37 release checks, rerun release E2E with `OF_EXT`,
 and report the new SHA-256.
 
 ## Known gotchas
