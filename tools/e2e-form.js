@@ -899,20 +899,23 @@ const resumeFiles = {
     await sleep(400);
     // Open a real http tab so the check has a non-extension page to read.
     const permTab = await jget("/json/new?" + encodeURIComponent(BASE), { method: "PUT" });
-    await sleep(700);
-    const permState = await evaluate(`(async () => {
-      const m = await chrome.runtime.getManifest();
-      const tabs = await chrome.tabs.query({});
-      const http = tabs.find((t) => /^https?:\\/\\//.test(t.url || ""));
-      return {
-        permissions: m.permissions || [],
-        hasTabs: (m.permissions || []).includes("tabs"),
-        hasWebNav: (m.permissions || []).includes("webNavigation"),
-        url: http ? http.url : "",
-        title: http ? http.title : "",
-        tabCount: tabs.length,
-      };
-    })()`);
+    // Poll: the new tab needs to finish navigating before its URL is exposed.
+    const permState = await waitFor(async () => {
+      const st = await evaluate(`(async () => {
+        const m = await chrome.runtime.getManifest();
+        const tabs = await chrome.tabs.query({});
+        const http = tabs.find((t) => /^https?:\\/\\//.test(t.url || ""));
+        return {
+          permissions: m.permissions || [],
+          hasTabs: (m.permissions || []).includes("tabs"),
+          hasWebNav: (m.permissions || []).includes("webNavigation"),
+          url: http ? http.url : "",
+          title: http ? http.title : "",
+          tabCount: tabs.length,
+        };
+      })()`);
+      return st && /^https?:\/\//.test(st.url) ? st : null;
+    }, 10000, "http tab visible to the extension").catch((e) => ({ error: String(e.message || e) }));
     check("manifest does not request the tabs permission", !permState.hasTabs, permState.permissions);
     check("manifest does not request the webNavigation permission", !permState.hasWebNav, permState.permissions);
     check(
