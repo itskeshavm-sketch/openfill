@@ -73,6 +73,8 @@ tools/
   build-release.js       public zip builder (keyless BYOK stub, sha256 sidecar)
   test-release.js        release zip checks
   audit-release-secrets.js  proves no local secret value reaches the build
+  scrub-pii.js           swaps real personal data for fictional fixtures
+  audit-history-pii.js   scans every history blob for personal data
   audit-live.js          read-only parser/matcher audit of a live page
   gen-icons.js           rasterizes the Page Fold PNGs (zero deps)
 docs/
@@ -280,6 +282,11 @@ and report the new SHA-256.
   assistant E2E and unit suites for deterministic coverage.
 - **Secrets:** `extension/src/secrets.js` is gitignored and may contain live keys.
   Check `git status` before committing; never paste key values into chat or logs.
+- **No personal data in the repo.** The test fixtures use fictional profiles
+  only. `node tools/scrub-pii.js --check` must report `0 file(s) changed` and
+  `node tools/audit-history-pii.js` must pass — the second one decompresses
+  PDF/DOCX fixtures, since their text lives in compressed streams and a plain
+  grep cannot see it. If a fixture ever needs real-shaped data, invent it.
 - **Chrome extension reload:** after editing `extension/`, reload the unpacked
   extension in `chrome://extensions` before manual testing.
 - **Host-page CSS:** the panel is injected into arbitrary pages. Keep selectors
