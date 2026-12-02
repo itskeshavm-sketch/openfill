@@ -40,7 +40,7 @@ extension/
   popup.html/js          toolbar popup (opens the panel / options)
   options.html/js        Settings, profile, resume, history, saved answers,
                          Assistant chat
-  dashboard.html/js      local application tracker + CSV/JSON export
+  dashboard.html/js      local application tracker + Find jobs + CSV/JSON export
   selftest.html/js       packaged in-browser diagnostics: real modules, memory fixtures
   demo.html/js           fictional full application; opens on install, local Fill button
   src/
@@ -61,6 +61,7 @@ extension/
     matcher.js           deterministic + LLM field mapping
     filler.js            React-safe value injection
     tracker.js           job record building + submission detection
+    jobSearch.js         free job feeds, filters, ranking prompt + strict parser
     panel.js             floating panel UI + launcher pill
     content.js           orchestration, AI answers, tracking
     background.js        service worker: BYOK proxy, context menus, commands
@@ -104,7 +105,8 @@ Content scripts run in this order (see `manifest.json`):
 ## Storage keys
 
 `profile`, `answers`, `fillCategories`, `settings`, `resumeFiles`, `jobs`,
-`siteMemory`, `panelPosition`, `launcherPosition`, plus options-page chat state.
+`jobSearchPrefs`, `siteMemory`, `panelPosition`, `launcherPosition`, plus
+options-page chat state.
 Profile custom fields use `profile.customFields` definitions and flat
 `profile.custom_<slug>` values.
 
@@ -112,6 +114,31 @@ Profile custom fields use `profile.customFields` definitions and flat
 select/radio option identity and learned custom-field metadata. **Forget this
 site's mappings** removes the host entries. Corrections never overwrite existing
 profile values, and EEO/work-auth values stay site-only.
+
+## Job search (Find jobs)
+
+`extension/src/jobSearch.js` is shared by the dashboard (`window.__OF.jobSearch`),
+the service worker (`importScripts`) and Node tests (`require`). Keep it
+dependency-free plain JS.
+
+- Retrieval is deterministic and runs in the worker through the `jobsSearch`
+  message. It queries Remotive, RemoteOK and Keenable's keyless public search.
+  Keenable rejects keyless requests that target `linkedin.com`, and its
+  site-scoped queries return blog/listing pages — use one general query with a
+  quoted role and the header `X-Keenable-Title: OpenFill`.
+- Only job-posting URLs pass `JOB_HOSTS`. Search/category pages and titles with
+  no title/skill match are dropped. Location groups remove known US/UK/EU-only
+  jobs from an India search while keeping `Remote`/`Anywhere`. Defaults: 45-day
+  age cap, 12 rows per source, 30 displayed results.
+- `buildRankMessages` sends a contact-scrubbed profile summary (email, phone
+  and URLs replaced) plus at most `rankLimit` (15) jobs. `parseRankPayload`
+  accepts only supplied ids or URLs, ignores invented rows and duplicates, and
+  clamps scores to 0–100. The model must never be allowed to supply a URL.
+- **Track** writes a normal `jobs` record with `status:"saved"` and
+  `provider:"Job search · <source>"`, deduped by normalized URL. It never
+  applies, submits, or creates an account.
+- `prefs.endpoints` is a test-only override for local fixtures; the UI never
+  writes it. `tools/e2e-jobs.js` combines it with a local HTTP server.
 
 ## Panel, launcher, and motion
 
@@ -194,6 +221,7 @@ node tools/test-pdf.js
 node tools/test-ziplite.js
 node tools/test-assistant.js
 node tools/test-site-memory.js
+node tools/test-job-search.js
 
 # built-in self-test: Settings -> Run the built-in self-test
 # demo application: Settings -> Demo application, popup -> Demo, or self-test CTA
@@ -206,6 +234,7 @@ node tools/e2e-form.js
 node tools/e2e-form-hard.js
 node tools/e2e-site-memory.js
 node tools/e2e-assistant.js
+node tools/e2e-jobs.js
 node tools/e2e-options.js
 
 # live mapping (needs keys / can rate-limit)
@@ -213,7 +242,7 @@ node tools/sim-mapping.js
 node tools/audit-live.js <url>
 ```
 
-Set `OF_EXT=dist/openfill-1.3.0` to run E2E against the packaged folder instead
+Set `OF_EXT=dist/openfill-1.4.0` to run E2E against the packaged folder instead
 of `extension/`. E2E scripts prefer Playwright's Chromium under
 `%LOCALAPPDATA%\ms-playwright`; `e2e-options.js` accepts `CHROME=/path/to/chrome`
 when branded Chrome 137+ refuses `--load-extension`.
@@ -226,6 +255,8 @@ Expected counts after a healthy change:
 | `e2e-form-hard.js` | 151 |
 | `e2e-site-memory.js` | 73 |
 | `e2e-assistant.js` | 58 |
+| `e2e-jobs.js` | 18 |
+| `test-job-search.js` | 53 |
 | `test-release.js` | 37 |
 | `extension/selftest.html` | 68 |
 
@@ -310,8 +341,8 @@ and report the new SHA-256.
 
 ## Current state
 
-- Extension version: **1.3.0** (check `extension/manifest.json`).
-- Public release: `dist/openfill-1.3.0.zip` (keyless BYOK stub).
+- Extension version: **1.4.0** (check `extension/manifest.json`).
+- Public release: `dist/openfill-1.4.0.zip` (keyless BYOK stub).
 - HEAD and working tree: run `git log --oneline -5` and `git status --short`.
   Do not assume the release hash in an old chat is still current; rebuild after
   edits.

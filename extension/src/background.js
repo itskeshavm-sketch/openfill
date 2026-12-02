@@ -12,6 +12,11 @@ try {
 } catch {
   /* secrets.js not present (public build) — first-run setup via options page */
 }
+try {
+  importScripts("jobSearch.js");
+} catch {
+  /* job search module missing — the jobsSearch handler reports a reload hint */
+}
 const LB_SECRETS = (typeof self !== "undefined" && self.__OF_SECRETS) || {};
 const PROVIDERS = (typeof self !== "undefined" && self.__OF && self.__OF.providers) || {
   PROVIDERS: {},
@@ -21,6 +26,7 @@ const PROVIDERS = (typeof self !== "undefined" && self.__OF && self.__OF.provide
   alternatesFor: () => [],
   liveModelsFor: (id, ids) => ids || [],
 };
+const JOB_SEARCH = (typeof self !== "undefined" && self.__OF && self.__OF.jobSearch) || null;
 
 const DEFAULT_PROVIDER = LB_SECRETS.provider || PROVIDERS.DEFAULT_PROVIDER || "mercury";
 const MERCURY_CFG = PROVIDERS.defaultConfig("mercury", LB_SECRETS);
@@ -322,6 +328,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             { temperature: 0, maxTokens: 256 }
           );
           sendResponse({ ok: true, reply: (r.content || "").trim().slice(0, 40), usage: r.usage });
+        } catch (e) {
+          sendResponse({ ok: false, error: String(e.message || e).slice(0, 400) });
+        }
+        return true;
+      }
+      case "jobsSearch": {
+        try {
+          if (!JOB_SEARCH) throw new Error("Job search module missing — reload the extension (chrome://extensions ↻).");
+          const out = await JOB_SEARCH.searchAll(msg.prefs || {});
+          sendResponse(Object.assign({ ok: true }, out));
         } catch (e) {
           sendResponse({ ok: false, error: String(e.message || e).slice(0, 400) });
         }

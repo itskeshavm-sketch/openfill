@@ -34,8 +34,8 @@ Never upload a zip built with `--with-secrets`.
 | Support email | `support@openfill.app` |
 | Homepage | `https://github.com/openfill/openfill` |
 | Privacy policy | `https://github.com/openfill/openfill/blob/main/PRIVACY.md` (host `PRIVACY.md` at a public URL and link that) |
-| Version | `1.3.0` — the store requires a **higher** version than any previous upload |
-| Size | ~174 KB |
+| Version | `1.4.0` — the store requires a **higher** version than any previous upload |
+| Size | ~190 KB |
 
 ### Hashtags
 
@@ -72,6 +72,14 @@ WHAT IT FILLS
 • Links: LinkedIn, GitHub, portfolio, personal website, and other custom fields
 • Your own saved answers to recurring questions
 
+FIND JOBS
+
+• Search Remotive, RemoteOK and a free public web index from the dashboard.
+• Filter by target titles, skills, location and posting age.
+• Ask your own AI provider to score the results against your profile — it can
+  only rank the listings OpenFill already found, never invent one.
+• Track a match into your application list with one click.
+
 WHAT IT WILL NEVER DO
 
 • Never submit an application. It fills fields; you press Submit.
@@ -86,10 +94,10 @@ Everything is stored in your browser's local extension storage. OpenFill has no
 servers, no accounts, no analytics, and no crash reporting. We never see your
 resume, your profile, or your API key.
 
-The only network request OpenFill ever makes goes to the AI provider you
-configure, using the key you enter, and only when you ask it to draft
-something. If you never enter a key, OpenFill makes no network requests at
-all.
+The only network requests OpenFill ever makes go to the AI provider you
+configure, using the key you enter, and to the public job feeds when you press
+Search jobs. Both happen only when you ask. If you never enter a key and never
+search for jobs, OpenFill makes no network requests at all.
 
 BRING YOUR OWN KEY
 
@@ -117,23 +125,25 @@ yourself, or build your own copy.
 ## 3. Data usage disclosure (store form)
 
 The store asks what the extension collects. Answer honestly — OpenFill
-collects nothing, but it *transmits* data to a third party when the user asks
-for AI help:
+collects nothing, but it *transmits* data when the user asks for AI help or a
+job search:
 
 | Store question | Answer |
 |---|---|
 | Do you collect or share user data? | **Yes** — see below. |
-| Data type | User activity / web browsing (the form being filled, sent to the user's configured AI provider) |
+| Data type | User activity / web browsing (the form being filled, sent to the user's configured AI provider); for Find jobs, the search terms sent to public job feeds and a contact-scrubbed profile summary sent to that provider for ranking |
 | Purpose | App functionality, AI assistance |
 | Sold to third parties? | **No** |
 | Used for advertising / credit / lending? | **No** |
 | Used for unrelated purposes? | **No** |
-| Encrypted in transit? | **Yes**, over HTTPS to the provider endpoint the user configures |
+| Encrypted in transit? | **Yes**, over HTTPS to the provider endpoint and job feeds |
 | User can request deletion? | **Yes** — all data is local; clearing extension storage removes it |
 
 This is the honest position: the developer receives nothing, but the extension
-does send resume and field context to the AI provider the user chose, and the
-store requires that to be disclosed.
+does send resume and field context to the AI provider the user chose, the
+search terms to public job feeds, and the retrieved listings plus the
+contact-scrubbed profile summary to that provider when the user asks for
+ranking. The store requires all of that to be disclosed.
 
 ## 4. Permission justifications
 
@@ -142,11 +152,11 @@ uses:
 
 | Permission | Justification to paste |
 |---|---|
-| `storage` | Stores the user's profile, resume, saved answers, and per-site corrections locally, in `chrome.storage.local`. |
+| `storage` | Stores the user's profile, resume, saved answers, job-search preferences, and per-site corrections locally, in `chrome.storage.local`. |
 | `unlimitedStorage` | Resume documents (PDF/DOCX) can exceed the default 5 MB extension storage quota. |
 | `contextMenus` | Adds "Autofill with OpenFill" and "Track this job in OpenFill" to the page right-click menu. |
 | `scripting` | Inserts the OpenFill panel and form logic into the page the user is filling, on demand. |
-| Host access `http://*/*`, `https://*/*` | Reads the job application form fields so they can be matched to the user's profile. Runs only in tabs the user is actively using. |
+| Host access `http://*/*`, `https://*/*` | Reads the job application form fields so they can be matched to the user's profile, and contacts the public job feeds when the user presses Search jobs. Runs only in tabs the user is actively using. |
 
 OpenFill deliberately does **not** request `tabs`, `webNavigation`, `activeTab`,
 `history`, `downloads`, or `cookies`. Removing `tabs` and `webNavigation` was

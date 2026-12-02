@@ -145,8 +145,14 @@ corrections all live only in your browser.
   only changes work authorization when you state it yourself.
 - 📌 **Local application tracker**: detects submissions ("thank you" screens),
   records company/role/URL/provider, dashboard + CSV/JSON export.
+- 🔎 **Find jobs**: the dashboard searches Remotive, RemoteOK and Keenable's free
+  public web index, filters listings by your titles, skills, location and age,
+  then asks your AI provider to score the top 15 against your profile. The model
+  only ranks listings OpenFill already retrieved — it never invents a company
+  or a URL — and any match can be tracked into Applications with one click.
 - 🔒 **Privacy**: everything lives in `chrome.storage.local`. The only network
-  call is the one *you* configured for AI. No analytics, ever.
+  calls are the AI request *you* configure and, when you press **Search jobs**,
+  the public job feeds. No analytics, ever.
 
 ## Build a release
 
@@ -173,6 +179,37 @@ Groq, and Mercury ids are never sent to the Cline gateway. The model field also
 accepts a custom id, so any other OpenAI-compatible endpoint can be used with
 its own base URL/key.
 
+## Find jobs
+
+The dashboard's **Find jobs** tab searches three free, keyless sources:
+
+| Source | What it supplies | Notes |
+|---|---|---|
+| **Remotive** | remote roles from `remotive.com/api/remote-jobs` | Its `search` parameter is unreliable, so OpenFill pulls the feed and filters locally. |
+| **RemoteOK** | remote roles from `remoteok.com/api` | The first array element is a legal notice, not a job. |
+| **Keenable** | individual postings from the free public web index | One general query; job-page URLs only. |
+
+Retrieval is deterministic and runs in the service worker. OpenFill keeps only
+job-posting URLs (LinkedIn `/jobs/view/`, Lever, Greenhouse, Ashby, Workable,
+SmartRecruiters, Workday, Naukri, Shine, Indeed and similar), drops search and
+category pages, removes off-topic titles, applies the 45-day age cap and keeps
+at most 12 rows per source. Duplicate listings are collapsed by URL after
+tracking parameters are removed.
+
+**Rank with AI** sends only the top 15 listings plus a short profile summary to
+the provider you configured. The summary is built from your titles, skills,
+location, work history and education; email addresses, phone numbers and URLs
+are stripped from the resume text before it leaves the browser. The reply parser
+accepts only ids or URLs OpenFill supplied, ignores anything invented, and
+clamps scores to 0–100. A ranked job can then be tracked into **Applications**
+as a saved record — OpenFill never applies automatically and never creates an
+account on a job board.
+
+Live checks use fictional data so no personal profile is required:
+`node tools/test-job-search.js` runs the feed/normalization/filter/parser suite
+offline, and `node tools/e2e-jobs.js` stands up local fake feeds plus a fake
+OpenAI-compatible provider to exercise the real dashboard end to end.
+
 ## Tests
 
 ```bash
@@ -183,13 +220,15 @@ node tools/test-pdf.js            # PDF text extraction
 node tools/test-ziplite.js        # DOCX/ZIP extraction
 node tools/test-assistant.js      # assistant gaps, context, JSON/date validation, custom fields
 node tools/test-site-memory.js    # per-host field keys, merge/forget, option reuse, learned fields
+node tools/test-job-search.js     # job feeds, dedupe, location/age filters, strict rank parser
 node tools/test-release.js        # public zip: manifest, referenced files, no API keys, sha256
 node tools/sim-mapping.js         # live mapping: A skip, B blank profile, C offline
 node tools/e2e-options.js         # real Chromium: provider switch, file import, save
 node tools/e2e-form.js            # real Chromium: 193 checks across the full sandbox form
 node tools/e2e-form-hard.js       # real Chromium: 151 checks on the hard-mode layout
 node tools/e2e-site-memory.js     # real Chromium: 73 checks for jump-to-field, remember -> reuse -> forget
-node tools/e2e-assistant.js       # real Chromium + fake provider: 56 checks for chat auto-apply
+node tools/e2e-assistant.js       # real Chromium + fake provider: 58 checks for chat auto-apply
+node tools/e2e-jobs.js            # real Chromium + fake feeds/provider: 18 checks for search, rank, track
 node tools/audit-live.js <url>    # read-only parser/matcher audit of a live application page
 node tools/audit-history-pii.js   # assert no personal data in the tree or any commit
 ```
@@ -247,7 +286,10 @@ ignores `--load-extension`); set `CHROME=/path/to/chrome` to override.
 `tools/e2e-assistant.js` runs fully offline with a local fake
 OpenAI-compatible server, so it never burns a provider key: it checks the gap
 greeting, resume context in the system prompt, chat-driven profile/history
-updates, persistence and EEO rejection.
+updates, persistence and EEO rejection. `tools/e2e-jobs.js` uses the same
+offline pattern — local fixtures stand in for Remotive, RemoteOK, Keenable and
+the provider — and drives the real dashboard through search, AI ranking and
+tracking.
 
 ## Keyboard shortcuts (commands)
 
@@ -278,12 +320,13 @@ extension/
     matcher.js         — deterministic + LLM field mapping
     filler.js          — React-safe value injection
     tracker.js         — job record building + submission detection
+    jobSearch.js       — free job feeds, filters, ranking prompt + strict parser
     panel.js           — floating panel UI
     content.js         — orchestration, AI answers, tracking
     background.js      — service worker: BYOK LLM proxy, context menus, commands
   popup.html/js        — toolbar popup
   options.html/js      — sidebar settings + Assistant chat, profile, resume, answers
-  dashboard.html/js    — application list + export
+  dashboard.html/js    — application list, Find jobs, CSV/JSON export
   selftest.html/js     — packaged in-browser diagnostics against memory fixtures
   demo.html/js         — fictional full application with a local Fill button
   icons/               — Page Fold mark: logo.svg, logo-glyph.svg, generated PNGs

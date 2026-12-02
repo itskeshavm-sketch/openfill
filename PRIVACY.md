@@ -1,6 +1,6 @@
 # Privacy Policy for OpenFill
 
-**Last updated:** November 11, 2026
+**Last updated:** December 2, 2026
 **Applies to:** the OpenFill Chrome extension ("OpenFill"), published in the Chrome Web Store.
 
 ## Summary
@@ -10,12 +10,12 @@ corrections are stored only in your browser's local extension storage on your
 own device. OpenFill has **no servers, no accounts, and no analytics**. We do
 not collect, sell, rent, or share your personal information.
 
-The only network request OpenFill ever makes is to the AI provider **that you
-yourself configure** in OpenFill's Settings page, and only when you ask it to
-do something (draft an answer, fill a free-text field, extract history from
-your resume). That request goes directly from your browser to the provider you
-chose, using the API key you entered. Your key and your data are never sent to
-us.
+The only network requests OpenFill ever makes are the AI requests to the provider
+**that you yourself configure** in OpenFill's Settings page, and the requests to
+public job feeds used by **Find jobs** when you press **Search jobs**. Both
+happen only when you ask for them. AI requests go directly from your browser to
+the provider you chose, using the API key you entered; your key and your data
+are never sent to us.
 
 ## What is stored, and where
 
@@ -26,6 +26,7 @@ us.
 | Saved answers to common questions | `chrome.storage.local` on your device | To reuse your own answers |
 | Per-site corrections ("remember this field") | `chrome.storage.local` on your device | To reuse corrections on that site only |
 | Application tracker records | `chrome.storage.local` on your device | So you can export your own application list |
+| Job-search preferences (titles, keywords, location) | `chrome.storage.local` on your device | To repeat the same search without retyping it |
 | Your AI provider API key | `chrome.storage.local` on your device | To authenticate your own requests |
 
 None of this is transmitted to us, because we operate no servers.
@@ -39,12 +40,26 @@ you configured** (for example Mercury, Cline or Groq), using **your** key:
 - the label and current value of the form field being answered,
 - your saved answers and corrections, when they help ground the answer.
 
+When you use **Find jobs** and press **Search jobs**, the title, keywords and
+location you typed are sent to the public job feeds OpenFill queries —
+Remotive, RemoteOK and Keenable. These are ordinary search requests: they carry
+no profile, resume, key, or device identifier beyond what any web request
+includes. Keenable receives the header `X-Keenable-Title: OpenFill` so the
+request is attributed to this app.
+
+If you then press **Rank with AI**, OpenFill sends the retrieved job listings
+and a short summary of your profile to your configured provider. Before the
+summary leaves the browser, email addresses, phone numbers and URLs are removed
+from the resume text. The model is asked only to score the supplied listings;
+it cannot add a company or a URL to your results. Ranked jobs are stored in
+`chrome.storage.local` only when you press **Track**.
+
 OpenFill does not send your data to any other destination. The provider's own
 privacy policy governs what happens to the data it receives.
 
-If you never enter an API key or never use an AI feature, OpenFill makes no
-network requests at all. OpenFill has **no telemetry, no usage analytics, and
-no crash reporting**.
+If you never enter an API key, never use an AI feature and never press **Search
+jobs**, OpenFill makes no network requests at all. OpenFill has **no telemetry,
+no usage analytics, and no crash reporting**.
 
 ## Permissions and why we need them
 
@@ -54,7 +69,7 @@ no crash reporting**.
 | `unlimitedStorage` | Store resume documents (PDF/DOCX) that exceed the default extension storage quota. |
 | `contextMenus` | Add "Autofill with OpenFill" and "Track this job in OpenFill" to the right-click menu. |
 | `scripting` | Insert the OpenFill panel into the page you are filling, on your request. |
-| Host access (`http://*/*`, `https://*/*`) | Read the job application form you are filling so OpenFill can match your profile to its fields. OpenFill only reads pages in tabs you are actively using. |
+| Host access (`http://*/*`, `https://*/*`) | Read the job application form you are filling so OpenFill can match your profile to its fields, and contact the public job feeds when you press **Search jobs**. OpenFill only reads pages in tabs you are actively using. |
 
 OpenFill does **not** request browsing history, and it does **not** run on
 Chrome Web Store pages, `chrome://` pages, or any other browser-internal page.
@@ -79,6 +94,9 @@ Chrome Web Store pages, `chrome://` pages, or any other browser-internal page.
 - It never invents facts about you. Unknown details stay blank, and protected
   categories (veteran status, disability status, EEO questions, work
   authorization) are only ever filled from values you explicitly set.
+- It never invents job listings. **Find jobs** shows only listings returned by
+  the feeds it queried; AI ranking can reorder and score them, not create them.
+- It never applies to a job for you. Tracking a job only saves a local record.
 - It never sells, rents, or shares your data.
 - It never runs code downloaded from the internet. There is no remote code and
   no analytics endpoint.

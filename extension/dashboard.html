@@ -2,7 +2,7 @@
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>OpenFill — Applications</title>
+  <title>OpenFill — Applications &amp; Jobs</title>
   <style>
     :root { color-scheme: dark }
     body { max-width: 980px; margin: 0 auto; padding: 24px 18px 60px; font: 14px/1.5 -apple-system,'Segoe UI',Roboto,sans-serif; background:#0b1220; color:#e2e8f0 }
@@ -24,6 +24,32 @@
     .b-saved { background: rgba(96,165,250,.15); color: #60a5fa }
     .empty { color: #64748b; text-align: center; padding: 28px 0 }
     .del { color: #f87171; cursor: pointer; font-size: 12px }
+    .tabs { display: flex; gap: 6px; margin: 0 0 16px; border-bottom: 1px solid #1e293b }
+    .tab { background: transparent; color: #94a3b8; border-radius: 8px 8px 0 0; padding: 8px 14px }
+    .tab.on { background: #0f172a; color: #e2e8f0; box-shadow: inset 0 -2px 0 #2563eb }
+    .find-intro h2 { font-size: 16px; margin: 0 0 4px }
+    .find-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(220px,1fr)); gap: 10px; margin-bottom: 12px }
+    .find-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #94a3b8 }
+    .find-grid input[type=text] { width: 100%; box-sizing: border-box }
+    .find-grid label.check { flex-direction: row; align-items: center; gap: 8px; color: #cbd5e1; padding-top: 18px }
+    #jobStatus { min-height: 18px; margin: 4px 0 12px }
+    .job-list { display: flex; flex-direction: column; gap: 10px }
+    .job-card { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 14px }
+    .job-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start }
+    .job-card h3 { font-size: 14px; margin: 0 0 3px }
+    .job-card h3 a { color: #e2e8f0; text-decoration: none }
+    .job-card h3 a:hover { color: #60a5fa }
+    .job-meta { color: #94a3b8; font-size: 12px }
+    .job-desc { color: #cbd5e1; font-size: 12.5px; margin: 8px 0 }
+    .job-why { color: #a7f3d0; font-size: 12.5px; margin: 6px 0 }
+    .job-gaps { color: #fca5a5; font-size: 12px; margin: 4px 0 }
+    .job-actions { display: flex; gap: 8px; margin-top: 8px; align-items: center }
+    .job-actions a { color: #60a5fa; font-size: 12.5px; text-decoration: none }
+    .score { background: rgba(37,99,235,.2); color: #93c5fd; border: 1px solid rgba(37,99,235,.4); border-radius: 10px; padding: 4px 10px; font-weight: 700; font-size: 14px }
+    .score.high { background: rgba(16,185,129,.15); color: #34d399; border-color: rgba(16,185,129,.35) }
+    .score.low { background: rgba(248,113,113,.12); color: #f87171; border-color: rgba(248,113,113,.3) }
+    .job-card .muted { color: #64748b; font-size: 11.5px }
+    .btn-link { background: transparent; border: 1px solid #334155; color: #cbd5e1; text-decoration: none; padding: 5px 10px; border-radius: 8px; font-size: 12px }
   </style>
 </head>
 <body>
@@ -67,21 +93,58 @@
       <div class="sub">Saved locally on this device only. Exported as CSV or JSON.</div>
     </div>
   </div>
-  <div class="row">
-    <select id="filter">
-      <option value="all">All</option>
-      <option value="applied">Applied</option>
-      <option value="saved">Saved</option>
-    </select>
-    <button id="refresh">Refresh</button>
-    <button id="exportCsv">Export CSV</button>
-    <button id="exportJson">Export JSON</button>
+  <div class="tabs">
+    <button class="tab on" type="button" data-tab="apps">Applications</button>
+    <button class="tab" type="button" data-tab="find">Find jobs</button>
   </div>
-  <table>
-    <thead><tr><th style="width:26%">Company</th><th style="width:30%">Role</th><th>Location</th><th>Source</th><th>Saved</th><th></th></tr></thead>
-    <tbody id="rows"></tbody>
-  </table>
-  <div id="empty" class="empty">Nothing tracked yet. Open a job application and press ⚡ Fill — OpenFill records it when the application is submitted.</div>
+
+  <section id="tab-apps">
+    <div class="row">
+      <select id="filter">
+        <option value="all">All</option>
+        <option value="applied">Applied</option>
+        <option value="saved">Saved</option>
+      </select>
+      <button id="refresh">Refresh</button>
+      <button id="exportCsv">Export CSV</button>
+      <button id="exportJson">Export JSON</button>
+    </div>
+    <table>
+      <thead><tr><th style="width:26%">Company</th><th style="width:30%">Role</th><th>Location</th><th>Source</th><th>Saved</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div id="empty" class="empty">Nothing tracked yet. Open a job application and press ⚡ Fill — OpenFill records it when the application is submitted.</div>
+  </section>
+
+  <section id="tab-find" hidden>
+    <div class="find-intro">
+      <h2>Find jobs that fit your profile</h2>
+      <p class="sub">Searches Remotive, RemoteOK and Keenable's free web index. Your profile is sent to your AI provider only when you press Rank.</p>
+    </div>
+    <div class="find-grid">
+      <label>Target titles<input id="jobTitles" type="text" placeholder="Supply Chain Manager, Operations Manager" spellcheck="false" /></label>
+      <label>Location<input id="jobLocation" type="text" placeholder="India, Remote" spellcheck="false" /></label>
+      <label>Keywords<input id="jobKeywords" type="text" placeholder="procurement, planning, ERP" spellcheck="false" /></label>
+      <label class="check"><input type="checkbox" id="jobRemote" /> Remote only</label>
+    </div>
+    <div class="row">
+      <label style="display:flex;align-items:center;gap:6px;color:#94a3b8;font-size:12px">Results
+        <select id="jobLimit">
+          <option value="10">10</option>
+          <option value="20">20</option>
+          <option value="30" selected>30</option>
+          <option value="50">50</option>
+        </select>
+      </label>
+      <button id="findJobs" class="primary" type="button">Search jobs</button>
+      <button id="rankJobs" type="button" disabled>Rank with AI</button>
+    </div>
+    <div id="jobStatus" class="sub"></div>
+    <div id="jobResults" class="job-list"></div>
+    <p class="muted" style="margin-top:16px">Job data from Remotive, RemoteOK and Keenable. OpenFill never applies automatically.</p>
+  </section>
+
+  <script src="src/jobSearch.js"></script>
   <script src="dashboard.js"></script>
 </body>
 </html>
