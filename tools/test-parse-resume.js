@@ -51,7 +51,7 @@ for (const fixture of ["resume-sample-glued.txt", "resume-sample-clean.txt"]) {
   const raw = fs.readFileSync(path.join(root, "tools", fixture), "utf8");
   const a = parseResume(raw);
   const label = fixture.replace(/^resume-|\.txt$/g, "");
-  const samChecks = [
+  const sampleChecks = [
     [label + ": name", a.fullName === "Sample Tester"],
     [label + ": email", a.email === "sample.tester@example.com"],
     [label + ": phone", a.phone === "5550212345" && a.phoneCode === "+91"],
@@ -70,12 +70,12 @@ for (const fixture of ["resume-sample-glued.txt", "resume-sample-clean.txt"]) {
   ];
   if (/clean/.test(fixture)) {
     const companies = (a.workHistory || []).map((w) => w.company.toLowerCase()).join(" | ");
-    samChecks.push(
+    sampleChecks.push(
       [label + ": all five companies", ["mccain", "welspun", "dyson", "accenture"].every((c) => companies.includes(c))],
       [label + ": role dates", (a.workHistory || []).some((w) => w.start === "Aug 2017" && w.end === "Dec 2021")]
     );
   }
-  for (const [name, ok] of samChecks) {
+  for (const [name, ok] of sampleChecks) {
     if (!ok) fail++;
     console.log((ok ? "PASS" : "FAIL") + "  " + name + (ok ? "" : "  (got: " + JSON.stringify(a) + ")"));
   }
