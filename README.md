@@ -191,7 +191,7 @@ node tools/e2e-form-hard.js       # real Chromium: 151 checks on the hard-mode l
 node tools/e2e-site-memory.js     # real Chromium: 73 checks for jump-to-field, remember -> reuse -> forget
 node tools/e2e-assistant.js       # real Chromium + fake provider: 56 checks for chat auto-apply
 node tools/audit-live.js <url>    # read-only parser/matcher audit of a live application page
-node tools/scrub-pii.js --check   # assert no real personal data is in the working tree
+node tools/audit-history-pii.js   # assert no personal data in the tree or any commit
 ```
 
 `tools/audit-live.js` is the real-site check: it seeds a profile, loads a public

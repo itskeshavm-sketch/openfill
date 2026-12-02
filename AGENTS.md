@@ -283,10 +283,12 @@ and report the new SHA-256.
 - **Secrets:** `extension/src/secrets.js` is gitignored and may contain live keys.
   Check `git status` before committing; never paste key values into chat or logs.
 - **No personal data in the repo.** The test fixtures use fictional profiles
-  only. `node tools/scrub-pii.js --check` must report `0 file(s) changed` and
-  `node tools/audit-history-pii.js` must pass — the second one decompresses
-  PDF/DOCX fixtures, since their text lives in compressed streams and a plain
-  grep cannot see it. If a fixture ever needs real-shaped data, invent it.
+  only. `node tools/audit-history-pii.js` must pass; it checks every commit for
+  non-placeholder emails and mobile numbers, and decompresses PDF/DOCX fixtures
+  because their text lives in compressed streams. A real-to-fictional scrub
+  needs a local `tools/pii-map.local.json` (gitignored, never committed); with
+  that file present `node tools/scrub-pii.js --check` must report
+  `0 file(s) changed`. If a fixture ever needs real-shaped data, invent it.
 - **Chrome extension reload:** after editing `extension/`, reload the unpacked
   extension in `chrome://extensions` before manual testing.
 - **Host-page CSS:** the panel is injected into arbitrary pages. Keep selectors
