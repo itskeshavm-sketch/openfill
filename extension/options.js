@@ -1494,7 +1494,7 @@ async function sendChat(textArg) {
       model: $("model").value.trim() || undefined,
       messages,
       temperature: 0.4,
-      maxTokens: 900,
+      maxTokens: 2048,
       timeoutMs: 60000,
     });
     if (!r || r.ok === false || !r.content) {
@@ -1506,7 +1506,10 @@ async function sendChat(textArg) {
     setAssistantBusy(false, applied.changed ? "Updated & saved" : "Ready");
   } catch (err) {
     const msg = String((err && err.message) || err).slice(0, 220);
-    appendMessage("assistant", "I couldn't reach the AI provider just now. " + msg + " Your profile is unchanged — try again, or check AI & models.", { error: true });
+    const lead = /empty response|ran out of tokens/i.test(msg)
+      ? "The AI model returned an empty reply. "
+      : "I couldn't reach the AI provider just now. ";
+    appendMessage("assistant", lead + msg + " Your profile is unchanged — try again, or check AI & models.", { error: true });
     setAssistantBusy(false, "Provider error");
   } finally {
     const typing = $("assistantTyping");

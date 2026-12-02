@@ -102,6 +102,28 @@
     return list;
   }
 
+  // Chat-completions request body. Groq counts hidden reasoning tokens against
+  // the completion budget, so its cap is `max_completion_tokens` and gpt-oss
+  // gets a low reasoning effort; a small `max_tokens` can be spent entirely on
+  // reasoning and return empty content. Other providers keep `max_tokens`.
+  function chatBody(provider, model, messages, opts = {}) {
+    const body = {
+      model,
+      messages,
+      temperature: opts.temperature ?? 0.2,
+    };
+    const budget = opts.maxTokens ?? 900;
+    if (provider === "groq") {
+      body.max_completion_tokens = budget;
+      if (/gpt-oss/i.test(String(model || ""))) {
+        body.reasoning_effort = opts.reasoningEffort || "low";
+      }
+    } else {
+      body.max_tokens = budget;
+    }
+    return body;
+  }
+
   // Fallback order for mapping/answers. Mercury has one chat model; Cline gets
   // the verified list plus any extra live free ids. The saved model is removed
   // because mapCore already tries it first.
@@ -126,6 +148,7 @@
     get,
     defaultConfig,
     liveModelsFor,
+    chatBody,
     alternatesFor,
   };
 

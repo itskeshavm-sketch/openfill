@@ -84,6 +84,19 @@ guard ids. `liveModelsFor("groq", ids)` removes them so a chat call never gets
 sent to a non-chat endpoint. Free-tier rate limits are per-model and can return
 `429`; the normal retry ladder handles that.
 
+### Reasoning budget
+
+Groq counts hidden reasoning tokens against `max_completion_tokens`. A small
+`max_tokens` budget on `gpt-oss` can therefore come back with
+`finish_reason: "length"` and empty `content`: the model reasoned but never wrote
+the answer. OpenFill now:
+
+- sends `max_completion_tokens` for Groq and `reasoning_effort: "low"` for
+  `gpt-oss` models (`providers.chatBody`);
+- gives the assistant a 2,048-token budget;
+- retries an empty-content reply once with a doubled budget before surfacing an
+  error, which now names the provider/model and `finish_reason`.
+
 ## Request-shape lessons
 
 1. **Tiny prompts are healthy; big mapping prompts are not.** On the same

@@ -143,12 +143,23 @@ async function cfg() {
 }
 
 async function callLLMOnce(messages, opts = {}) {
-  // Providers occasionally return a fast 502/503 ("server had an error") for a
-  // request that succeeds on a second try. Retry the SAME model once before the
-  // provider-level fallback ladder; never cross providers here.
   try {
     return await callLLMOnceRaw(messages, opts);
   } catch (e) {
+    // Reasoning models can spend the entire completion budget before writing
+    // any content (finish_reason "length", empty message). Retry once with a
+    // larger budget and low reasoning effort instead of failing the turn.
+    if (e && e.code === "EMPTY_CONTENT") {
+      const budget = Math.max(2048, Math.round((Number(opts.maxTokens) || 900) * 2));
+      await new Promise((r) => setTimeout(r, 400));
+      return callLLMOnceRaw(messages, Object.assign({}, opts, {
+        maxTokens: budget,
+        reasoningEffort: "low",
+      }));
+    }
+    // Providers occasionally return a fast 502/503 ("server had an error") for a
+    // request that succeeds on a second try. Retry the SAME model once before the
+    // provider-level fallback ladder; never cross providers here.
     const msg = String((e && e.message) || e);
     if (!/HTTP 5\d\d|server had an error|bad gateway|service unavailable|gateway timeout/i.test(msg)) throw e;
     await new Promise((r) => setTimeout(r, 700));
@@ -163,6 +174,7 @@ async function callLLMOnceRaw(messages, opts = {}) {
   const model = opts.model || c.model;
   if (!key) throw new Error("No API key. Open OpenFill options and add your key.");
   if (!model) throw new Error("No model configured.");
+  const provider = opts.provider || PROVIDERS.detectProvider(opts.baseUrl || c.baseUrl || base);
   const desiredMs = Math.max(5000, opts.timeoutMs || 45000);
   const controller = new AbortController();
   const to = setTimeout(() => controller.abort(), desiredMs);
@@ -170,12 +182,7 @@ async function callLLMOnceRaw(messages, opts = {}) {
     const resp = await fetch(base + "/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
-      body: JSON.stringify({
-        model,
-        messages,
-        temperature: opts.temperature ?? 0.2,
-        max_tokens: opts.maxTokens ?? 900,
-      }),
+      body: JSON.stringify(PROVIDERS.chatBody(provider, model, messages, opts)),
       signal: controller.signal,
     });
     const text = await resp.text();
@@ -193,8 +200,24 @@ async function callLLMOnceRaw(messages, opts = {}) {
     if (!choice && j && j.message) throw new Error("HTTP " + resp.status + " :: " + JSON.stringify(j.message).slice(0, 250));
     if (resp.ok && choice) {
       const m = choice.message || {};
-      const content = m.content != null && String(m.content).trim() ? m.content : (m.reasoning || "");
-      if (!String(content || "").trim()) throw new Error("empty response content (model returned nothing)");
+      const finish = String(choice.finish_reason || "");
+      const raw = m.content != null ? String(m.content) : "";
+      // A length-truncated reply is not usable even when partial reasoning text
+      // is present; retry it instead of feeding half a thought to the caller.
+      const content = raw.trim() ? raw : (finish === "length" ? "" : (m.reasoning || ""));
+      if (!String(content || "").trim()) {
+        const where = provider + "/" + model + (finish ? ", finish_reason=" + finish : "");
+        const err = new Error(
+          finish === "length"
+            ? "the model ran out of tokens before writing a reply (" + where + ")"
+            : "empty response content (model returned nothing; " + where + ")"
+        );
+        err.code = "EMPTY_CONTENT";
+        err.finishReason = finish;
+        err.provider = provider;
+        err.model = model;
+        throw err;
+      }
       return { content: String(content || ""), usage: inner.usage || null };
     }
     throw new Error("HTTP " + resp.status + (inner && inner.error ? " :: " + ((inner.error.message || "") + "").slice(0, 200) : text.slice(0, 150)));
@@ -210,7 +233,7 @@ async function callLLMOnceRaw(messages, opts = {}) {
 // Cline gateway outage that would silently produce zero answers, so retry the
 // verified :free models before giving up. Mercury has a single chat model, so
 // its fallback list is empty (never send a Cline id to Inception).
-const RETRYABLE_LLM = /empty response content|timed out|failed to fetch|fetch failed|network|inference request|not found|rate limit|429/i;
+const RETRYABLE_LLM = /empty response content|ran out of tokens|timed out|failed to fetch|fetch failed|network|inference request|not found|rate limit|429/i;
 
 async function callLLM(messages, opts = {}) {
   try {

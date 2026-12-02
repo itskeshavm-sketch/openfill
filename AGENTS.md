@@ -225,7 +225,7 @@ Expected counts after a healthy change:
 | `e2e-form.js` | 193 |
 | `e2e-form-hard.js` | 151 |
 | `e2e-site-memory.js` | 73 |
-| `e2e-assistant.js` | 56 |
+| `e2e-assistant.js` | 58 |
 | `test-release.js` | 37 |
 | `extension/selftest.html` | 68 |
 

@@ -75,6 +75,19 @@ check("Groq fallbacks stay on Groq models",
   gAlt.every((m) => !/:free$/.test(m) && !/mercury/.test(m)),
   gAlt);
 
+// Groq counts hidden reasoning tokens against the completion budget. The body
+// must use max_completion_tokens and keep gpt-oss at low effort so a 900-token
+// assistant turn is not spent entirely on reasoning.
+const groqBody = providers.chatBody("groq", "openai/gpt-oss-120b", [{ role: "user", content: "hi" }], { temperature: 0.4, maxTokens: 900 });
+check("Groq body uses max_completion_tokens", groqBody.max_completion_tokens === 900 && groqBody.max_tokens === undefined, groqBody);
+check("Groq gpt-oss reasons at low effort", groqBody.reasoning_effort === "low", groqBody);
+const qwenBody = providers.chatBody("groq", "qwen/qwen3.8-27b", [], { maxTokens: 512 });
+check("Groq non-gpt-oss omits reasoning_effort", qwenBody.reasoning_effort === undefined && qwenBody.max_completion_tokens === 512, qwenBody);
+const mercuryBody = providers.chatBody("mercury", "mercury-3", [], { temperature: 0.2, maxTokens: 700 });
+check("Mercury body keeps max_tokens", mercuryBody.max_tokens === 700 && mercuryBody.max_completion_tokens === undefined, mercuryBody);
+const retryBody = providers.chatBody("groq", "openai/gpt-oss-20b", [], { maxTokens: 4096, reasoningEffort: "low" });
+check("retry keeps low effort at a bigger budget", retryBody.max_completion_tokens === 4096 && retryBody.reasoning_effort === "low", retryBody);
+
 let fail = 0;
 for (const [name, ok, got] of checks) {
   if (!ok) fail++;

@@ -74,6 +74,7 @@ const resumeFiles = {
 
 let FAKE_BASE = "";
 let requests = [];
+let emptyOnce = 0;
 
 function replyFor(body) {
   const messages = Array.isArray(body.messages) ? body.messages : [];
@@ -167,6 +168,15 @@ function replyFor(body) {
         let body = {};
         try { body = JSON.parse(raw); } catch {}
         requests.push(body);
+        const lastUser = [...(Array.isArray(body.messages) ? body.messages : [])].reverse().find((m) => m && m.role === "user");
+        // Simulate a reasoning model that spends its whole budget before writing
+        // any content. The assistant must retry once with a larger budget.
+        if (/EMPTY-ONCE/.test(String((lastUser && lastUser.content) || "")) && emptyOnce === 0) {
+          emptyOnce++;
+          res.writeHead(200, Object.assign({ "Content-Type": "application/json" }, cors));
+          res.end(JSON.stringify({ choices: [{ message: { role: "assistant", content: "" }, finish_reason: "length" }] }));
+          return;
+        }
         const reply = replyFor(body);
         const content = JSON.stringify(reply);
         res.writeHead(200, Object.assign({ "Content-Type": "application/json" }, cors));
@@ -444,6 +454,16 @@ function replyFor(body) {
     check("explicit work authorization applied", statedAuth.countries === "India, United States", statedAuth);
     check("explicit sponsorship applied", statedAuth.sponsorship === "No", statedAuth);
     check("work authorization auto-saved", statedAuth.storedCountries === "India, United States" && statedAuth.storedSponsorship === "No", statedAuth);
+
+    // ---- an empty reasoning reply is retried with a bigger token budget ----
+    const beforeEmpty = requests.length;
+    await sendMessage("EMPTY-ONCE please reply");
+    const emptyRun = requests.slice(beforeEmpty);
+    const emptyText = await evaluate(`document.getElementById('assistantMessages').textContent`);
+    check("empty reply is retried and answered", /Got it/i.test(emptyText) && !/empty reply/i.test(emptyText), emptyText.slice(-240));
+    check("empty reply retry doubles the token budget",
+      emptyRun.length >= 2 && Number(emptyRun[0].max_tokens) >= 2048 && Number(emptyRun[1].max_tokens) > Number(emptyRun[0].max_tokens),
+      emptyRun.map((b) => b.max_tokens));
 
     // ---- reload: chat + updates persist ----
     await openOptions();
