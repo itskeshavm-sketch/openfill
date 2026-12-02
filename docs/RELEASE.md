@@ -45,8 +45,8 @@ zip contains no `sk_…` values.
 2. Open `chrome://extensions` and enable **Developer mode**.
 3. **Load unpacked** → select the unzipped folder (the one containing
    `manifest.json`).
-4. Pin **OpenFill**, open **Settings**, paste a Mercury or Cline key, and press
-   **Test AI models**.
+4. Pin **OpenFill**, open **Settings**, paste a Mercury, Cline or Groq key, and
+   press **Test AI models**.
 
 ## Store checklist
 

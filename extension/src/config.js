@@ -6,10 +6,9 @@
   if (window.__OF && window.__OF.config) return;
 
   const CONFIG = {
-    // Provider defaults. Mercury 3 (Inception Labs) is the recommended default:
-    // it answers a full mapping prompt in ~2s and only has one chat model.
-    // The Cline gateway stays selectable; its model list is separate, so ids
-    // must never be sent across providers.
+    // Provider defaults. `src/providers.js` is the live registry the options
+    // page and the service worker read; this block is a legacy snapshot kept
+    // for older callers. Mercury 3 (Inception Labs) stays the default.
     defaultProvider: "mercury",
     defaultBaseUrl: "https://api.inceptionlabs.ai/v1",
     defaultModel: "mercury-3",
@@ -20,6 +19,11 @@
         "cohere/north-mini-code:free",
         "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
         "nvidia/nemotron-3-ultra-550b-a55b:free",
+      ],
+      groq: [
+        "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b",
+        "qwen/qwen3.8-27b",
       ],
     },
     freeFallbackModels: [

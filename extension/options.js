@@ -3,10 +3,10 @@
 const $ = (id) => document.getElementById(id);
 
 /* ---------- 1. AI provider + model -----------------------------------------
- * Two OpenAI-compatible providers are supported and their credentials are
+ * Three OpenAI-compatible providers are supported and their credentials are
  * stored SEPARATELY (settings.providerConfigs). Switching providers never
- * loses the other key. Mercury 3 is the default; Cline's free models remain
- * selectable. Cline IDs must never reach Inception and vice versa. */
+ * loses the other keys. Mercury 3 is the default; Cline's free models and
+ * Groq's free tier remain selectable. Model ids must never cross providers. */
 const PR = window.__OF && window.__OF.providers;
 const PROVIDERS = (PR && PR.PROVIDERS) || {};
 const DEFAULT_PROVIDER = (PR && PR.DEFAULT_PROVIDER) || "mercury";

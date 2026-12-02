@@ -1,27 +1,33 @@
 # Provider & model notes
 
-OpenFill talks to any OpenAI-compatible `/chat/completions` endpoint. Two
+OpenFill talks to any OpenAI-compatible `/chat/completions` endpoint. Three
 providers are built in and their credentials are stored independently:
 
 | Provider | Base URL | Default model | Role |
 |---|---|---|---|
 | **Mercury 3** (Inception Labs) | `https://api.inceptionlabs.ai/v1` | `mercury-3` | Default — fast and accurate |
 | **Cline gateway** | `https://api.cline.bot/api/v1` | `nvidia/nemotron-3.5-super-vl:free` | Free-model option |
+| **Groq** | `https://api.groq.com/openai/v1` | `openai/gpt-oss-120b` | Free tier; very fast |
 
 The model field accepts a custom id, so other OpenAI-compatible servers work
-too. Switching providers in Settings preserves the other provider's key, base
+too. Switching providers in Settings preserves every other provider's key, base
 URL and model (`settings.providerConfigs`).
 
 ## Provider isolation (hard rule)
 
 Model ids do not cross providers:
 
-- Cline ids (`…:free`) are **never** sent to Inception Labs.
-- Mercury ids are **never** sent to the Cline gateway.
+- Cline ids (`…:free`) are **never** sent to Inception Labs or Groq.
+- Mercury ids are **never** sent to the Cline gateway or Groq.
+- Groq ids are **never** sent to the Cline gateway.
 - `mercury-decide` is a decision model, not a chat model. It rejects
   `/chat/completions` with `Model must be one of the following: mercury,
   mercury-2, mercury-2.5, mercury-3…`, so it is filtered out of the chat list
   and never used as a fallback.
+- Groq's `/models` lists speech-to-text (`whisper-*`), TTS (`orpheus-*`),
+  prompt-guard and embedding ids. Those reject `/chat/completions`, so
+  `liveModelsFor("groq", …)` removes them before they reach the picker or a
+  fallback ladder.
 
 `src/providers.js` owns the registry, `liveModelsFor()` filtering and
 `alternatesFor()` fallback order. The service worker and options page both use
@@ -59,6 +65,24 @@ All testing via `https://api.cline.bot/api/v1`. The gateway wraps responses in
 The gateway advertises more ids than its upstream can serve. OpenFill's curated
 Cline list contains only ids that actually answer; unvetted live ids are placed
 last in the ladder and never used for Mercury.
+
+## Groq — free tier, OpenAI-compatible
+
+`https://api.groq.com/openai/v1`, key `gsk_…` from
+`console.groq.com/keys`. The API is a plain OpenAI-compatible surface, so the
+service worker's normal request path works unchanged; no response wrapping.
+
+| Model | State | Notes |
+|---|---|---|
+| `openai/gpt-oss-120b` | ✅ curated default | Groq's featured production model, ~500 tok/s; answers the mapping prompt with valid JSON |
+| `openai/gpt-oss-20b` | ✅ curated fallback | cheaper and faster; first fallback when the 120b id errors or rate-limits |
+| `qwen/qwen3.8-27b` | ⚠️ preview | listed by Groq as preview; kept as a last-resort fallback |
+| `whisper-*`, `orpheus-*`, `*-prompt-guard-*`, `gpt-oss-safeguard-*` | ❌ not chat | speech / TTS / guard models; filtered out of the model picker |
+
+Groq's `/models` endpoint returns every hosted model, including the speech and
+guard ids. `liveModelsFor("groq", ids)` removes them so a chat call never gets
+sent to a non-chat endpoint. Free-tier rate limits are per-model and can return
+`429`; the normal retry ladder handles that.
 
 ## Request-shape lessons
 

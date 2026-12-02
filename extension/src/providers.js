@@ -1,8 +1,9 @@
 /* OpenFill — provider registry (no secrets here).
  *
- * The extension supports two OpenAI-compatible providers and keeps their
- * model lists separate: Cline ids must never be sent to Inception Labs, and
- * Mercury ids must never be sent to the Cline gateway.
+ * The extension supports three OpenAI-compatible providers and keeps their
+ * model lists separate: Cline ids must never be sent to Inception Labs or
+ * Groq, and Mercury ids must never be sent to the Cline gateway. Every
+ * provider has its own key, base URL and model.
  *
  * Shared by:
  *   - the options page  (window.__OF.providers)
@@ -40,7 +41,25 @@
         "nvidia/nemotron-3-ultra-550b-a55b:free",
       ],
       freeOnly: true,
+      fallbacks: 4,
       keyHint: "sk_… from cline.bot",
+    },
+    groq: {
+      id: "groq",
+      label: "Groq (GPT-OSS / Llama) — fast, free tier",
+      short: "Groq",
+      baseUrl: "https://api.groq.com/openai/v1",
+      // gpt-oss-120b is Groq's featured production model and answers the
+      // mapping prompt with valid JSON. The smaller 20b is the cheap fallback.
+      model: "openai/gpt-oss-120b",
+      models: [
+        "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b",
+        "qwen/qwen3.8-27b",
+      ],
+      freeOnly: false,
+      fallbacks: 2,
+      keyHint: "gsk_… from console.groq.com/keys",
     },
   };
 
@@ -50,6 +69,7 @@
     const b = String(baseUrl || "").toLowerCase();
     if (b.indexOf("inceptionlabs") !== -1) return "mercury";
     if (b.indexOf("cline.bot") !== -1) return "cline";
+    if (b.indexOf("groq.com") !== -1) return "groq";
     return "custom";
   }
 
@@ -70,10 +90,15 @@
   // Chat-capable live models for a provider. The Cline gateway advertises ids
   // its own upstream cannot serve, so callers should put the curated list
   // first; Mercury's `/models` also lists `mercury-decide`, which is not chat.
+  // Groq's `/models` mixes in speech, TTS, embedding and guard models that
+  // reject /chat/completions, so those are filtered out.
   function liveModelsFor(id, ids) {
     const list = Array.isArray(ids) ? ids.filter(Boolean) : [];
     if (id === "mercury") return list.filter((m) => !/decide/i.test(m));
     if (id === "cline") return list.filter((m) => /:free$/i.test(m));
+    if (id === "groq") {
+      return list.filter((m) => !/whisper|orpheus|prompt-guard|guard|tts|embed|moderation/i.test(m));
+    }
     return list;
   }
 
@@ -90,7 +115,8 @@
     };
     (p.models || []).forEach(add);
     live.forEach(add);
-    return out.slice(0, id === "cline" ? 4 : 1);
+    const cap = typeof p.fallbacks === "number" ? p.fallbacks : 1;
+    return out.slice(0, cap);
   }
 
   const api = {

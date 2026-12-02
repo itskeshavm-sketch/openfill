@@ -1,5 +1,5 @@
 /* Headless Chrome end-to-end check for the Options page:
- * - provider defaults (Mercury) + Cline switch keeps both keys
+ * - provider defaults (Mercury) + Cline and Groq switches keep every key
  * - live model list and Test AI models
  * - multi-file resume import: repair → dedupe → local parse → AI mapping
  * - Save profile persists the FULL master text
@@ -159,6 +159,7 @@ async function waitFor(fn, ms, label) {
     check("Mercury default model", initial.model === "mercury-3", initial);
     check("Mercury key present", initial.keyLen > 20, initial);
     check("Cline selectable", initial.providers.includes("cline"), initial);
+    check("Groq selectable", initial.providers.includes("groq"), initial);
     check("model list includes mercury-3", initial.modelOptions.includes("mercury-3"), initial);
     check("two job forms by default", initial.workRows === 2, initial.workRows);
     check("two education forms by default", initial.eduRows === 2, initial.eduRows);
@@ -174,6 +175,31 @@ async function waitFor(fn, ms, label) {
     check("Cline base URL", /cline\.bot/.test(cline.b), cline);
     check("Cline key retained", cline.kLen > 20, cline);
     check("Cline model", /:free$/.test(cline.m), cline);
+
+    // ---- Groq: a third provider with its own endpoint, model and key ----
+    await evaluate(`(() => { const s=document.getElementById('provider'); s.value='groq'; s.dispatchEvent(new Event('change',{bubbles:true})); return true; })()`);
+    const groq = await waitEval(`(() => {
+      const b=document.getElementById('baseUrl').value, m=document.getElementById('model').value;
+      return b.includes('groq.com') && m ? {b,m,kLen:document.getElementById('apiKey').value.length} : false;
+    })()`, 15000, "Groq switch");
+    check("Groq base URL", /api\.groq\.com\/openai\/v1/.test(groq.b), groq);
+    check("Groq default model", groq.m === "openai/gpt-oss-120b", groq);
+    check("Groq does not reuse the Mercury key", groq.kLen !== mercuryKeyLen, { got: groq.kLen, mercury: mercuryKeyLen });
+
+    const GROQ_KEY = "gsk_e2e_test_key_not_a_real_credential";
+    await evaluate(`(() => {
+      const k = document.getElementById('apiKey');
+      k.value = ${JSON.stringify(GROQ_KEY)};
+      k.dispatchEvent(new Event('change', { bubbles: true }));
+      return true;
+    })()`);
+    await sleep(400);
+    const groqSaved = await evaluate(`new Promise(r => chrome.storage.local.get(['settings'], v => {
+      const s = (v.settings || {}).providerConfigs || {};
+      r({ active: (v.settings || {}).provider, groq: (s.groq || {}).apiKey || "", mercury: (s.mercury || {}).apiKey || "" });
+    }))`);
+    check("Groq key saved under its own provider", groqSaved.groq === GROQ_KEY, { active: groqSaved.active, len: groqSaved.groq.length });
+    check("saving Groq leaves the Mercury key alone", groqSaved.mercury.length === mercuryKeyLen, { got: groqSaved.mercury.length, want: mercuryKeyLen });
 
     await evaluate(`(() => { const s=document.getElementById('provider'); s.value='mercury'; s.dispatchEvent(new Event('change',{bubbles:true})); return true; })()`);
     const back = await waitEval(`(() => {
@@ -287,6 +313,7 @@ async function waitFor(fn, ms, label) {
         provider: s.provider,
         mercuryKeyLen: ((s.providerConfigs||{}).mercury||{}).apiKey ? s.providerConfigs.mercury.apiKey.length : 0,
         clineKeyLen: ((s.providerConfigs||{}).cline||{}).apiKey ? s.providerConfigs.cline.apiKey.length : 0,
+        groqKeyLen: ((s.providerConfigs||{}).groq||{}).apiKey ? s.providerConfigs.groq.apiKey.length : 0,
       } : false);
     }))`, 15000, "profile save");
     check("saved master is the full text", saved.resumeLen > 1000 && saved.hasKinaxis && saved.hasOliver, saved);
@@ -320,7 +347,9 @@ async function waitFor(fn, ms, label) {
     const manualShown = await evaluate(`[...document.querySelectorAll('#workHistory [data-f="company"]')].map((i) => i.value).includes('Manual Test Co')`);
     check("added company persists after reload", manualShown, manualShown);
     check("saved active provider is Mercury", saved.provider === "mercury", saved);
-    check("both provider keys persisted", saved.mercuryKeyLen > 20 && saved.clineKeyLen > 20, saved);
+    check("all three provider keys persisted",
+      saved.mercuryKeyLen > 20 && saved.clineKeyLen > 20 && saved.groqKeyLen === GROQ_KEY.length,
+      { mercury: saved.mercuryKeyLen, cline: saved.clineKeyLen, groq: saved.groqKeyLen });
 
     // ---- migration from the old single-provider (Cline) build ----
     // Seed pre-Mercury settings, reload, and verify cfg() keeps the old Cline
@@ -348,6 +377,24 @@ async function waitFor(fn, ms, label) {
     check("migration keeps old Cline model", mig.cline.model === "old/model:free", mig);
     check("migration activates Mercury", mig.provider === "mercury" && /inceptionlabs/.test(mig.baseUrl) && mig.model === "mercury-3", mig);
     check("migration keeps Mercury key", !!mig.mercury.apiKey && mig.mercury.apiKey.length > 20, mig);
+
+    // ---- migration from a Groq-only settings blob ----
+    // The pre-provider builds stored one flat baseUrl/apiKey/model. A Groq
+    // endpoint must land under providerConfigs.groq, not be dropped.
+    const GROQ_OLD = "gsk_old_groq_key_for_migration_test";
+    await evaluate(`new Promise(r => chrome.storage.local.clear(() => chrome.storage.local.set({ settings: {
+      baseUrl: 'https://api.groq.com/openai/v1',
+      apiKey: ${JSON.stringify(GROQ_OLD)},
+      model: 'openai/gpt-oss-20b',
+    } }, r)))`);
+    await send("Page.reload", { ignoreCache: true });
+    await waitEval("document.readyState==='complete' && document.getElementById('provider') && document.getElementById('provider').options.length>0 && document.getElementById('baseUrl').value.length>0", 20000, "options reload after Groq migration seed");
+    const gmig = await evaluate(`new Promise(r => chrome.storage.local.get(['settings'], v => {
+      const s = v.settings || {};
+      r({ provider: s.provider, groq: (s.providerConfigs || {}).groq || {} });
+    }))`);
+    check("migration keeps a Groq key under Groq", gmig.groq.apiKey === GROQ_OLD && gmig.groq.model === "openai/gpt-oss-20b", { len: (gmig.groq.apiKey || "").length, model: gmig.groq.model });
+    check("migration from Groq still activates Mercury", gmig.provider === "mercury", gmig.provider);
 
     // ---- retired key rotation ----
     // A profile saved by an older build still holds the previous pre-wired

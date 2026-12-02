@@ -34,7 +34,7 @@ Never upload a zip built with `--with-secrets`.
 | Support email | `support@openfill.app` |
 | Homepage | `https://github.com/openfill/openfill` |
 | Privacy policy | `https://github.com/openfill/openfill/blob/main/PRIVACY.md` (host `PRIVACY.md` at a public URL and link that) |
-| Version | `1.2.0` — the store requires a **higher** version than any previous upload |
+| Version | `1.3.0` — the store requires a **higher** version than any previous upload |
 | Size | ~174 KB |
 
 ### Hashtags
@@ -93,7 +93,7 @@ all.
 
 BRING YOUR OWN KEY
 
-OpenFill is bring-your-own-key (BYOK). Paste a Mercury or Cline key in
+OpenFill is bring-your-own-key (BYOK). Paste a Mercury, Cline or Groq key in
 Settings, or point it at any OpenAI-compatible endpoint. The public build ships
 with no keys in it. Use a free model if you would rather not pay.
 

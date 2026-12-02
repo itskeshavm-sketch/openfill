@@ -33,7 +33,7 @@ None of this is transmitted to us, because we operate no servers.
 ## What is sent to a third party
 
 When you use an AI feature, OpenFill sends the following **to the AI provider
-you configured** (for example Mercury or Cline), using **your** key:
+you configured** (for example Mercury, Cline or Groq), using **your** key:
 
 - the relevant parts of your resume / profile that are needed for the answer,
 - the label and current value of the form field being answered,

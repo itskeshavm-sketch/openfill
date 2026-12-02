@@ -47,8 +47,8 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
 5. A fresh install opens the **demo application** automatically. Click
    **Fill this application** to watch a complete form populate from a sample
    profile — no server, no network, and no API key required.
-6. Open **Settings** → pick **Mercury 3** (default) or **Cline** → paste that
-   provider's API key → **Test AI models**.
+6. Open **Settings** → pick **Mercury 3** (default), **Cline**, or **Groq** →
+   paste that provider's API key → **Test AI models**.
 
 ### Option C — Build it yourself from source
 
@@ -77,9 +77,9 @@ corrections all live only in your browser.
   pass for fields it has never seen.
 - 🧠 **AI answers** for long free-text questions, using any OpenAI-compatible
   endpoint. **Mercury 3 (Inception Labs)** is the default — fast and accurate;
-  **Cline's free models** stay selectable in Settings. Credentials are stored per
-  provider, so switching never loses the other key. Tested list in
-  [`docs/MODELS.md`](docs/MODELS.md).
+  **Cline's free models** and **Groq's free tier** stay selectable in Settings.
+  Credentials are stored per provider, so switching never loses another key.
+  Tested list in [`docs/MODELS.md`](docs/MODELS.md).
 - 📄 **Resume import**: pick several PDF/DOCX/DOC/TXT resumes and cover letters at
   once. Text is extracted locally (including subset-font PDFs via ToUnicode maps),
   one-line PDF text is repaired into readable sections, duplicate lines are merged
@@ -166,15 +166,17 @@ checklist are in [`docs/RELEASE.md`](docs/RELEASE.md).
 |---|---|---|---|
 | **Mercury 3** | `https://api.inceptionlabs.ai/v1` | `mercury-3` | Default. Fast (~2s for a full profile mapping). `mercury-decide` is not a chat model and is never used. |
 | **Cline** | `https://api.cline.bot/api/v1` | `nvidia/nemotron-3.5-super-vl:free` | Free-model option. Only ids that actually answer are offered first; the gateway advertises more than its upstream serves. |
+| **Groq** | `https://api.groq.com/openai/v1` | `openai/gpt-oss-120b` | Free tier available. Keys start with `gsk_`; create one at `console.groq.com/keys`. Speech, TTS and guard ids are filtered out of the chat list. |
 
-Model ids are provider-scoped: Cline ids are never sent to Inception Labs and
-Mercury ids are never sent to Cline. The model field also accepts a custom id,
-so any other OpenAI-compatible endpoint can be used with its own base URL/key.
+Model ids are provider-scoped: Cline ids are never sent to Inception Labs or
+Groq, and Mercury ids are never sent to the Cline gateway. The model field also
+accepts a custom id, so any other OpenAI-compatible endpoint can be used with
+its own base URL/key.
 
 ## Tests
 
 ```bash
-node tools/test-providers.js      # provider registry + Cline/Mercury isolation
+node tools/test-providers.js      # provider registry + cross-provider isolation
 node tools/test-parse-resume.js   # deterministic parser, glued-PDF + PDF fixtures
 node tools/test-history.js        # AI history grounding: no invented rows/dates
 node tools/test-pdf.js            # PDF text extraction
@@ -262,7 +264,7 @@ extension/
   src/
     util.js            — DOM/storage/glob utilities
     config.js          — profile schema + label alias vocabulary
-    providers.js       — Mercury/Cline registry, provider-scoped model lists
+    providers.js       — Mercury/Cline/Groq registry, provider-scoped model lists
     sites.js           — ATS URL pattern recipes (our list)
     llm.js             — content-side client (HTTP happens in the SW)
     parser.js          — form parsing + label discovery

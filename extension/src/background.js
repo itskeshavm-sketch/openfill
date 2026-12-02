@@ -26,6 +26,11 @@ const DEFAULT_PROVIDER = LB_SECRETS.provider || PROVIDERS.DEFAULT_PROVIDER || "m
 const MERCURY_CFG = PROVIDERS.defaultConfig("mercury", LB_SECRETS);
 const CLINE_CFG = PROVIDERS.defaultConfig("cline", LB_SECRETS);
 const DEFAULT_CONFIGS = { mercury: MERCURY_CFG, cline: CLINE_CFG };
+// Every registry provider gets a default config, so a key saved for a provider
+// that was added later (Groq) is never dropped by a merge.
+for (const id of Object.keys(PROVIDERS.PROVIDERS || {})) {
+  if (!DEFAULT_CONFIGS[id]) DEFAULT_CONFIGS[id] = PROVIDERS.defaultConfig(id, LB_SECRETS);
+}
 
 const DEFAULTS = {
   provider: DEFAULT_PROVIDER,
@@ -82,8 +87,8 @@ async function cfg() {
   const got = await new Promise((r) => chrome.storage.local.get(["settings"], (v) => r(v || {})));
   let stored = got.settings || {};
 
-  // Migration from the single-provider (Cline) builds: keep the old key/model
-  // under providerConfigs.cline, then make Mercury the active default.
+  // Migration from the single-provider builds: keep the old key/model under the
+  // provider its base URL points at, then make Mercury the active default.
   if (!stored.provider) {
     const oldBase = String(stored.baseUrl || "");
     const detected = PROVIDERS.detectProvider(oldBase);
@@ -94,11 +99,11 @@ async function cfg() {
         apiKey: stored.apiKey || configs.cline.apiKey,
         model: stored.model || configs.cline.model,
       };
-    } else if (detected === "mercury") {
-      configs.mercury = {
-        baseUrl: oldBase || configs.mercury.baseUrl,
-        apiKey: stored.apiKey || configs.mercury.apiKey,
-        model: stored.model || configs.mercury.model,
+    } else if (configs[detected]) {
+      configs[detected] = {
+        baseUrl: oldBase || configs[detected].baseUrl,
+        apiKey: stored.apiKey || configs[detected].apiKey,
+        model: stored.model || configs[detected].model,
       };
     }
     stored = Object.assign({}, stored, {
@@ -277,7 +282,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           sendResponse({
             ok: true,
             provider,
-            models: provider === "mercury" ? chat : ids,
+            models: provider === "cline" ? ids : chat,
             chat,
             free,
             allowNonFree: provider !== "cline",

@@ -47,7 +47,7 @@ extension/
     secrets.js           local-only keys (gitignored; public build uses a stub)
     util.js              DOM/storage/glob helpers; window.__OF.util
     config.js            profile schema, aliases, custom-field helpers
-    providers.js         Mercury/Cline registry, provider-scoped models
+    providers.js         Mercury/Cline/Groq registry, provider-scoped models
     sites.js             ATS URL recipes
     llm.js               content-side AI client (HTTP happens in the SW)
     parser.js            DOM form parsing + label discovery
@@ -213,7 +213,7 @@ node tools/sim-mapping.js
 node tools/audit-live.js <url>
 ```
 
-Set `OF_EXT=dist/openfill-1.2.0` to run E2E against the packaged folder instead
+Set `OF_EXT=dist/openfill-1.3.0` to run E2E against the packaged folder instead
 of `extension/`. E2E scripts prefer Playwright's Chromium under
 `%LOCALAPPDATA%\ms-playwright`; `e2e-options.js` accepts `CHROME=/path/to/chrome`
 when branded Chrome 137+ refuses `--load-extension`.
@@ -308,8 +308,8 @@ and report the new SHA-256.
 
 ## Current state
 
-- Extension version: **1.2.0** (check `extension/manifest.json`).
-- Public release: `dist/openfill-1.2.0.zip` (keyless BYOK stub).
+- Extension version: **1.3.0** (check `extension/manifest.json`).
+- Public release: `dist/openfill-1.3.0.zip` (keyless BYOK stub).
 - HEAD and working tree: run `git log --oneline -5` and `git status --short`.
   Do not assume the release hash in an old chat is still current; rebuild after
   edits.

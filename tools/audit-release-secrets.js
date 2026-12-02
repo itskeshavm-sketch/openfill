@@ -9,7 +9,7 @@
  *
  * Run:
  *   node tools/audit-release-secrets.js
- *   node tools/audit-release-secrets.js dist/openfill-1.2.0
+ *   node tools/audit-release-secrets.js dist/openfill-1.3.0
  */
 const fs = require("fs");
 const path = require("path");
