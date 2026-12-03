@@ -27,19 +27,15 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
 
 ## Install as a Chrome extension
 
-### Option A — Chrome Web Store (easiest)
+### Option A — Download the release zip (easiest)
 
-1. Open the [Chrome Web Store](https://chromewebstore.google.com/) listing for
-   OpenFill and click **Add to Chrome**.
-2. Confirm **Add extension** in the Chrome prompt.
-3. Pin it: click the puzzle-piece icon in the toolbar → pin **OpenFill**.
-4. Open **Settings** → paste your AI provider key → **Test AI models**.
-5. Visit any job application and press **Alt+Shift+F**, or click **⚡ Fill fields**
-   in the floating panel.
+> The Chrome Web Store listing is prepared but **not submitted yet**, so the
+> release zip is the install path today. This section will be replaced with a
+> store link once the listing is live.
 
-### Option B — Load the release zip (no store account needed)
-
-1. Download `openfill-<version>.zip` and unzip it.
+1. Download
+   [`openfill-1.4.0.zip`](https://github.com/itskeshavm-sketch/openfill/releases/latest/download/openfill-1.4.0.zip)
+   and unzip it.
 2. Open `chrome://extensions` and turn on **Developer mode** (top right).
 3. Click **Load unpacked** and select the unzipped folder — the one that
    contains `manifest.json`.
@@ -49,16 +45,18 @@ original implementation, no cloud accounts, no telemetry, and no server dependen
    profile — no server, no network, and no API key required.
 6. Open **Settings** → pick **Mercury 3** (default), **Cline**, or **Groq** →
    paste that provider's API key → **Test AI models**.
+7. Visit any job application and press **Alt+Shift+F**, or click **⚡ Fill fields**
+   in the floating panel.
 
-### Option C — Build it yourself from source
+### Option B — Build it yourself from source
 
 ```bash
-git clone <this-repo> openfill
+git clone https://github.com/itskeshavm-sketch/openfill.git
 cd openfill
 node tools/build-release.js   # -> dist/openfill-<version>/ and .zip
 ```
 
-Then follow **Option B**, selecting `dist/openfill-<version>/`.
+Then follow **Option A**, selecting `dist/openfill-<version>/`.
 
 > **No API keys ship with the extension.** The public build replaces
 > `src/secrets.js` with an empty stub, so every install starts in
